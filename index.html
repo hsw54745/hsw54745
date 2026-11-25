@@ -1686,7 +1686,7 @@ async function qmLoadMaintData(){
   qmMaterialsLoadedAt = Date.now();
 }
 function qmMaintStatusHtml(g){
-  if(!(g.hoursKnown && (g.hours>0 || g.lastMaintHours>0))) return `<span style="font-size:11px;font-weight:800;color:#888;">정비 확인불가</span>`;
+  if(!(g.hoursKnown && hasMaintBaseline(g))) return `<span style="font-size:11px;font-weight:800;color:#888;">정비 확인불가</span>`;
   const rem = Math.round(g.status==='out' ? estRemaining(g) : remainingHours(g));
   const est = g.status==='out' && effEstDaily(g)>0 ? ' (추정)' : '';
   if(rem<=0) return `<span style="font-size:11.5px;font-weight:800;color:#C23B3B;">⚠️ 정비 ${Math.abs(rem).toLocaleString()}h 초과${est}</span>`;
@@ -1731,7 +1731,7 @@ function qmRenderMaintBody(){
   const q = qmMaintSearch.trim().toLowerCase();
   if(q) list = list.filter(g=>[g.id, g.model, g.rental&&g.rental.customer, g.rental&&g.rental.address].filter(Boolean).join(' ').toLowerCase().includes(q));
   // 엔진오일 교체 시기가 가까운 순서 (출고중은 하루평균 사용시간으로 추정한 값 적용). 누적시간 확인불가는 맨 뒤.
-  const remOf = g=> (g.hoursKnown && (g.hours>0 || g.lastMaintHours>0)) ? (g.status==='out' ? estRemaining(g) : remainingHours(g)) : Infinity;
+  const remOf = g=> (g.hoursKnown && hasMaintBaseline(g)) ? (g.status==='out' ? estRemaining(g) : remainingHours(g)) : Infinity;
   if(maintSortMode==='cycle') list.sort((a,b)=>{ const ra = remOf(a), rb = remOf(b); if(ra!==rb) return ra-rb; return sortByIdNatural(a,b); });
   else list.sort(maintSortCompare); // 사무실 정비관리와 같은 정렬 (출고일·지역·순회점검·거래처·번호)
   const btn = (label, on, onclick)=>`<button type="button" onclick="${onclick}" style="padding:8px 11px;font-size:13px;font-weight:800;border-radius:10px;border:2px solid #00796B;background:${on?'#00796B':'#fff'};color:${on?'#fff':'#00796B'};cursor:pointer;">${label}</button>`;
@@ -3652,6 +3652,8 @@ function toLocalDateStr(d){ return d.toLocaleDateString('en-CA'); }
 let todayStr = () => toLocalDateStr(new Date());
 // 출고일이 비어 있는 임대 건(예: 퀵메뉴 상차완료 때 출고일이 안 넘어온 경우)의 출고일을 최대한 정확히 채웁니다.
 // 우선순위: 저장된 출고일 > 상차완료 시각 > 출고예정일 > 상차일 > 오늘
+// 정비주기 계산이 가능한 발전기인지: 실제 누적/정비 시간이 있거나, 새로 들여온 발전기(newGen)면 0h부터 계산합니다.
+function hasMaintBaseline(g){ return !!g && (g.hours>0 || g.lastMaintHours>0 || g.newGen===true); }
 function rentalOutDateFallback(r){
   if(!r) return todayStr();
   if(r.outDate) return r.outDate;
@@ -4217,6 +4219,11 @@ function migrateOutConfirmedAtInPlace(){
   // (한 번 채워지면 다시 안 건드리므로, 실제로 상차완료를 다시 누른 발전기는 그때 정확한 시각으로 갱신됩니다)
   let changed = false;
   (DB.gens||[]).forEach(g=>{
+    // 새로 들여온 발전기(S-39, H-1, S-40)는 0h부터 정비주기 450h를 계산하도록 표시해 둡니다.
+    if(['S-39','H-1','S-40'].includes(g.id) && g.newGen!==true && !(g.hours>0) && !(g.lastMaintHours>0)){
+      g.newGen = true;
+      changed = true;
+    }
     // 출고중인데 출고일이 비어 있으면(퀵메뉴 상차완료 버그로 생긴 데이터) 상차완료 시각 기준으로 채워둡니다.
     if(g.status==='out' && g.rental && !g.rental.outDate){
       g.rental.outDate = rentalOutDateFallback(g.rental);
@@ -4322,7 +4329,7 @@ function inDCountLabel(dateStr){
 
 // "마지막 오일교환: 1,311h (26.10.06)" 한 줄 (엔진오일교체 기준)
 function lastMaintLineHtml(g){
-  if(!g || !g.hoursKnown || !(g.hours>0 || g.lastMaintHours>0)) return '';
+  if(!g || !g.hoursKnown || !hasMaintBaseline(g)) return '';
   return `<div style="font-size:11.5px;color:var(--ink-soft);margin-top:3px;white-space:nowrap;">마지막 오일교환: <b style="color:var(--ink);">${Math.round(g.lastMaintHours||0).toLocaleString()}h</b>${g.lastMaintDate? ` <span>(${escR(g.lastMaintDate.slice(2).replace(/-/g,'.'))})</span>`:''}</div>`;
 }
 function gaugeHtml(elapsed, remaining, cycle, isEstimate){
@@ -4821,7 +4828,7 @@ function lowStockBannerHtml(){
 }
 function outMaintBannerHtml(){
   const urgentList = activeGens().filter(g=>{
-    if(!(g.hoursKnown && (g.hours>0 || g.lastMaintHours>0) && g.status==='out' && g.rental && effEstDaily(g)>0)) return false;
+    if(!(g.hoursKnown && hasMaintBaseline(g) && g.status==='out' && g.rental && effEstDaily(g)>0)) return false;
     return maintStatus(estRemaining(g))!=='ok';
   });
   if(urgentList.length===0) return '';
@@ -4842,7 +4849,7 @@ function renderDashboard(){
   const resCount = DB.reservations.length;
   const urgent = active.filter(g=>{
     if(!hasHourData(g)) return false;
-    if(g.status!=='in' && !(g.hours>0 || g.lastMaintHours>0)) return false; // 실측 없이 hoursKnown만 켜진 경우 제외
+    if(g.status!=='in' && !hasMaintBaseline(g)) return false; // 실측 없이 hoursKnown만 켜진 경우 제외
     const r = g.status==='in'? remainingHours(g) : estRemaining(g);
     return maintStatus(r)!=='ok';
   });
@@ -5560,7 +5567,7 @@ function clearBulkInSelection(){
 }
 function outPrepListHtml(){
   // 실측 누적시간이 한 번도 없는 발전기(현재·마지막정비 둘 다 0)는 추정이 의미가 없어 출고중 탭과 같이 제외합니다.
-  const candList = activeGens().filter(g=>g.hoursKnown && (g.hours>0 || g.lastMaintHours>0) && g.status==='out' && g.rental && effEstDaily(g)>0);
+  const candList = activeGens().filter(g=>g.hoursKnown && hasMaintBaseline(g) && g.status==='out' && g.rental && effEstDaily(g)>0);
   // 정상(여유 있음)은 보여주지 않고, 초과·임박만 모읍니다.
   const prepList = candList.filter(g=>maintStatus(estRemaining(g))!=='ok');
   prepList.sort((a,b)=>estRemaining(a)-estRemaining(b));
@@ -5610,7 +5617,7 @@ function renderOutList(){
     const rt = g.rental;
     // 누적시간을 안다고(hoursKnown) 되어있어도, 실제로는 현재시간·마지막정비시간이 둘 다 0이면
     // (아직 공장에 안 들어와서 한 번도 실측한 적 없는 경우) 진짜 값이 아니므로 추정 계산을 하지 않습니다.
-    const hasRealBaseline = (g.hours>0 || g.lastMaintHours>0);
+    const hasRealBaseline = hasMaintBaseline(g);
     const isLT = g.hoursKnown && hasRealBaseline && effEstDaily(g)>0;
     const el = isLT? estElapsed(g) : elapsedHours(g);
     const rem = isLT? estRemaining(g) : remainingHours(g);
@@ -6016,7 +6023,7 @@ function patrolRouteCardHtml(){
     return {region: r, route, legs, km: km+back, back, nearest};
   }).sort((a,b)=>a.nearest-b.nearest);
   const maintTag = g=>{
-    if(!(g.hoursKnown && (g.hours>0 || g.lastMaintHours>0))) return '';
+    if(!(g.hoursKnown && hasMaintBaseline(g))) return '';
     const rem = Math.round(estRemaining(g));
     if(rem<=0) return `<span class="pill danger" style="font-size:10.5px;">정비 ${Math.abs(rem)}h 초과</span>`;
     if(rem<=(DB.warnThreshold||50)) return `<span class="pill warn" style="font-size:10.5px;">정비 ${rem}h 남음</span>`;
@@ -6111,7 +6118,7 @@ function siteLastVisitDate(st){
   return last;
 }
 function patrolGenRemain(g){
-  if(!(g.hoursKnown && (g.hours>0 || g.lastMaintHours>0))) return null;
+  if(!(g.hoursKnown && hasMaintBaseline(g))) return null;
   return Math.round(estRemaining(g));
 }
 async function openPatrolMapModal(){
@@ -6664,7 +6671,7 @@ function renderMaintList(){
     </div>`;
 
   let rows = sorted.map(g=>{
-    const hasRealBaseline5 = (g.hours>0 || g.lastMaintHours>0);
+    const hasRealBaseline5 = hasMaintBaseline(g);
     const known = g.hoursKnown && (g.status==='in' || hasRealBaseline5);
     const el = g.status==='in'? elapsedHours(g): estElapsed(g);
     const rem = g.status==='in'? remainingHours(g): estRemaining(g);
@@ -10355,7 +10362,7 @@ async function submitAddGen(){
   const errEl = document.getElementById('f-err');
   if(!idVal){ errEl.textContent='발전기 번호를 입력해주세요.'; errEl.style.display='block'; return; }
   if(findGen(idVal)){ errEl.textContent='이미 존재하는 발전기 번호입니다.'; errEl.style.display='block'; return; }
-  DB.gens.push({id: idVal, model, manufactureDate, voltage, hours:0, lastMaintHours:0, hoursKnown:true, status:'in', rental:null});
+  DB.gens.push({id: idVal, model, manufactureDate, voltage, hours:0, lastMaintHours:0, hoursKnown:true, status:'in', rental:null, newGen:true});
   await saveGens();
   closeModal();
   renderContent();
@@ -10774,7 +10781,7 @@ function outFieldListRowsHtml(list, showMaintCol){
     const mgrHtml = (rt.manager||rt.phone) ? `${escR(rt.manager||'')}${rt.manager&&rt.phone?'<br>':''}<span style="white-space:nowrap;">${escR(rt.phone||'')}</span>` : '-';
     const usedDays = rt.outDate ? (daysSinceDate(rt.outDate)+1) : null;
     let maintTxt = '-';
-    if(g.hoursKnown && (g.hours>0 || g.lastMaintHours>0)){
+    if(g.hoursKnown && hasMaintBaseline(g)){
       const rem = Math.round(estRemaining(g));
       const est = effEstDaily(g)>0;
       maintTxt = rem<=0 ? `<b>${Math.abs(rem).toLocaleString()}h 초과</b>` : `${rem.toLocaleString()}h 남음`;
@@ -10848,7 +10855,7 @@ function downloadOutFieldListFile(){
   const list = activeGens().filter(g=>g.status==='out');
   if(list.length===0){ showInfoModal('출고중인 발전기가 없습니다.'); return; }
   const sorted = list.slice().sort(sortByIdNatural);
-  const urgent = sorted.filter(g=>g.hoursKnown && (g.hours>0 || g.lastMaintHours>0) && effEstDaily(g)>0 && maintStatus(estRemaining(g))!=='ok');
+  const urgent = sorted.filter(g=>g.hoursKnown && hasMaintBaseline(g) && effEstDaily(g)>0 && maintStatus(estRemaining(g))!=='ok');
   const body = outFieldListSectionHtml('출고 리스트', sorted, false, true, prepPartsSummaryHtml(urgent));
   const doc = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
 <title>출고 리스트 - ${todayStr()}</title>
@@ -11332,7 +11339,7 @@ function openAssignGenModal(resId){
 // 발전기 고를 때 같이 보여줄 정보: 전압 · 정비까지 남은 시간
 function genMaintRemainInfo(g){
   if(!g || !g.hoursKnown) return {text:'정비 확인불가', level:'na'};
-  if(!(g.hours>0 || g.lastMaintHours>0)) return {text:'정비 미확인', level:'na'};
+  if(!hasMaintBaseline(g)) return {text:'정비 미확인', level:'na'};
   const rem = Math.round(remainingHours(g));
   if(rem<=0) return {text:`정비 ${Math.abs(rem).toLocaleString()}h 초과`, level:'danger'};
   return {text:`정비까지 ${rem.toLocaleString()}h`, level: rem<=(DB.warnThreshold||50) ? 'warn' : 'ok'};
@@ -13999,7 +14006,7 @@ function outPrepCardPrintHtml(g){
 }
 function downloadOutPrepFile(){
   // 화면과 같게: 실측값 있는 출고중 발전기 중 초과·임박만 인쇄합니다.
-  const candList = activeGens().filter(g=>g.hoursKnown && (g.hours>0 || g.lastMaintHours>0) && g.status==='out' && g.rental && effEstDaily(g)>0 && maintStatus(estRemaining(g))!=='ok');
+  const candList = activeGens().filter(g=>g.hoursKnown && hasMaintBaseline(g) && g.status==='out' && g.rental && effEstDaily(g)>0 && maintStatus(estRemaining(g))!=='ok');
   candList.sort((a,b)=>estRemaining(a)-estRemaining(b));
   if(candList.length===0){ showInfoModal('정비가 임박하거나 초과된 출고중 발전기가 없습니다.'); return; }
   const cards = candList.map(outPrepCardPrintHtml).join('');
