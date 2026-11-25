@@ -1512,7 +1512,7 @@ async function submitQmInProcess(id, voltageAcked){
       id: 'q'+Date.now()+Math.random().toString(36).slice(2,7), genId: g.id, customer: r.customer, manager: r.manager, phone: r.phone,
       site: r.site, address: r.address, supplies: r.supplies, suppliesItems: r.suppliesItems||[], suppliesCustom: r.suppliesCustom||'', suppliesRecovered, suppliesNote,
       fuelRequested: r.fuelRequested, fuelActual: r.fuelActual, usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, note: combinedNote,
-      outDate: r.outDate, inDate, startHours: r.startHours, endHours,
+      outDate: rentalOutDateFallback(r), inDate, startHours: r.startHours, endHours,
       usedHours: endHours!=null ? endHours - (r.startHours||0) : null,
       voltage, outProcessedBy: r.outProcessedBy||null, loadConfirmedBy: r.loadConfirmedBy||null, inProcessedBy: qmLabel(), inProcessedAt: nowDateTimeStr(),
       measuredFuelHeightCm, remainingFuelLiters, fuelNotUsed, inMemo: inMemoQ,
@@ -2309,7 +2309,7 @@ async function submitQmConfirmLoad(resId, needFuel){
       supplies: r.supplies, suppliesItems: r.suppliesItems||[], suppliesCustom: r.suppliesCustom||'', voltage: r.voltage, qty: r.qty,
       fuelRequested: r.fuelRequested, fuelActual: r.fuelActual,
       usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, paymentNote: r.paymentNote||'', note: r.note, smsOrder: r.smsOrder||null, smsOrderAt: r.smsOrderAt||r.createdAtTs||null,
-      outDate: r.outDate, startHours: r.startHours,
+      outDate: rentalOutDateFallback(r), startHours: r.startHours,
       outProcessedBy: r.outProcessedBy||null, loadConfirmedBy: qmLabel(), genAssignedBy: r.genAssignedBy||null, genAssignedAt: r.genAssignedAt||null, outConfirmedAt: Date.now()
     };
     if(r.suppliesItems && r.suppliesItems.length){
@@ -3650,6 +3650,14 @@ async function saveCompanyContactForm(){
 // 자정~오전9시 사이엔 하루 전 날짜가 나오는 버그가 있어 이 방식으로 수정함.
 function toLocalDateStr(d){ return d.toLocaleDateString('en-CA'); }
 let todayStr = () => toLocalDateStr(new Date());
+// 출고일이 비어 있는 임대 건(예: 퀵메뉴 상차완료 때 출고일이 안 넘어온 경우)의 출고일을 최대한 정확히 채웁니다.
+// 우선순위: 저장된 출고일 > 상차완료 시각 > 출고예정일 > 상차일 > 오늘
+function rentalOutDateFallback(r){
+  if(!r) return todayStr();
+  if(r.outDate) return r.outDate;
+  if(r.outConfirmedAt){ const d = new Date(r.outConfirmedAt); if(!isNaN(d.getTime())) return toLocalDateStr(d); }
+  return r.plannedOutDate || r.loadDate || todayStr();
+}
 // 한국 공휴일(달력 표시용). 신정·삼일절·어린이날 등 날짜가 고정된 것은 매년 자동 계산하고,
 // 설날·추석·부처님오신날처럼 음력 기준이라 해마다 날짜가 바뀌는 것과 대체공휴일은 연도별로 직접 등록해뒀습니다.
 // 등록 안 된 연도의 음력 명절은 표시되지 않으니, 새해가 되면 이 표에 추가해주면 됩니다.
@@ -4209,6 +4217,11 @@ function migrateOutConfirmedAtInPlace(){
   // (한 번 채워지면 다시 안 건드리므로, 실제로 상차완료를 다시 누른 발전기는 그때 정확한 시각으로 갱신됩니다)
   let changed = false;
   (DB.gens||[]).forEach(g=>{
+    // 출고중인데 출고일이 비어 있으면(퀵메뉴 상차완료 버그로 생긴 데이터) 상차완료 시각 기준으로 채워둡니다.
+    if(g.status==='out' && g.rental && !g.rental.outDate){
+      g.rental.outDate = rentalOutDateFallback(g.rental);
+      changed = true;
+    }
     if(g.status==='out' && g.rental && g.rental.outConfirmedAt==null){
       let fallback = g.rental.smsOrderAt;
       if(!fallback && g.rental.outDate){
@@ -11530,7 +11543,7 @@ async function confirmLoad(resId, isTransfer, actualVoltage){
     fuelRequested: r.fuelRequested, fuelActual: r.fuelActual,
     usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, paymentNote: r.paymentNote||'',
     note: [r.note, transferFuelNote].filter(Boolean).join(' / '), smsOrder: r.smsOrder||null, smsOrderAt: r.smsOrderAt||r.createdAtTs||null,
-    outDate: r.outDate, startHours: r.startHours,
+    outDate: rentalOutDateFallback(r), startHours: r.startHours,
     outProcessedBy: r.outProcessedBy || null, loadConfirmedBy: DB.currentUserName || null, genAssignedBy: r.genAssignedBy||null, genAssignedAt: r.genAssignedAt||null, outConfirmedAt: Date.now()
   };
   if(r.suppliesItems && r.suppliesItems.length){
@@ -13646,7 +13659,7 @@ async function finishBulkIn(gens, inDate, hoursMap, voltMap, suppliesGens){
     DB.rentals.push({
       id: uid(), genId: g.id, customer: rt.customer, manager: rt.manager, phone: rt.phone,
       site: rt.site, address: rt.address, supplies: rt.supplies, suppliesRecovered: !!rt.supplies, suppliesNote: '', fuelRequested: rt.fuelRequested, fuelActual: rt.fuelActual, usageDays: rt.usageDays, loadDate: rt.loadDate, arriveTime: rt.arriveTime, freightBearer: rt.freightBearer, note: rt.note, smsOrder: rt.smsOrder||null,
-      outDate: rt.outDate, inDate, startHours: rt.startHours, endHours,
+      outDate: rentalOutDateFallback(rt), inDate, startHours: rt.startHours, endHours,
       usedHours: endHours!=null ? endHours - (rt.startHours||0) : null,
       voltage: g.voltage||rt.voltage||'', outProcessedBy: rt.outProcessedBy||null, loadConfirmedBy: rt.loadConfirmedBy||null, inProcessedBy: DB.currentUserName||null,
       measuredFuelHeightCm: null, remainingFuelLiters: null,
@@ -14758,7 +14771,7 @@ async function submitInFinish(id, isTransfer, vals){
   DB.rentals.push({
     id: newRentalId, genId: g.id, customer: rt.customer, manager: rt.manager, phone: rt.phone,
     site: rt.site, address: rt.address, supplies: rt.supplies, suppliesItems: rt.suppliesItems||[], suppliesCustom: rt.suppliesCustom||'', suppliesRecovered, suppliesNote, fuelRequested: rt.fuelRequested, fuelActual: rt.fuelActual, usageDays: rt.usageDays, loadDate: rt.loadDate, arriveTime: rt.arriveTime, freightBearer: rt.freightBearer, note: combinedNote,
-    outDate: rt.outDate, inDate, startHours: rt.startHours, endHours,
+    outDate: rentalOutDateFallback(rt), inDate, startHours: rt.startHours, endHours,
     usedHours: endHours!=null ? endHours - rt.startHours : null,
     voltage, outProcessedBy: rt.outProcessedBy||null, loadConfirmedBy: rt.loadConfirmedBy||null, inProcessedBy: DB.currentUserName||null, inProcessedAt: nowDateTimeStr(),
     measuredFuelHeightCm, remainingFuelLiters, fuelNotUsed, inMemo: vals.inMemo||'',
