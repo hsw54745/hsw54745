@@ -725,7 +725,8 @@ function renderQuickModeUI(){
       <button type="button" onclick="renderQmReservationList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#8A6D00;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:20px;">⏳ 출고대기 리스트 보기</button>
       <button type="button" onclick="renderQmMaintList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#00796B;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:20px;">🔧 정비관리 (출장용)</button>
       <button type="button" onclick="renderQuickModeTextChoice()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#2C4A66;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">📝 문자 등록하기 (출고/철수)</button>
-      <button type="button" onclick="renderQuickModeReserveUI()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#8A5A00;color:#fff;border:none;border-radius:14px;cursor:pointer;">📝 출고예약 등록</button>
+      <button type="button" onclick="renderQuickModeReserveUI()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#8A5A00;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">📝 출고예약 등록</button>
+      <button type="button" onclick="openSupplyOnlyList(true)" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#1E8E8E;color:#fff;border:none;border-radius:14px;cursor:pointer;">📦 부자재만 출고 / 회수</button>
       <div id="qm-install-status" style="margin-top:10px;"></div>
     </div>
   `);
@@ -2438,7 +2439,7 @@ async function submitQmEditReservation(resId){
   const btn = document.getElementById('qmre-save-btn');
   const box = document.getElementById('qmre-status');
   box.style.display = 'none';
-  const customer = document.getElementById('qmre-customer').value.trim();
+  let customer = document.getElementById('qmre-customer').value.trim();
   const address = document.getElementById('qmre-address').value.trim();
   const manager = document.getElementById('qmre-manager').value.trim();
   const phone = document.getElementById('qmre-phone').value.trim();
@@ -2460,11 +2461,12 @@ async function submitQmEditReservation(resId){
   const usageDays = Number(document.getElementById('qmre-usagedays').value)||null;
 
 
-  if(!customer || !address || !phone){
+  if(!phone || (!customer && !manager)){
     box.style.display='block'; box.style.background='#FBEAEA'; box.style.color='#B23A34';
-    box.textContent = '거래처명, 현장 주소, 담당자 연락처를 모두 입력해주세요.';
+    box.textContent = '연락처와, 거래처명 또는 담당자 이름 중 하나는 입력해주세요. (현장 주소는 몰라도 됩니다)';
     return;
   }
+  if(!customer) customer = manager;
   if(!outDate){
     box.style.display='block'; box.style.background='#FBEAEA'; box.style.color='#B23A34';
     box.textContent = '출고예정일을 입력해주세요.';
@@ -2964,7 +2966,7 @@ async function submitQuickReserve(){
   const btn = document.getElementById('qmr-btn');
   const box = document.getElementById('qmr-status');
   box.style.display = 'none';
-  const customer = document.getElementById('qmr-customer').value.trim();
+  let customer = document.getElementById('qmr-customer').value.trim();
   const address = document.getElementById('qmr-address').value.trim();
   const manager = document.getElementById('qmr-manager').value.trim();
   const phone = document.getElementById('qmr-phone').value.trim();
@@ -2988,11 +2990,12 @@ async function submitQuickReserve(){
   const loadDate = (loadDateEl && loadDateEl.value) ? loadDateEl.value : outDate;
 
 
-  if(!customer || !address || !phone){
+  if(!phone || (!customer && !manager)){
     box.style.display='block'; box.style.background='#FBEAEA'; box.style.color='#B23A34';
-    box.textContent = '거래처명, 현장 주소, 담당자 연락처를 모두 입력해주세요.';
+    box.textContent = '연락처와, 거래처명 또는 담당자 이름 중 하나는 입력해주세요. (현장 주소는 몰라도 됩니다)';
     return;
   }
+  if(!customer) customer = manager;
   if(!outDate){
     box.style.display='block'; box.style.background='#FBEAEA'; box.style.color='#B23A34';
     box.textContent = '출고예정일을 입력해주세요.';
@@ -3927,6 +3930,7 @@ async function saveRentals(){ await saveArrayMerged('gen-rentals-v2', 'rentals',
 let lastSyncedMaintSnapshot = {};
 async function saveMaint(){ await saveArrayMerged('gen-maintenance-v2', 'maint', ()=>lastSyncedMaintSnapshot, (s)=>{ lastSyncedMaintSnapshot = s; }); }
 async function saveReservations(){ await saveArrayMerged('gen-reservations-v1', 'reservations', ()=>lastSyncedReservationsSnapshot, (s)=>{ lastSyncedReservationsSnapshot = s; }); }
+async function saveCableStock(){ await storageSetChecked('gen-cable-stock-v1', JSON.stringify(DB.cableStock||[]), true); }
 async function saveMaterials(){ await storageSetChecked('gen-materials-v1', JSON.stringify(DB.materials), true); }
 async function saveTechnicians(){ await storageSetChecked('gen-technicians-v1', JSON.stringify(DB.technicians), true); }
 async function saveSuppliesCatalog(){ await storageSetChecked('gen-supplies-catalog-v1', JSON.stringify(DB.suppliesCatalog), true); }
@@ -5766,7 +5770,7 @@ function renderOutList(){
   return `
     ${returnReqHtml}
     ${embeddedSoonHtml}
-    <div class="section-title" style="flex-wrap:wrap;">📤 출고중 발전기 <span class="cnt">${list.length}대</span>${outRegionFilter? ` <span class="cnt" style="background:var(--warn-tint);color:var(--warn);border-color:var(--warn);">지역: ${escR(outRegionFilter)} <button onclick="clearOutRegionFilter()" style="border:none;background:none;cursor:pointer;font-weight:700;margin-left:4px;">✕</button></span>`:''}${outCapacityFilter!=null? ` <span class="cnt" style="background:var(--warn-tint);color:var(--warn);border-color:var(--warn);">용량: ${outCapacityFilter}kW <button onclick="clearOutCapacityFilter()" style="border:none;background:none;cursor:pointer;font-weight:700;margin-left:4px;">✕</button></span>`:''} <button type="button" class="btn sm" onclick="downloadOutFieldListFile()">🖨 출고 리스트 인쇄</button>${estDailyDefaultHtml}</div>
+    <div class="section-title" style="flex-wrap:wrap;">📤 출고중 발전기 <span class="cnt">${list.length}대</span>${outRegionFilter? ` <span class="cnt" style="background:var(--warn-tint);color:var(--warn);border-color:var(--warn);">지역: ${escR(outRegionFilter)} <button onclick="clearOutRegionFilter()" style="border:none;background:none;cursor:pointer;font-weight:700;margin-left:4px;">✕</button></span>`:''}${outCapacityFilter!=null? ` <span class="cnt" style="background:var(--warn-tint);color:var(--warn);border-color:var(--warn);">용량: ${outCapacityFilter}kW <button onclick="clearOutCapacityFilter()" style="border:none;background:none;cursor:pointer;font-weight:700;margin-left:4px;">✕</button></span>`:''} <button type="button" class="btn sm" onclick="downloadOutFieldListFile()">🖨 출고 리스트 인쇄</button> <button type="button" class="btn sm" onclick="openSupplyOnlyList(false)" style="border-color:#1E8E8E;color:#1E8E8E;font-weight:700;">📦 부자재만 출고</button>${estDailyDefaultHtml}</div>
     ${capacityButtonsHtml}
     <details class="info-toggle"><summary></summary><p class="muted">같은 거래처에서 여러 대를 한 번에 반납받을 때는 왼쪽 체크박스로 여러 대를 선택한 뒤 "한번에 입고" 버튼을 눌러주세요. 현장 정기 점검 출장 전에는 위 "출고 리스트 인쇄" 버튼으로 출고 리스트를 뽑을 수 있습니다.</p></details>
     <div id="bulk-in-bar">${bulkInBarHtml()}</div>
@@ -7516,7 +7520,7 @@ async function buildFullBackupObject(){
     data: {
       gens: DB.gens, rentals: DB.rentals, maint: DB.maint, reservations: DB.reservations,
       materials: DB.materials, voltagePhotos, voltagePhotosAll, technicians: DB.technicians, teamMembers: DB.teamMembers, warnThreshold: DB.warnThreshold,
-      partsStock: DB.partsStock, partsSpecs: DB.partsSpecs, partsUnit: DB.partsUnit, partsCategory: DB.partsCategory, partsSupplier: DB.partsSupplier, partsMinStock: DB.partsMinStock, partsPurchaseLog: DB.partsPurchaseLog, consumableOrders: DB.consumableOrders, orderMarks: DB.orderMarks, improvements: DB.improvements, suppliesCatalog: DB.suppliesCatalog, suppliesStock: DB.suppliesStock, modelColors: DB.modelColors, notices: DB.notices, returnRequests: DB.returnRequests, incomingSmsOrders: DB.incomingSmsOrders, calendarEvents: DB.calendarEvents, genColorOverrides: DB.genColorOverrides, cancelOutHistory: DB.cancelOutHistory, suppliesSizes: DB.suppliesSizes, suppliesSpecs: DB.suppliesSpecs, suppliesCategories: DB.suppliesCategories, customerNotes: DB.customerNotes, readMarkers: DB.readMarkers, companyInfo: DB.companyInfo
+      partsStock: DB.partsStock, partsSpecs: DB.partsSpecs, partsUnit: DB.partsUnit, partsCategory: DB.partsCategory, partsSupplier: DB.partsSupplier, partsMinStock: DB.partsMinStock, partsPurchaseLog: DB.partsPurchaseLog, consumableOrders: DB.consumableOrders, orderMarks: DB.orderMarks, improvements: DB.improvements, suppliesCatalog: DB.suppliesCatalog, suppliesStock: DB.suppliesStock, modelColors: DB.modelColors, notices: DB.notices, returnRequests: DB.returnRequests, incomingSmsOrders: DB.incomingSmsOrders, calendarEvents: DB.calendarEvents, genColorOverrides: DB.genColorOverrides, cancelOutHistory: DB.cancelOutHistory, suppliesSizes: DB.suppliesSizes, suppliesSpecs: DB.suppliesSpecs, suppliesCategories: DB.suppliesCategories, customerNotes: DB.customerNotes, readMarkers: DB.readMarkers, companyInfo: DB.companyInfo, cableStock: DB.cableStock, supplyOuts: DB.supplyOuts
     }
   };
 }
@@ -7717,6 +7721,8 @@ function handleRestoreFile(input){
       DB.orderMarks = d.orderMarks || {};
       DB.suppliesCatalog = d.suppliesCatalog || [];
       DB.suppliesStock = d.suppliesStock || {};
+      if(Array.isArray(d.cableStock)){ DB.cableStock = d.cableStock; try{ saveCableStock(); }catch(e){} }
+      if(Array.isArray(d.supplyOuts)){ DB.supplyOuts = d.supplyOuts; try{ storageSetChecked('gen-supply-outs-v1', JSON.stringify(d.supplyOuts), true); }catch(e){} }
       DB.modelColors = d.modelColors || {};
       DB.notices = d.notices || [];
       DB.returnRequests = d.returnRequests || [];
@@ -10418,6 +10424,248 @@ async function returnBorrowedGen(id){
 }
 
 // ---------- 자재 관리 ----------
+
+
+// ---------- 부자재만 출고 (발전기 없이 전선·깔판·분전함 등만 내보내기) ----------
+// 사무실·퀵메뉴 모두에서 쓰도록 DB가 아니라 저장소를 직접 읽고 씁니다.
+let soQuick = false;
+async function soGet(key, def){ try{ const r = await window.storage.get(key, true); return r ? JSON.parse(r.value) : def; }catch(e){ return def; } }
+async function soLoadAll(){
+  const [cable, catalog, stock, outs] = await Promise.all([
+    soGet('gen-cable-stock-v1', null), soGet('gen-supplies-catalog-v1', []), soGet('gen-supplies-stock-v1', {}), soGet('gen-supply-outs-v1', [])
+  ]);
+  return { cable: Array.isArray(cable)? cable : (typeof defaultCableStock==='function'? defaultCableStock() : []),
+           catalog: Array.isArray(catalog)? catalog : [], stock: (stock&&typeof stock==='object')? stock : {}, outs: Array.isArray(outs)? outs : [] };
+}
+async function soSaveAll(d){
+  await window.storage.set('gen-cable-stock-v1', JSON.stringify(d.cable), true);
+  await window.storage.set('gen-supplies-stock-v1', JSON.stringify(d.stock), true);
+  await window.storage.set('gen-supply-outs-v1', JSON.stringify(d.outs), true);
+  if(typeof DB==='object' && DB){ DB.cableStock = d.cable; DB.suppliesStock = d.stock; DB.supplyOuts = d.outs; }
+}
+function soUser(){ return soQuick ? qmLabel() : ((typeof DB==='object' && DB.currentUserName) || ''); }
+function soItemOptions(d){
+  const opts = [];
+  d.cable.slice().sort((a,b)=>(cableSqNum(b.spec)-cableSqNum(a.spec))||((b.len||0)-(a.len||0))).forEach(c=>{
+    opts.push({v:'c:'+c.id, label:`전선 ${c.spec}${c.len!=null?' '+c.len+'m':''} (재고 ${Number(c.qty)||0})`});
+  });
+  d.catalog.filter(n=>n && !/^전선 /.test(n)).forEach(n=>{
+    opts.push({v:'s:'+n, label:`${n} (재고 ${d.stock[n]!==undefined? d.stock[n] : 0})`});
+  });
+  return opts;
+}
+function soShow(inner){
+  if(soQuick){
+    pwGateShow(`<div style="background:#F4F6F5;border-radius:16px;padding:22px 18px;max-width:560px;width:100%;max-height:92vh;overflow:auto;">${inner}</div>`);
+  } else {
+    document.getElementById('modal-root').innerHTML = `<div class="overlay"><div class="modal" style="max-width:640px;max-height:90vh;overflow:auto;">${inner}</div></div>`;
+  }
+}
+function soBack(){ if(soQuick) renderQuickModeUI(); else { closeModal(); if(typeof renderContent==='function') renderContent(); } }
+async function openSupplyOnlyList(quick){
+  soQuick = !!quick;
+  soShow('<div style="padding:20px;text-align:center;">불러오는 중…</div>');
+  const d = await soLoadAll();
+  const open = d.outs.filter(o=>o && !o.inDate).sort((a,b)=>(b.outDate||'').localeCompare(a.outDate||''));
+  const rows = open.map(o=>`
+    <div style="border:1.5px solid #ccc;border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff;">
+      <div style="font-weight:800;">${escR(o.customer||o.manager||'-')} <span style="font-weight:400;color:#666;font-size:13px;">${escR(o.outDate||'')} 출고</span></div>
+      <div style="font-size:13px;color:#444;">${escR(o.manager||'')} ${escR(o.phone||'')}${o.address? ' · '+escR(o.address):''}</div>
+      <div style="font-size:13px;margin-top:4px;">${o.items.map(it=>`${escR(it.name)} × ${it.qty}`).join('<br>')}</div>
+      ${o.note? `<div style="font-size:12px;color:#666;margin-top:4px;">${escR(o.note)}</div>`:''}
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button type="button" class="btn sm primary" onclick="soReturn('${o.id}')" style="padding:8px 12px;font-weight:800;">↩ 회수(입고)</button>
+        <button type="button" class="btn sm danger" onclick="soCancel('${o.id}')" style="padding:8px 12px;">출고 취소</button>
+      </div>
+    </div>`).join('');
+  soShow(`
+    <button type="button" onclick="soBack()" style="background:#fff;border:2px solid #666;color:#666;font-weight:700;padding:7px 14px;border-radius:10px;cursor:pointer;">← 뒤로</button>
+    <h3 style="margin:14px 0 6px;">📦 부자재만 출고</h3>
+    <div style="font-size:13px;color:#666;margin-bottom:12px;">발전기 없이 전선·깔판·분전함 등만 내보낼 때 씁니다. 출고하면 재고에서 빠지고, 회수하면 다시 더해집니다.</div>
+    <button type="button" onclick="openSupplyOnlyForm()" style="width:100%;padding:14px;font-size:17px;font-weight:800;background:#1E8E8E;color:#fff;border:none;border-radius:12px;cursor:pointer;margin-bottom:14px;">＋ 새 부자재 출고</button>
+    <div style="font-weight:800;margin-bottom:6px;">나가 있는 부자재 ${open.length}건</div>
+    ${rows || '<div style="color:#888;font-size:14px;padding:10px 0;">지금 나가 있는 부자재 출고 건이 없습니다.</div>'}
+  `);
+}
+let soFormOpts = [];
+async function openSupplyOnlyForm(){
+  const d = await soLoadAll();
+  soFormOpts = soItemOptions(d);
+  const ist = 'width:100%;padding:10px;font-size:15px;border:1.5px solid #bbb;border-radius:8px;box-sizing:border-box;';
+  soShow(`
+    <button type="button" onclick="openSupplyOnlyList(soQuick)" style="background:#fff;border:2px solid #666;color:#666;font-weight:700;padding:7px 14px;border-radius:10px;cursor:pointer;">← 뒤로</button>
+    <h3 style="margin:14px 0 10px;">📦 새 부자재 출고</h3>
+    <div style="display:grid;gap:8px;">
+      <div><label style="font-weight:700;font-size:13px;">거래처명 (몰라도 됨)</label><input id="so-customer" style="${ist}"></div>
+      <div><label style="font-weight:700;font-size:13px;">담당자</label><input id="so-manager" style="${ist}"></div>
+      <div><label style="font-weight:700;font-size:13px;">연락처 *</label><input id="so-phone" type="tel" style="${ist}"></div>
+      <div><label style="font-weight:700;font-size:13px;">현장 주소 (몰라도 됨)</label><input id="so-address" style="${ist}"></div>
+      <div><label style="font-weight:700;font-size:13px;">출고일</label><input id="so-date" type="date" value="${todayStr()}" style="${ist}"></div>
+      <div><label style="font-weight:700;font-size:13px;">품목</label><div id="so-items"></div>
+        <button type="button" onclick="soAddItemRow()" style="margin-top:6px;padding:8px 12px;font-weight:800;background:#fff;border:1.5px solid #1E8E8E;color:#1E8E8E;border-radius:8px;cursor:pointer;">＋ 품목 추가</button></div>
+      <div><label style="font-weight:700;font-size:13px;">메모</label><input id="so-note" style="${ist}"></div>
+    </div>
+    <div id="so-err" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:#FBEAEA;color:#B23A34;font-weight:700;"></div>
+    <button type="button" id="so-submit" onclick="soSubmit()" style="width:100%;margin-top:14px;padding:14px;font-size:17px;font-weight:800;background:#2C6E49;color:#fff;border:none;border-radius:12px;cursor:pointer;">출고 처리</button>
+  `);
+  soAddItemRow();
+}
+function soAddItemRow(){
+  const box = document.getElementById('so-items'); if(!box) return;
+  const row = document.createElement('div');
+  row.className = 'so-item-row';
+  row.style.cssText = 'display:flex;gap:6px;margin-top:6px;';
+  row.innerHTML = `<select class="so-item" style="flex:1;padding:9px;font-size:14px;border:1.5px solid #bbb;border-radius:8px;"><option value="">품목 선택</option>${soFormOpts.map(o=>`<option value="${escR(o.v)}">${escR(o.label)}</option>`).join('')}</select>
+    <input class="so-qty" type="number" min="1" value="1" style="width:70px;padding:9px;font-size:14px;border:1.5px solid #bbb;border-radius:8px;">
+    <button type="button" onclick="this.parentNode.remove()" style="padding:0 10px;border:1.5px solid #ccc;background:#fff;border-radius:8px;cursor:pointer;">✕</button>`;
+  box.appendChild(row);
+}
+async function soSubmit(){
+  const val = id=>{ const el=document.getElementById(id); return el? el.value.trim() : ''; };
+  const err = msg=>{ const e=document.getElementById('so-err'); e.textContent=msg; e.style.display='block'; };
+  let customer = val('so-customer'); const manager = val('so-manager'); const phone = val('so-phone');
+  const address = val('so-address'); const outDate = val('so-date') || todayStr(); const note = val('so-note');
+  if(!phone || (!customer && !manager)) return err('연락처와, 거래처명 또는 담당자 이름 중 하나는 입력해주세요.');
+  if(!customer) customer = manager;
+  const picks = [...document.querySelectorAll('#so-items .so-item-row')].map(r=>({v:r.querySelector('.so-item').value, qty:parseInt(r.querySelector('.so-qty').value,10)||0})).filter(x=>x.v && x.qty>0);
+  if(!picks.length) return err('출고할 품목을 하나 이상 골라주세요.');
+  const btn = document.getElementById('so-submit'); if(btn){ btn.disabled=true; btn.textContent='저장 중...'; }
+  try{
+    const d = await soLoadAll();
+    const items = [];
+    for(const p of picks){
+      if(p.v.startsWith('c:')){
+        const c = d.cable.find(x=>x.id===p.v.slice(2)); if(!c) continue;
+        c.qty = (Number(c.qty)||0) - p.qty; c.updatedAt = todayStr();
+        items.push({kind:'cable', ref:c.id, name:`전선 ${c.spec}${c.len!=null?' '+c.len+'m':''}`, qty:p.qty});
+      } else {
+        const n = p.v.slice(2);
+        d.stock[n] = (d.stock[n]!==undefined? d.stock[n] : 0) - p.qty;
+        items.push({kind:'supply', ref:n, name:n, qty:p.qty});
+      }
+    }
+    d.outs.push({id:'so'+Date.now().toString(36)+Math.random().toString(36).slice(2,5), customer, manager, phone, address, outDate, note, items, outBy:soUser(), createdAt:Date.now()});
+    await soSaveAll(d);
+    flash('부자재 출고 처리되었습니다');
+    const neg = items.filter(it=> it.kind==='cable' ? (Number((d.cable.find(x=>x.id===it.ref)||{}).qty)<0) : (d.stock[it.ref]<0));
+    if(neg.length) setTimeout(()=>flash('재고가 마이너스인 품목이 있습니다. 재고 수량을 확인해주세요.'), 1500);
+    openSupplyOnlyList(soQuick);
+  }catch(e){
+    if(btn){ btn.disabled=false; btn.textContent='출고 처리'; }
+    err('저장에 실패했습니다. 다시 시도해주세요.');
+  }
+}
+async function soReturn(id){
+  if(!confirm('이 부자재를 회수(입고) 처리할까요? 재고에 다시 더해집니다.')) return;
+  const d = await soLoadAll();
+  const o = d.outs.find(x=>x.id===id); if(!o || o.inDate) return openSupplyOnlyList(soQuick);
+  o.items.forEach(it=>{
+    if(it.kind==='cable'){ const c=d.cable.find(x=>x.id===it.ref); if(c){ c.qty=(Number(c.qty)||0)+it.qty; c.updatedAt=todayStr(); } }
+    else { d.stock[it.ref]=(d.stock[it.ref]!==undefined? d.stock[it.ref]:0)+it.qty; }
+  });
+  o.inDate = todayStr(); o.inBy = soUser();
+  try{ await soSaveAll(d); flash('회수 처리되었습니다'); }catch(e){ showInfoModal('저장에 실패했습니다. 다시 시도해주세요.'); }
+  openSupplyOnlyList(soQuick);
+}
+async function soCancel(id){
+  if(!confirm('이 출고 건을 취소할까요? 빠졌던 재고가 다시 더해지고 기록은 지워집니다.')) return;
+  const d = await soLoadAll();
+  const o = d.outs.find(x=>x.id===id); if(!o) return openSupplyOnlyList(soQuick);
+  if(!o.inDate) o.items.forEach(it=>{
+    if(it.kind==='cable'){ const c=d.cable.find(x=>x.id===it.ref); if(c) c.qty=(Number(c.qty)||0)+it.qty; }
+    else { d.stock[it.ref]=(d.stock[it.ref]!==undefined? d.stock[it.ref]:0)+it.qty; }
+  });
+  d.outs = d.outs.filter(x=>x.id!==id);
+  try{ await soSaveAll(d); flash('출고가 취소되었습니다'); }catch(e){ showInfoModal('저장에 실패했습니다. 다시 시도해주세요.'); }
+  openSupplyOnlyList(soQuick);
+}
+
+// ---------- 자재관리: 전선 재고 카드 ----------
+function defaultCableStock(){
+  const mk=(spec,len,qty,pallet,note)=>({id:'c'+Math.random().toString(36).slice(2,10),spec,len,qty,pallet:pallet||'',note:note||''});
+  return [
+    mk('120SQ-1C',50,4), mk('120SQ-1C',30,4), mk('120SQ-1C',7,16),
+    mk('95SQ-1C',7,16), mk('95SQ-1C',5.6,8),
+    mk('70SQ-1C',50,4,'A-5'), mk('70SQ-1C',30,4,'A-5'),
+    mk('10SQ-4C',80,1,'','4심 1롤'), mk('10SQ-4C',70,1,'','4심 1롤'), mk('10SQ-4C',30,1,'','4심 1롤'),
+    mk('KIV 50SQ-1C',null,0,'','길이·수량 확인 필요'), mk('VCT 4SQ-3C',null,0,'','길이·수량 확인 필요')
+  ];
+}
+function cableSqNum(spec){ const m=String(spec||'').match(/(\d+(?:\.\d+)?)\s*SQ/i); return m?parseFloat(m[1]):0; }
+function cableIs1C(spec){ return /-1C\b/i.test(String(spec||'')); }
+function cableStockCardHtml(){
+  const list=(DB.cableStock||[]).slice().sort((a,b)=>(cableSqNum(b.spec)-cableSqNum(a.spec))||String(a.spec).localeCompare(String(b.spec))||((b.len||0)-(a.len||0)));
+  const rows=list.map(c=>{
+    const qty=Number(c.qty)||0;
+    const sets=cableIs1C(c.spec)?(qty/4):null;
+    const total=(c.len&&qty)?Math.round(c.len*qty*10)/10:null;
+    const low=qty===0?'style="color:var(--danger);font-weight:700;"':'';
+    return `<tr>
+      <td style="text-align:left;font-weight:700;">${escR(c.spec)}</td>
+      <td>${c.len!=null&&c.len!==''?escR(c.len)+'m':'<span class="muted">-</span>'}</td>
+      <td style="white-space:nowrap;"><button class="btn sm" onclick="cableQtyStep('${c.id}',-1)">−</button> <b ${low}>${qty}</b> <button class="btn sm" onclick="cableQtyStep('${c.id}',1)">+</button></td>
+      <td>${sets!=null?(Number.isInteger(sets)?sets:sets.toFixed(2))+'세트':'-'}</td>
+      <td>${total!=null?total.toLocaleString()+'m':'-'}</td>
+      <td>${escR(c.pallet||'')}</td>
+      <td style="text-align:left;">${escR(c.note||'')}</td>
+      <td style="white-space:nowrap;"><button class="btn sm" onclick="cableEdit('${c.id}')">수정</button> <button class="btn sm danger" onclick="cableDelete('${c.id}')">삭제</button></td>
+    </tr>`;
+  }).join('');
+  return `
+  <div class="section-title" style="flex-wrap:wrap;">🔌 전선 재고 <span class="cnt">${list.length}종</span></div>
+  <div class="card" style="margin-bottom:18px;overflow-x:auto;">
+    <table class="tbl" style="width:100%;border-collapse:collapse;font-size:13px;text-align:center;">
+      <thead><tr><th style="text-align:left;">규격</th><th>길이</th><th>수량(가닥)</th><th>세트(4가닥)</th><th>총 길이</th><th>팔레트</th><th style="text-align:left;">메모</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="8" class="muted">등록된 전선이 없습니다.</td></tr>'}</tbody>
+    </table>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center;">
+      <input id="cb-spec" placeholder="규격 (예: 120SQ-1C)" style="width:150px;">
+      <input id="cb-len" type="number" step="0.1" placeholder="길이(m)" style="width:90px;">
+      <input id="cb-qty" type="number" placeholder="수량" style="width:70px;">
+      <input id="cb-pallet" placeholder="팔레트" style="width:80px;">
+      <input id="cb-note" placeholder="메모" style="width:160px;">
+      <button class="btn sm primary" onclick="cableAdd()">＋ 전선 추가</button>
+    </div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0;">수량은 창고에 있는 가닥 수입니다. 1C 전선은 4가닥이 1세트(R·S·T·N)로 계산됩니다. −/＋를 누르면 바로 저장됩니다.</p>
+  </div>`;
+}
+async function cableFresh(){ try{ const c = await soGet('gen-cable-stock-v1', null); if(Array.isArray(c)) DB.cableStock = c; }catch(e){} }
+async function cableSaveAndRender(){ try{ await saveCableStock(); }catch(e){ showInfoModal('전선 재고 저장에 실패했습니다. 다시 시도해주세요.'); } renderContent(); }
+async function cableQtyStep(id,d){
+  await cableFresh();
+  const c=(DB.cableStock||[]).find(x=>x.id===id); if(!c) return;
+  c.qty=Math.max(0,(Number(c.qty)||0)+d); c.updatedAt=todayStr(); cableSaveAndRender();
+}
+async function cableAdd(){
+  await cableFresh();
+  const v=k=>{const el=document.getElementById(k);return el?el.value.trim():'';};
+  const spec=v('cb-spec'); if(!spec){ showInfoModal('규격을 입력해주세요.'); return; }
+  const len=v('cb-len')!==''?parseFloat(v('cb-len')):null;
+  const qty=v('cb-qty')!==''?parseInt(v('cb-qty'),10):0;
+  DB.cableStock=DB.cableStock||[];
+  const same=DB.cableStock.find(x=>x.spec.toUpperCase()===spec.toUpperCase() && (x.len??null)===len);
+  if(same){ same.qty=(Number(same.qty)||0)+(qty||0); if(v('cb-pallet')) same.pallet=v('cb-pallet'); if(v('cb-note')) same.note=v('cb-note'); same.updatedAt=todayStr(); }
+  else DB.cableStock.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spec,len,qty:qty||0,pallet:v('cb-pallet'),note:v('cb-note'),updatedAt:todayStr()});
+  cableSaveAndRender();
+}
+async function cableEdit(id){
+  await cableFresh();
+  const c=(DB.cableStock||[]).find(x=>x.id===id); if(!c) return;
+  const spec=prompt('규격',c.spec); if(spec===null) return;
+  const len=prompt('길이(m) — 비우면 미입력',c.len??''); if(len===null) return;
+  const qty=prompt('수량(가닥)',c.qty??0); if(qty===null) return;
+  const pallet=prompt('팔레트',c.pallet||''); if(pallet===null) return;
+  const note=prompt('메모',c.note||''); if(note===null) return;
+  c.spec=spec.trim()||c.spec; c.len=len.trim()===''?null:parseFloat(len); c.qty=Math.max(0,parseInt(qty,10)||0); c.pallet=pallet.trim(); c.note=note.trim(); c.updatedAt=todayStr();
+  cableSaveAndRender();
+}
+async function cableDelete(id){
+  await cableFresh();
+  const c=(DB.cableStock||[]).find(x=>x.id===id); if(!c) return;
+  if(!confirm(`${c.spec} ${c.len!=null?c.len+'m':''} 항목을 삭제할까요?`)) return;
+  DB.cableStock=DB.cableStock.filter(x=>x.id!==id); cableSaveAndRender();
+}
+
 // ---------- 자재관리: 모델별 고정 칸 ----------
 const MAT_SLOTS = [  // newPrefix: 재고에 없는 새 품번을 등록할 때 앞에 붙이는 종류 이름
   {key:'battery',     label:'배터리',     nameF:'batteryName',     qtyF:'batteryQty',     prefixes:['배터리'], newPrefix:'배터리',                       ph:'예: 100A-12V'},
@@ -10685,13 +10933,14 @@ async function saveMaterialCard(i){
 function renderMaterialsTab(){
   const models = sortModelsByCapacity([...new Set(DB.gens.filter(g=>!g.external).map(g=>g.model).filter(Boolean))]); // 🤝 타사 발전기 모델 제외
   if(models.length===0){
-    return `<div class="section-title">🧰 자재 관리</div><div class="empty">먼저 [설정] 탭에서 발전기 모델을 입력해주세요.</div>`;
+    return `<div class="section-title">🧰 자재 관리</div>${cableStockCardHtml()}<div class="empty">먼저 [설정] 탭에서 발전기 모델을 입력해주세요.</div>`;
   }
   matCardModels = models;
   const cards = models.map((model,i)=>materialCardHtml(model,i)).join('');
   return `
     <div class="section-title" style="flex-wrap:wrap;">🧰 모델별 정비 자재 <span class="cnt">${models.length}개 모델</span></div>
     <details class="info-toggle"><summary></summary><p class="muted">모델별로 엔진오일, 배터리, 오일필터, 연료필터, 에어클리너, 팬벨트의 품번과 필요 수량을 넣고 [저장]을 누르세요. 오른쪽 "현재고"는 부품 재고와 같은 값이며, 숫자를 고치면 바로 저장됩니다. 품번만 적어도 부품 재고에 있는 품목과 자동으로 연결되고, 재고에 없는 새 품번은 부품 재고 목록에 0개로 추가됩니다. 정비 등록·출고중 정비 준비 리스트에서 이 정보를 그대로 가져다 씁니다.</p></details>
+    ${cableStockCardHtml()}
     ${matDatalistsHtml()}
     <div class="model-cards-grid">${cards}</div>
   `;
@@ -12360,7 +12609,7 @@ function onRsvArriveTimeSelect(){
 function submitReserveNoGen(resId){
   const existing = resId ? DB.reservations.find(x=>x.id===resId) : null;
   const genSel = document.getElementById('f-rsv-gen').value;
-  const customer = document.getElementById('f-rsv-site').value.trim();
+  let customer = document.getElementById('f-rsv-site').value.trim();
   const site = customer;
   const manager = document.getElementById('f-rsv-manager').value.trim();
   const phone = document.getElementById('f-rsv-phone').value.trim();
@@ -12382,10 +12631,11 @@ function submitReserveNoGen(resId){
   const outDate = document.getElementById('f-rsv-outdate').value;
 
   const errEl = document.getElementById('f-rsv-err');
-  if(!customer || !address || !manager || !phone){
-    errEl.textContent = '거래처명, 현장 주소, 담당자, 연락처를 모두 입력해주세요.';
+  if(!phone || (!customer && !manager)){
+    errEl.textContent = '연락처와, 거래처명 또는 담당자 이름 중 하나는 입력해주세요. (현장 주소는 몰라도 됩니다)';
     errEl.style.display='block'; return;
   }
+  if(!customer) customer = manager;
   if(!outDate){
     errEl.textContent = '출고예정일을 입력해주세요.';
     errEl.style.display='block'; return;
@@ -13078,7 +13328,7 @@ async function submitOut(idParam, reservationId){
     if(errElGuard){ errElGuard.textContent = '고장 수리 중인 발전기는 출고할 수 없습니다. 수리 완료 처리 후 출고해주세요.'; errElGuard.style.display='block'; }
     return;
   }
-  const customer = document.getElementById('f-site').value.trim();
+  let customer = document.getElementById('f-site').value.trim();
   const site = customer;
   const manager = document.getElementById('f-manager').value.trim();
   const phone = document.getElementById('f-phone').value.trim();
@@ -13104,10 +13354,11 @@ async function submitOut(idParam, reservationId){
   const startHours = startHoursEl ? Number(startHoursEl.value) : (g.hours||0);
 
   const errEl = document.getElementById('f-err');
-  if(!customer || !address || !manager || !phone){
-    errEl.textContent = '거래처명, 현장 주소, 담당자, 연락처를 모두 입력해주세요.';
+  if(!phone || (!customer && !manager)){
+    errEl.textContent = '연락처와, 거래처명 또는 담당자 이름 중 하나는 입력해주세요. (현장 주소는 몰라도 됩니다)';
     errEl.style.display='block'; return;
   }
+  if(!customer) customer = manager;
   if(!outDate || (g.hoursKnown && (isNaN(startHours) || startHours < (g.hours||0)))){
     errEl.textContent = '도착일과 누적 사용시간을 확인해주세요. (현재 누적시간보다 작을 수 없습니다)';
     errEl.style.display='block'; return;
@@ -13439,7 +13690,7 @@ async function submitBulkOut(){
   const ids = [...bulkOutSelection];
   const errEl = document.getElementById('fb-err');
   if(ids.length===0){ closeModal(); return; }
-  const customer = document.getElementById('fb-site').value.trim();
+  let customer = document.getElementById('fb-site').value.trim();
   const site = customer;
   const manager = document.getElementById('fb-manager').value.trim();
   const phone = document.getElementById('fb-phone').value.trim();
@@ -13456,10 +13707,11 @@ async function submitBulkOut(){
   const forceReason = forcedOut ? document.getElementById('fb-force-reason').value.trim() : '';
   const note = document.getElementById('fb-note').value.trim();
   const outDate = document.getElementById('fb-outdate').value;
-  if(!customer || !address || !manager || !phone){
-    errEl.textContent = '거래처명, 현장 주소, 담당자, 연락처를 모두 입력해주세요.';
+  if(!phone || (!customer && !manager)){
+    errEl.textContent = '연락처와, 거래처명 또는 담당자 이름 중 하나는 입력해주세요. (현장 주소는 몰라도 됩니다)';
     errEl.style.display='block'; return;
   }
+  if(!customer) customer = manager;
   if(!paymentConfirmed && !forcedOut){
     errEl.textContent = '입금 확인 체크를 하거나, 급한 경우 "강제출고"를 체크하고 사유를 입력해주세요.';
     errEl.style.display='block'; return;
@@ -15238,6 +15490,8 @@ async function init(){
     ['maint', 'gen-maintenance-v2', [], true],
     ['reservations', 'gen-reservations-v1', [], true],
     ['materials', 'gen-materials-v1', {}, true],
+    ['cableStock', 'gen-cable-stock-v1', null, true],
+    ['supplyOuts', 'gen-supply-outs-v1', [], true],
     ['techsRaw', 'gen-technicians-v1', ['이성웅','홍승우',''], true],
     ['warnThreshold', 'gen-warn-threshold-v1', 50, true],
     ['partsStock', 'gen-parts-stock-v1', {}, true],
@@ -15324,6 +15578,8 @@ async function init(){
   DB.suppliesSizes = results.suppliesSizes;
   DB.suppliesSpecs = results.suppliesSpecs;
   DB.suppliesCategories = results.suppliesCategories || {};
+  DB.supplyOuts = Array.isArray(results.supplyOuts) ? results.supplyOuts : [];
+  if(Array.isArray(results.cableStock)){ DB.cableStock = results.cableStock; } else { DB.cableStock = defaultCableStock(); saveCableStock().catch(()=>{}); }
   DB.customerNotes = results.customerNotes || {};
   DB.readMarkers = results.readMarkers || {};
   DB.companyInfo = results.companyInfo && results.companyInfo.name ? results.companyInfo : {name:'해성발전기', address:'', phone:'031-355-2569', mobile:'010-5644-3732'};
