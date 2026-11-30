@@ -4744,6 +4744,8 @@ const ADDRESS_ALIASES = [
 ];
 function addrWithAliases(address){
   let a = String(address||'');
+  // "서울방향 주유소", "부산방면" 같은 길 안내 문구는 지역 판단에서 제외 (예: 고창고인돌 서울방향주유소 → 서울로 잘못 잡힘)
+  a = a.replace(/(서울|인천|대전|세종|대구|부산|울산|광주|제주|수원|천안|청주|전주|목포|강릉|원주)\s*(방향|방면|쪽|행|가는\s*길|IC|톨게이트|TG)/g, ' ');
   ADDRESS_ALIASES.forEach(([re, city])=>{ if(re.test(a) && !a.includes(city)) a += ' ' + city; });
   return a;
 }
