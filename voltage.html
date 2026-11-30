@@ -47,7 +47,7 @@ button{cursor:pointer;}
 .mrow .ids{font-size:12px;color:var(--ink-soft);margin-top:2px;word-break:keep-all;}
 .mrow .kinds{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;}
 .k{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;border:1px solid currentColor;}
-.k.v220{color:var(--v220);} .k.v380{color:var(--v380);} .k.v380plus{color:var(--v380p);} .k.etc{color:var(--etc);}
+.k.v220{color:var(--v220);} .k.v380{color:var(--v380);} .k.v380plus{color:var(--v380p);} .k.etc,.k.etc2{color:var(--etc);}
 .k.off{opacity:.3;}
 .empty,.msg{color:var(--ink-soft);text-align:center;padding:28px 10px;}
 .msg.err{color:var(--err);}
@@ -62,7 +62,7 @@ button{cursor:pointer;}
 .photos img{width:100%;border-radius:8px;display:block;background:#0E161E;}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none;}
 .chips a{flex:none;text-decoration:none;font-size:12.5px;font-weight:700;border-radius:999px;padding:5px 11px;background:var(--panel);border:1px solid var(--line);}
-.chips a.v220{color:var(--v220);} .chips a.v380{color:var(--v380);} .chips a.v380plus{color:var(--v380p);} .chips a.etc{color:var(--etc);}
+.chips a.v220{color:var(--v220);} .chips a.v380{color:var(--v380);} .chips a.v380plus{color:var(--v380p);} .chips a.etc,.chips a.etc2{color:var(--etc);}
 
 .viewer{position:fixed;inset:0;background:#000;z-index:20;overflow:auto;touch-action:pinch-zoom pan-x pan-y;}
 .viewer img{width:100%;min-height:100%;object-fit:contain;display:block;}
@@ -111,8 +111,8 @@ function hPush(st, url){
 }
 function hBack(){ try{ if(history.state && (history.state.kind || history.state.viewer)){ history.back(); return; } }catch(e){} goHome(); }
 function goHome(){ const v=document.getElementById('viewer'); if(v) v.remove(); S.kind=null; render(); }
-const KINDS = ['v220','v380','v380plus','etc'];
-const LABEL = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고'};
+const KINDS = ['v220','v380','v380plus','etc','etc2'];
+const LABEL = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고1', etc2:'기타참고2'};
 const S = { counts:{}, vers:{}, kind:null, q:'', error:'', offline:false, loaded:false };
 function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
@@ -138,7 +138,14 @@ async function loadKind(kind){
   const c = lsGet('vg2-p-'+kind);
   if(c && c.ver===ver) return c.data;
   if(!(S.counts[kind]>0)) return [];
-  const data = (await getShared('gen-vphoto-all-v1-'+kind)) || [];
+  // 사진은 40장씩 나눠 저장됨: 첫 칸(예전 키) + -p2, -p3 ...
+  const need = S.counts[kind]||0; let data = [];
+  for(let i=0; data.length<need && i<20; i++){
+    const key = 'gen-vphoto-all-v1-'+kind + (i===0 ? '' : '-p'+(i+1));
+    const part = (await getShared(key)) || [];
+    if(!part.length) break;
+    data = data.concat(part);
+  }
   if(!lsSet('vg2-p-'+kind, {ver, data})){
     // 폰 저장공간이 차면 예전 사진을 비우고 다시 저장 (저장소를 못 쓰는 환경이면 그냥 넘어감)
     try{ Object.keys(localStorage).filter(k=>k.startsWith('vg2-p-')).forEach(k=>localStorage.removeItem(k)); }catch(e){}
