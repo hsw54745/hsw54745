@@ -10143,7 +10143,9 @@ function vpgOpenUpload(kind){
   document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:520px;">
     <h3>📷 ${VPG_SHORT[kind]} 사진 추가</h3>
     <div class="modal-sub">현재 ${vpgCount(kind)}장 · 여러 장을 한 번에 고를 수 있습니다</div>
-    <div class="field"><label>사진</label><input type="file" id="f-vpg-files" accept="image/*" multiple onchange="vpgPreview()"></div>
+    <div class="field"><label>사진</label><input type="file" id="f-vpg-files" accept="image/*" multiple onchange="vpgPreview(this)">
+      ${kind==='etc2'? `<div style="margin-top:6px;"><button type="button" class="btn sm" onclick="document.getElementById('f-vpg-dir').click()">📁 폴더째 고르기</button> <span class="muted" style="font-size:12px;">폴더 안 사진을 한 번에 (파일 이름 순서)</span>
+      <input type="file" id="f-vpg-dir" webkitdirectory directory multiple style="display:none;" onchange="vpgPreview(this)"></div>` : ''}</div>
     <div id="f-vpg-prev" class="vpg-prev"></div>
     <div class="field"><label>설명 (선택 · 고른 사진 모두에 붙음)</label><input type="text" id="f-vpg-cap" placeholder="예: 커민스 6BT 120kW / 위차이 4DX"></div>
     <div id="f-err" class="err" style="display:none;"></div>
@@ -10161,12 +10163,15 @@ function vpgShrink(file){
     rd.onerror = rej; rd.readAsDataURL(file);
   });
 }
-async function vpgPreview(){
-  const files = [...(document.getElementById('f-vpg-files').files||[])];
+async function vpgPreview(inp){
+  inp = inp || document.getElementById('f-vpg-files');
+  const files = [...(inp.files||[])].filter(f=>/^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|bmp|heic)$/i.test(f.name))
+    .sort((x,y)=>(x.webkitRelativePath||x.name).localeCompare(y.webkitRelativePath||y.name, 'ko', {numeric:true}));
   const wrap = document.getElementById('f-vpg-prev');
-  wrap.innerHTML = files.length? '<span class="muted">사진 줄이는 중...</span>' : '';
+  wrap.innerHTML = files.length? '<span class="muted">사진 줄이는 중... 0 / '+files.length+'</span>' : (inp.files&&inp.files.length? '<span class="muted">폴더에 사진이 없습니다</span>':'');
   vpgPending = [];
-  for(const f of files){ try{ vpgPending.push(await vpgShrink(f)); }catch(e){} }
+  let i = 0;
+  for(const f of files){ try{ vpgPending.push(await vpgShrink(f)); }catch(e){} i++; if(i%5===0||i===files.length){ const m = wrap.querySelector('.muted'); if(m) m.textContent = '사진 줄이는 중... '+i+' / '+files.length; } }
   wrap.innerHTML = vpgPending.map(src=>`<img src="${src}" alt="">`).join('');
 }
 async function vpgSubmit(kind){
@@ -10673,18 +10678,36 @@ function cableStockCardHtml(){
     <p class="stk-foot">수량=가닥 · 1C는 4가닥=1세트 · ±는 바로 저장 · 줄에 마우스를 올리면 총 길이·메모</p>
   </div>`;
 }
-async function cableAddPrompt(){
-  const spec=prompt('규격 (예: 120SQ-1C)'); if(spec===null||!spec.trim()) return;
-  const len=prompt('길이(m) — 모르면 비워두세요',''); if(len===null) return;
-  const qty=prompt('수량(가닥)','0'); if(qty===null) return;
-  const pallet=prompt('팔레트 (예: A-2)',''); if(pallet===null) return;
-  await cableFresh();
-  const L=len.trim()===''?null:parseFloat(len), Q=parseInt(qty,10)||0, S=spec.trim();
-  DB.cableStock=DB.cableStock||[];
-  const same=DB.cableStock.find(x=>x.spec.toUpperCase()===S.toUpperCase() && (x.len??null)===L);
-  if(same){ same.qty=(Number(same.qty)||0)+Q; if(pallet.trim()) same.pallet=pallet.trim(); same.updatedAt=todayStr(); }
-  else DB.cableStock.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spec:S,len:L,qty:Q,pallet:pallet.trim(),note:'',updatedAt:todayStr()});
-  cableSaveAndRender();
+// 재고 카드 공용 입력창: 모든 칸을 한 화면에서 수정
+function stkForm(title, fields, onSave){
+  const html = fields.map(f=>`<div class="field"><label>${f.label}</label><input id="stkf-${f.key}" type="${f.type||'text'}" ${f.step?`step="${f.step}"`:''} value="${escR(f.value??'')}" placeholder="${escR(f.ph||'')}"></div>`).join('');
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:420px;">
+    <h3>${title}</h3>${html}<div id="stkf-err" class="err" style="display:none;"></div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">취소</button><button class="btn primary" id="stkf-save">저장</button></div></div></div>`;
+  window._stkSave = async ()=>{
+    const v = {}; fields.forEach(f=>{ v[f.key] = (document.getElementById('stkf-'+f.key).value||'').trim(); });
+    const msg = await onSave(v);
+    if(msg){ const e=document.getElementById('stkf-err'); e.textContent=msg; e.style.display='block'; return; }
+    closeModal();
+  };
+  document.getElementById('stkf-save').onclick = ()=>window._stkSave();
+  const first = document.getElementById('stkf-'+fields[0].key); if(first) first.focus();
+  document.querySelectorAll('[id^="stkf-"]').forEach(el=>el.addEventListener('keydown',e=>{ if(e.key==='Enter') window._stkSave(); }));
+}
+function cableAddPrompt(){
+  stkForm('🔌 전선 추가', [
+    {key:'spec',label:'규격',ph:'예: 120SQ-1C'},{key:'len',label:'길이(m) — 모르면 비워두기',type:'number',step:'0.1'},
+    {key:'qty',label:'수량(가닥)',type:'number',value:0},{key:'pallet',label:'팔레트',ph:'예: A-2'},{key:'note',label:'메모'}
+  ], async v=>{
+    if(!v.spec) return '규격을 입력해주세요.';
+    await cableFresh();
+    const L=v.len===''?null:parseFloat(v.len), Q=parseInt(v.qty,10)||0;
+    DB.cableStock=DB.cableStock||[];
+    const same=DB.cableStock.find(x=>x.spec.toUpperCase()===v.spec.toUpperCase() && (x.len??null)===L);
+    if(same){ same.qty=(Number(same.qty)||0)+Q; if(v.pallet) same.pallet=v.pallet; if(v.note) same.note=v.note; same.updatedAt=todayStr(); }
+    else DB.cableStock.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spec:v.spec,len:L,qty:Q,pallet:v.pallet,note:v.note,updatedAt:todayStr()});
+    await cableSaveAndRender();
+  });
 }
 // ---------- 자재관리: 깔판 · 가설분전반 재고 카드 ----------
 const PART_CATS = [ {key:'mat', label:'깔판', icon:'🟫', ph:'예: 고무깔판'}, {key:'panel', label:'가설분전반', icon:'🗄', ph:'예: 3상 100A'} ];
@@ -10720,30 +10743,36 @@ async function partQtyStep(id,d){
   const x=(DB.partStock||[]).find(y=>y.id===id); if(!x) return;
   x.qty=Math.max(0,(Number(x.qty)||0)+d); x.updatedAt=todayStr(); partSaveAndRender();
 }
-async function partAdd(catKey){
+function partAdd(catKey){
   const cat = PART_CATS.find(c=>c.key===catKey);
-  const name=prompt(`${cat.label} 품목 이름 (${cat.ph})`); if(name===null||!name.trim()) return;
-  const spec=prompt('규격·크기 (선택)',''); if(spec===null) return;
-  const qty=prompt('수량','0'); if(qty===null) return;
-  const pallet=prompt('보관 위치·팔레트 (선택)',''); if(pallet===null) return;
-  await partFresh();
-  DB.partStock=DB.partStock||[];
-  const N=name.trim(), SP=spec.trim(), Q=parseInt(qty,10)||0;
-  const same=DB.partStock.find(x=>x.cat===catKey && x.name===N && (x.spec||'')===SP);
-  if(same){ same.qty=(Number(same.qty)||0)+Q; if(pallet.trim()) same.pallet=pallet.trim(); same.updatedAt=todayStr(); }
-  else DB.partStock.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),cat:catKey,name:N,spec:SP,qty:Q,pallet:pallet.trim(),note:'',updatedAt:todayStr()});
-  partSaveAndRender();
+  stkForm(`${cat.icon} ${cat.label} 추가`, [
+    {key:'name',label:'품목 이름',ph:cat.ph},{key:'spec',label:'규격·크기 (선택)'},{key:'qty',label:'수량',type:'number',value:0},
+    {key:'pallet',label:'보관 위치·팔레트 (선택)'},{key:'note',label:'메모'}
+  ], async v=>{
+    if(!v.name) return '품목 이름을 입력해주세요.';
+    await partFresh();
+    DB.partStock=DB.partStock||[];
+    const Q=parseInt(v.qty,10)||0;
+    const same=DB.partStock.find(x=>x.cat===catKey && x.name===v.name && (x.spec||'')===v.spec);
+    if(same){ same.qty=(Number(same.qty)||0)+Q; if(v.pallet) same.pallet=v.pallet; if(v.note) same.note=v.note; same.updatedAt=todayStr(); }
+    else DB.partStock.push({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),cat:catKey,name:v.name,spec:v.spec,qty:Q,pallet:v.pallet,note:v.note,updatedAt:todayStr()});
+    await partSaveAndRender();
+  });
 }
 async function partEdit(id){
   await partFresh();
   const x=(DB.partStock||[]).find(y=>y.id===id); if(!x) return;
-  const name=prompt('품목 이름',x.name); if(name===null) return;
-  const spec=prompt('규격·크기',x.spec||''); if(spec===null) return;
-  const qty=prompt('수량',x.qty??0); if(qty===null) return;
-  const pallet=prompt('보관 위치·팔레트',x.pallet||''); if(pallet===null) return;
-  const note=prompt('메모',x.note||''); if(note===null) return;
-  x.name=name.trim()||x.name; x.spec=spec.trim(); x.qty=Math.max(0,parseInt(qty,10)||0); x.pallet=pallet.trim(); x.note=note.trim(); x.updatedAt=todayStr();
-  partSaveAndRender();
+  const cat = PART_CATS.find(c=>c.key===x.cat)||{icon:'',label:''};
+  stkForm(`${cat.icon} ${cat.label} 수정`, [
+    {key:'name',label:'품목 이름',value:x.name},{key:'spec',label:'규격·크기',value:x.spec||''},{key:'qty',label:'수량',type:'number',value:x.qty??0},
+    {key:'pallet',label:'보관 위치·팔레트',value:x.pallet||''},{key:'note',label:'메모',value:x.note||''}
+  ], async v=>{
+    if(!v.name) return '품목 이름을 입력해주세요.';
+    await partFresh();
+    const y=(DB.partStock||[]).find(z=>z.id===id); if(!y) return '이 항목이 이미 삭제되었습니다.';
+    y.name=v.name; y.spec=v.spec; y.qty=Math.max(0,parseInt(v.qty,10)||0); y.pallet=v.pallet; y.note=v.note; y.updatedAt=todayStr();
+    await partSaveAndRender();
+  });
 }
 async function partDelete(id){
   await partFresh();
@@ -10773,13 +10802,16 @@ async function cableAdd(){
 async function cableEdit(id){
   await cableFresh();
   const c=(DB.cableStock||[]).find(x=>x.id===id); if(!c) return;
-  const spec=prompt('규격',c.spec); if(spec===null) return;
-  const len=prompt('길이(m) — 비우면 미입력',c.len??''); if(len===null) return;
-  const qty=prompt('수량(가닥)',c.qty??0); if(qty===null) return;
-  const pallet=prompt('팔레트',c.pallet||''); if(pallet===null) return;
-  const note=prompt('메모',c.note||''); if(note===null) return;
-  c.spec=spec.trim()||c.spec; c.len=len.trim()===''?null:parseFloat(len); c.qty=Math.max(0,parseInt(qty,10)||0); c.pallet=pallet.trim(); c.note=note.trim(); c.updatedAt=todayStr();
-  cableSaveAndRender();
+  stkForm('🔌 전선 수정', [
+    {key:'spec',label:'규격',value:c.spec},{key:'len',label:'길이(m) — 모르면 비워두기',type:'number',step:'0.1',value:c.len??''},
+    {key:'qty',label:'수량(가닥)',type:'number',value:c.qty??0},{key:'pallet',label:'팔레트',value:c.pallet||''},{key:'note',label:'메모',value:c.note||''}
+  ], async v=>{
+    if(!v.spec) return '규격을 입력해주세요.';
+    await cableFresh();
+    const x=(DB.cableStock||[]).find(y=>y.id===id); if(!x) return '이 전선이 이미 삭제되었습니다.';
+    x.spec=v.spec; x.len=v.len===''?null:parseFloat(v.len); x.qty=Math.max(0,parseInt(v.qty,10)||0); x.pallet=v.pallet; x.note=v.note; x.updatedAt=todayStr();
+    await cableSaveAndRender();
+  });
 }
 async function cableDelete(id){
   await cableFresh();
