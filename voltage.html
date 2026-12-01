@@ -122,7 +122,18 @@ function hPush(st, url){
 }
 function hBack(){ try{ if(history.state && (history.state.kind || history.state.viewer)){ history.back(); return; } }catch(e){} goHome(); }
 function goHome(){ const v=document.getElementById('viewer'); if(v) v.remove(); S.kind=null; render(); }
-const KINDS = ['v220','v380','v380plus','etc']; // 기타참고2는 개인용이라 현장 앱에는 안 보임
+const KINDS = ['v220','v380','v380plus','etc','etc2'];
+// 기타참고2는 개인용: 비밀번호를 맞혀야 열림 (한 번 맞히면 이 폰에서는 다시 안 물음)
+const PRIVATE_KINDS = ['etc2'];
+const PRIVATE_PW_HASH = 'f214511db60e3b4eb57e040c6b936d2ba8d49afd109853c45d28aa9c3cf911b3';
+function privOk(){ try{ return localStorage.getItem('vp-priv-ok')===PRIVATE_PW_HASH; }catch(e){ return false; } }
+async function pwHash(t){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join(''); }
+async function askPrivPw(){
+  const v = prompt('🔒 비밀번호를 입력해주세요'); if(v==null) return false;
+  if(await pwHash(v.trim())!==PRIVATE_PW_HASH){ alert('비밀번호가 맞지 않습니다'); return false; }
+  try{ localStorage.setItem('vp-priv-ok', PRIVATE_PW_HASH); }catch(e){}
+  return true;
+}
 const LABEL = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고1', etc2:'기타참고2'};
 const S = { counts:{}, vers:{}, kind:null, q:'', error:'', offline:false, loaded:false };
 function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -174,7 +185,7 @@ function render(){
   app.innerHTML = `<div class="wrap">
     <div class="top"><h1><span class="bolt">⚡</span>전압설정</h1><span class="sub">${S.offline? '오프라인 · 저장본':''}</span></div>
     <div class="kgrid">${KINDS.map(k=>`<button class="kcard ${k}" onclick="openKind('${k}')" ${S.counts[k]>0?'':'disabled'}>
-      <span class="kl">${LABEL[k]}</span><span class="kn">${S.counts[k]||0}<small>장</small></span></button>`).join('')}</div>
+      <span class="kl">${PRIVATE_KINDS.includes(k)? '🔒 ':''}${LABEL[k]}</span><span class="kn">${S.counts[k]||0}<small>장</small></span></button>`).join('')}</div>
     <div class="foot">사진은 한 번 보면 폰에 저장되어 다음부터는 데이터를 쓰지 않습니다.<br><button onclick="clearCache()">저장된 사진 지우기</button></div>
   </div>`;
 }
@@ -203,6 +214,7 @@ function photosHtml(){
   }).join('');
 }
 async function openKind(kind, fromPop){
+  if(PRIVATE_KINDS.includes(kind) && !privOk() && !(await askPrivPw())){ if(fromPop){ try{ history.replaceState({},'',location.pathname); }catch(e){} S.kind=null; render(); } return; }
   S.kind = kind; S.q='';
   if(!fromPop) hPush({kind}, '#'+kind);
   document.getElementById('app').innerHTML = `<div class="wrap">
