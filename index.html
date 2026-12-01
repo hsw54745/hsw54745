@@ -9659,7 +9659,7 @@ function renderSettingsTab(){
 function voltagePhotoSettingsHtml(activeList){
   const legacyN = legacyModelPhotoCount();
   const showImport = legacyN>0 && !(DB.companyInfo||{}).vpImported;
-  const cards = VOLTAGE_GUIDE_KINDS.map(k=>{
+  const cards = VOLTAGE_GUIDE_KINDS.filter(vpgCanSee).map(k=>{
     const n = vpgCount(k);
     return `<div class="vpg-card${n? '':' empty'}">
       <div class="vpg-card-t">${VPG_SHORT[k]}</div>
@@ -9675,7 +9675,7 @@ function voltagePhotoSettingsHtml(activeList){
       <div class="section-title" style="margin-top:0;">⚡ 전압 설정 사진</div>
       <details class="info-toggle"><summary></summary><p class="muted">220V / 380V / 380V 이상 / 기타참고1 / 기타참고2 5종류로 사진을 모아둡니다(종류별 최대 ${VPG_MAX}장). 사진마다 설명(예: 모델 이름)을 붙일 수 있고, [보기·관리]에서 크게 보기·설명 수정·삭제를 합니다. 등록한 사진은 ⚡전압설정 폰 페이지(설정의 QR로 설치)에서 볼 수 있습니다.</p></details>
       ${showImport? `<div class="hint" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">예전에 모델별로 올린 사진 ${legacyN}장이 있습니다. <button type="button" class="btn sm" onclick="vpgImportLegacy()">📥 종류별로 가져오기</button></div>`:''}
-      <div class="vpg-cards">${cards}</div>
+      <div class="vpg-cards" style="${VOLTAGE_GUIDE_KINDS.filter(vpgCanSee).length<5? 'grid-template-columns:repeat(4,minmax(0,1fr));':''}">${cards}</div>
     </div>`;
 }
 async function updateWarnThreshold(value){
@@ -10114,6 +10114,32 @@ async function vpgSave(kind){
 }
 // 종류별 사진 모아보기 (설정 탭에서는 추가·설명수정·삭제 가능)
 const VPG_FOLDER_KINDS = ['etc2'];
+// 개인용 칸: 지정한 사람이 사용자로 선택돼 있을 때만 설정 화면에 보입니다 (현장 폰 앱에는 아예 안 나옴)
+const VPG_PRIVATE = {etc2:'홍승우'};
+function vpgCanSee(k){ return !VPG_PRIVATE[k] || DB.currentUserName===VPG_PRIVATE[k]; }
+// 개인용 칸은 비밀번호까지 맞아야 열립니다 (이름만 골라서는 못 봄). 한 번 맞으면 화면을 새로 열기 전까지 유지.
+const VPG_PRIVATE_PW_HASH = 'f214511db60e3b4eb57e040c6b936d2ba8d49afd109853c45d28aa9c3cf911b3';
+let vpgPrivateUnlocked = false;
+function vpgNeedPw(k){ return !!VPG_PRIVATE[k] && !vpgPrivateUnlocked; }
+function vpgPwGate(kind, then){
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:340px;">
+    <h3>🔒 ${VPG_SHORT[kind]}</h3>
+    <div class="modal-sub">비밀번호를 입력해주세요.</div>
+    <div class="field"><input type="password" id="f-vpg-pw" inputmode="numeric" autocomplete="off" style="font-size:20px;letter-spacing:6px;text-align:center;" onkeydown="if(event.key==='Enter') vpgPwSubmit()"></div>
+    <div id="f-vpg-pw-err" style="color:var(--danger);font-size:13px;font-weight:700;min-height:18px;"></div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">취소</button><button class="btn primary" onclick="vpgPwSubmit()">확인</button></div>
+  </div></div>`;
+  window._vpgPwThen = then;
+  setTimeout(()=>{ const el=document.getElementById('f-vpg-pw'); if(el) el.focus(); }, 50);
+}
+async function vpgPwSubmit(){
+  const el = document.getElementById('f-vpg-pw'); if(!el) return;
+  const h = await sha256Hex(el.value.trim());
+  if(h!==VPG_PRIVATE_PW_HASH){ const e=document.getElementById('f-vpg-pw-err'); if(e) e.textContent='비밀번호가 맞지 않습니다'; el.value=''; el.focus(); return; }
+  vpgPrivateUnlocked = true;
+  const f = window._vpgPwThen; window._vpgPwThen = null;
+  if(f) f(); else closeModal();
+}
 let vpgFolderSel = {};   // kind -> '' (전체) | '__none__' (미분류) | 폴더 이름
 let vpgSel = new Set();  // 선택한 사진 번호 (폴더 이동용)
 function vpgHasFolders(kind){ return VPG_FOLDER_KINDS.includes(kind); }
@@ -10160,6 +10186,7 @@ async function vpgFolderApply(kind, mode){
 }
 let vpgSelKind = '';
 async function vpgOpen(kind, editable){
+  if(vpgNeedPw(kind)){ vpgPwGate(kind, ()=>vpgOpen(kind, editable)); return; }
   if(vpgSelKind!==kind){ vpgSel.clear(); vpgSelKind = kind; }
   const label = VPG_SHORT[kind];
   const root = document.getElementById('modal-root');
@@ -10198,6 +10225,7 @@ async function vpgOpen(kind, editable){
     </div></div></div>`;
 }
 function vpgView(kind, idx, editable){
+  if(vpgNeedPw(kind)){ vpgPwGate(kind, ()=>vpgView(kind, idx, editable)); return; }
   const arr = vpgCache[kind] || []; const p = arr[idx]; if(!p) return;
   let vis = vpgVisibleIdx(kind); if(!vis.includes(idx)) vis = arr.map((x,i)=>i);
   const pos = vis.indexOf(idx), prv = vis[pos-1], nxt = vis[pos+1];
@@ -10237,6 +10265,7 @@ function vpgDelete(kind, idx){
 }
 let vpgPending = [];
 function vpgOpenUpload(kind){
+  if(vpgNeedPw(kind)){ vpgPwGate(kind, ()=>vpgOpenUpload(kind)); return; }
   if(!requireTechnician('전압 사진 등록')) return;
   vpgPending = []; vpgUpKind = kind;
   document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:520px;">

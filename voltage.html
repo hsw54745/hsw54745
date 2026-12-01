@@ -122,7 +122,7 @@ function hPush(st, url){
 }
 function hBack(){ try{ if(history.state && (history.state.kind || history.state.viewer)){ history.back(); return; } }catch(e){} goHome(); }
 function goHome(){ const v=document.getElementById('viewer'); if(v) v.remove(); S.kind=null; render(); }
-const KINDS = ['v220','v380','v380plus','etc','etc2'];
+const KINDS = ['v220','v380','v380plus','etc']; // 기타참고2는 개인용이라 현장 앱에는 안 보임
 const LABEL = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고1', etc2:'기타참고2'};
 const S = { counts:{}, vers:{}, kind:null, q:'', error:'', offline:false, loaded:false };
 function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
