@@ -1780,7 +1780,7 @@ function qmRenderMaintBody(){
     ${list.length===0 ? '<div style="text-align:center;color:#999;font-size:14px;padding:20px 0;">해당하는 발전기가 없습니다.</div>' : list.map(g=>{
       const rt = g.rental||{};
       const pd = lastPatrolDate(g.id);
-      const patrolDone = pd && (g.status!=='out' || pd>=(rt.outDate||''));
+      const patrolDone = !!pd;
       const tank = lastTankCleanDate(g.id);
       return `
       <div style="background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px 14px;margin-bottom:8px;">
@@ -5337,9 +5337,29 @@ function maintTypePillsHtml(m){
   return `<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">${maintTypesOf(m).map(maintTypePillHtml).join('')}</div>`;
 }
 // 마지막 순회점검 날짜 (정비등록에서 유형 "정기순회점검" 또는 "긴급순회점검"으로 등록한 기록 중 가장 최근)
+// 순회점검은 "공장에서 나가 있는 동안"만 의미가 있으므로:
+//  - 출고중이면 공장에서 나간 날(현장이동으로 이어졌으면 처음 현장 출고일) 이후 기록만 봅니다.
+//  - 현장이동(공장 미경유)은 순회점검을 그대로 이어갑니다.
+//  - 공장 입고(일반 입고)되면 초기화 → 표시 없음. (정비 이력에는 기록이 그대로 남습니다)
+function patrolChainStartDate(g){
+  const rt = g && g.rental;
+  let start = (rt && rt.outDate) || '';
+  if(!start) return '';
+  const list = (DB.rentals||[]).filter(r=>r && r.genId===g.id && r.outDate && r.inDate && String(r.note||'').includes('현장이동'));
+  for(let i=0;i<20;i++){
+    // 이번 출고일에 (또는 하루 전에) "현장이동"으로 끝난 직전 임대가 있으면 그 임대의 출고일로 거슬러 올라감
+    const prev = list.find(r=>r.inDate<=start && r.outDate<start && Math.round((new Date(start+'T00:00:00') - new Date(r.inDate+'T00:00:00'))/86400000)<=1);
+    if(!prev) break;
+    start = prev.outDate;
+  }
+  return start;
+}
 function lastPatrolDate(gid){
+  const g = (DB.gens||[]).find(x=>x && x.id===gid);
+  if(!g || g.status!=='out') return '';
+  const since = patrolChainStartDate(g);
   let last = '';
-  (DB.maint||[]).forEach(m=>{ if(m && m.genId===gid && (maintHasType(m,'정기순회점검') || maintHasType(m,'긴급순회점검')) && m.date && m.date>last) last = m.date; });
+  (DB.maint||[]).forEach(m=>{ if(m && m.genId===gid && (maintHasType(m,'정기순회점검') || maintHasType(m,'긴급순회점검')) && m.date && m.date>=since && m.date>last) last = m.date; });
   return last;
 }
 function patrolPillHtml(d){
@@ -5348,15 +5368,11 @@ function patrolPillHtml(d){
 // 출고중: 이번 출고 이후에 순회점검을 했으면 표시
 function outPatrolHtml(g){
   const d = lastPatrolDate(g.id);
-  const since = (g.rental && g.rental.outDate) || '';
-  return (d && d>=since) ? `<div style="margin-top:3px;">${patrolPillHtml(d)}</div>` : '';
+  return d ? `<div style="margin-top:3px;">${patrolPillHtml(d)}</div>` : '';
 }
 function patrolCellHtml(g){
   const d = lastPatrolDate(g.id);
   if(!d) return '<span class="muted" style="font-size:11.5px;white-space:nowrap;">-</span>';
-  // 출고중인데 이번 출고 전 점검이면 흐리게 (이번 현장은 아직 안 함)
-  const stale = g.status==='out' && g.rental && g.rental.outDate && d < g.rental.outDate;
-  if(stale) return `<span class="muted" style="font-size:11.5px;white-space:nowrap;" title="이번 출고 전 점검">${d.slice(2).replace(/-/g,'.')}</span>`;
   // 정비관리: "순회점검완료" 아래 줄에 날짜
   return `<div style="text-align:center;line-height:1.3;white-space:nowrap;"><span class="pill" style="background:#EDE7F6;color:#5E35B1;border-color:#5E35B1;">✅ 순회점검완료</span><div style="font-size:11.5px;font-weight:700;color:#5E35B1;margin-top:2px;">${d.slice(2).replace(/-/g,'.')}</div></div>`;
 }
@@ -6075,7 +6091,7 @@ function patrolRouteCardHtml(){
           <div style="flex:1;min-width:0;">
             <div style="font-size:13px;font-weight:700;">${escR(s.city)} · ${escR(s.customer||'거래처 미기재')} <span class="muted" style="font-size:11px;font-weight:400;">(+${Math.round(rg.legs[i])}km · 약 ${fmtDuration(routeEstSec(rg.legs[i]))})</span></div>
             <div class="muted" style="font-size:11.5px;word-break:break-all;">${escR(s.addr)} <a href="https://map.kakao.com/link/search/${encodeURIComponent(s.addr)}" target="_blank" rel="noopener" style="font-size:11px;">지도</a></div>
-            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">${s.gens.map(g=>`<span class="pill gray" style="font-size:10.5px;">${escR(g.id)}</span>${maintTag(g)}${(()=>{ const d = lastPatrolDate(g.id); return (d && d>=(g.rental.outDate||'')) ? `<span class="pill" style="font-size:10.5px;background:#EDE7F6;color:#5E35B1;border-color:#5E35B1;">✅ 순회 ${d.slice(5).replace('-','/')}</span>` : ''; })()}`).join('')}</div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">${s.gens.map(g=>`<span class="pill gray" style="font-size:10.5px;">${escR(g.id)}</span>${maintTag(g)}${(()=>{ const d = lastPatrolDate(g.id); return d ? `<span class="pill" style="font-size:10.5px;background:#EDE7F6;color:#5E35B1;border-color:#5E35B1;">✅ 순회 ${d.slice(5).replace('-','/')}</span>` : ''; })()}`).join('')}</div>
           </div>
         </div>`).join('')}
       <div class="muted" style="font-size:12px;padding-top:6px;border-top:1px dashed var(--border);">🏁 복귀: ${escR(baseName)} (+${Math.round(rg.back)}km · 약 ${fmtDuration(routeEstSec(rg.back))})</div>
@@ -6427,7 +6443,11 @@ function drawPatrolMap(fit){
       const rem = patrolGenRemain(g);
       const remTxt = rem==null ? '' : (rem<=0 ? `<b style="color:#C62828;">정비 ${Math.abs(rem)}h 초과</b>` : (rem<=(DB.warnThreshold||50)? `<b style="color:#B26A00;">정비 ${rem}h 남음</b>` : `정비까지 ${rem}h`));
       const pd = lastPatrolDate(g.id);
-      return `<div style="padding:2px 0;"><b>${escR(g.id)}</b> <span style="color:#666;">${escR(g.model||'')}</span>${g.voltage? ` · ${escR(g.voltage)}`:''}<br><span style="font-size:11px;">${remTxt}${pd? ` · 순회점검 ${pd.slice(2).replace(/-/g,'.')}`:''}</span></div>`;
+      const rt = g.rental || {};
+      const useD = rt.outDate ? (daysSinceDate(rt.outDate)+1) : null;
+      const sh = (g.hoursKnown && rt.startHours!=null && rt.startHours!=='') ? `출고시 누적 <b>${Number(rt.startHours).toLocaleString()}h</b>` : '출고시 누적 <span style="color:#888;">확인불가</span>';
+      const outLine = rt.outDate ? `<div style="font-size:11.5px;color:#2C4A66;background:#EEF3F8;border-radius:6px;padding:3px 6px;margin-top:3px;">📅 출고 <b>${rt.outDate.slice(2).replace(/-/g,'.')}</b> · 오늘 <b>${useD}일째</b><br>⏱ ${sh}</div>` : '';
+      return `<div style="padding:2px 0;"><b>${escR(g.id)}</b> <span style="color:#666;">${escR(g.model||'')}</span>${g.voltage? ` · ${escR(g.voltage)}`:''}${outLine}<span style="font-size:11px;">${remTxt}${pd? ` · ✅ 순회점검 ${pd.slice(2).replace(/-/g,'.')}`:''}</span></div>`;
     }).join('');
     const q = encodeURIComponent(st.addr);
     const popup = `<div style="min-width:220px;font-size:12px;line-height:1.4;">
@@ -11288,7 +11308,7 @@ function outFieldListRowsHtml(list, showMaintCol){
       <td style="white-space:nowrap;">${dow(rt.outDate)||'-'}</td>
       <td style="white-space:nowrap;">${usedDays? usedDays+'일째' : '-'}</td>
       <td style="white-space:nowrap;">${maintTxt}</td>
-      <td style="white-space:nowrap;">${(()=>{ const d = lastPatrolDate(g.id); return (d && d>=(rt.outDate||'')) ? `✅ ${d.slice(2).replace(/-/g,'.')}` : '<span style="color:#888;">미실시</span>'; })()}</td>
+      <td style="white-space:nowrap;">${(()=>{ const d = lastPatrolDate(g.id); return d ? `✅ ${d.slice(2).replace(/-/g,'.')}` : '<span style="color:#888;">미실시</span>'; })()}</td>
       ${showMaintCol? '<td></td>' : ''}
     </tr>`;
   }).join('');
