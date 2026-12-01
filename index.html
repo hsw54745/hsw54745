@@ -255,6 +255,13 @@
   .vpg-img img{display:block;width:100%;height:130px;object-fit:cover;}
   .vpg-cap{font-size:11.5px;padding:5px 6px;white-space:pre-wrap;word-break:break-all;line-height:1.35;}
   .vpg-mini{border:0;background:none;cursor:pointer;font-size:12px;padding:0 2px;}
+  .vpg-fbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px;align-items:center;}
+  .vpg-fchip{border:1px solid var(--border-strong);background:#fff;border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer;font-weight:600;}
+  .vpg-fchip.on{background:var(--ink,#222);color:#fff;border-color:var(--ink,#222);}
+  .vpg-tile{position:relative;}
+  .vpg-tile.sel{outline:3px solid #1E6FD9;outline-offset:-1px;}
+  .vpg-chk{position:absolute;top:6px;left:6px;width:20px;height:20px;z-index:2;cursor:pointer;}
+  .vpg-ftag{display:inline-block;font-size:10.5px;background:#eef3fb;color:#1E5BB0;border-radius:4px;padding:0 5px;margin-right:3px;font-weight:700;}
   .vpg-prev{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px;}
   .vpg-prev img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);}
   /* 설정 맨 아래: 전압 설정 사진 목록 */
@@ -10052,8 +10059,12 @@ function vpgKey(kind){ return 'gen-vphoto-all-v1-' + kind; }
 function vpgChunkKey(kind, i){ return i===0 ? vpgKey(kind) : vpgKey(kind) + '-p' + (i+1); }
 // 사진을 40장씩 나눠 저장 (첫 칸은 예전 키 그대로라 기존 사진도 그대로 읽힘)
 async function vpgWriteChunks(kind, arr){
-  const pages = Math.max(1, Math.ceil(arr.length / VPG_CHUNK));
-  for(let i=0;i<pages;i++) await storageSetChecked(vpgChunkKey(kind,i), JSON.stringify(arr.slice(i*VPG_CHUNK,(i+1)*VPG_CHUNK)), true);
+  // 장수(40장)와 크기(약 8MB) 중 먼저 차는 쪽에서 다음 칸으로 넘김 — 고화질 문서 사진도 10MB 제한에 안 걸리게
+  const parts = []; let cur = [], size = 0;
+  arr.forEach(p=>{ const n = JSON.stringify(p).length; if(cur.length && (cur.length>=VPG_CHUNK || size+n>8000000)){ parts.push(cur); cur=[]; size=0; } cur.push(p); size+=n; });
+  if(cur.length || !parts.length) parts.push(cur);
+  const pages = parts.length;
+  for(let i=0;i<pages;i++) await storageSetChecked(vpgChunkKey(kind,i), JSON.stringify(parts[i]), true);
   const prev = Number((((DB.companyInfo||{}).vpPages)||{})[kind])||0;
   for(let i=pages;i<prev;i++){ try{ await window.storage.delete(vpgChunkKey(kind,i), true); }catch(e){} }
   return pages;
@@ -10064,7 +10075,7 @@ async function vpgLoad(kind){
   if(vpgCache[kind]) return vpgCache[kind];
   if(vpgCount(kind)===0){ vpgCache[kind] = []; return vpgCache[kind]; }
   const need = vpgCount(kind); let all = [];
-  for(let i=0; all.length<need && i<Math.ceil(VPG_MAX/VPG_CHUNK)+2; i++){
+  for(let i=0; all.length<need && i<40; i++){
     let r = null;
     try{ r = await window.storage.get(vpgChunkKey(kind,i), true); }catch(e){ if(i===0) throw e; break; }
     const part = r ? (JSON.parse(r.value)||[]) : [];
@@ -10082,19 +10093,85 @@ async function vpgSave(kind){
   await saveCompanyInfo();
 }
 // 종류별 사진 모아보기 (설정 탭에서는 추가·설명수정·삭제 가능)
+const VPG_FOLDER_KINDS = ['etc2'];
+let vpgFolderSel = {};   // kind -> '' (전체) | '__none__' (미분류) | 폴더 이름
+let vpgSel = new Set();  // 선택한 사진 번호 (폴더 이동용)
+function vpgHasFolders(kind){ return VPG_FOLDER_KINDS.includes(kind); }
+function vpgFolderList(kind){
+  const m = new Map(); (vpgCache[kind]||[]).forEach(p=>{ const f=(p.folder||'').trim(); if(f) m.set(f,(m.get(f)||0)+1); });
+  return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0],'ko',{numeric:true}));
+}
+function vpgVisibleIdx(kind){
+  const arr = vpgCache[kind]||[]; const f = vpgHasFolders(kind)? (vpgFolderSel[kind]||'') : '';
+  return arr.map((p,i)=>i).filter(i=>{ const pf=(arr[i].folder||'').trim(); return f===''? true : f==='__none__'? !pf : pf===f; });
+}
+function vpgPickFolder(kind, f){ vpgFolderSel[kind]=f; vpgSel.clear(); vpgOpen(kind, 1); }
+function vpgPickFolderView(kind, f, editable){ vpgFolderSel[kind]=f; vpgSel.clear(); vpgOpen(kind, editable); }
+function vpgToggleSel(i, el){ if(el.checked) vpgSel.add(i); else vpgSel.delete(i); const t=el.closest('.vpg-tile'); if(t) t.classList.toggle('sel', el.checked);
+  const b=document.getElementById('vpg-selcnt'); if(b) b.textContent = vpgSel.size; }
+function vpgSelAll(kind){ const vis=vpgVisibleIdx(kind); const all = vis.every(i=>vpgSel.has(i)); vis.forEach(i=>all? vpgSel.delete(i):vpgSel.add(i)); vpgOpen(kind,1); }
+function vpgFolderModal(kind, mode){
+  if(!requireTechnician('전압 사진 폴더 정리')) return;
+  const cur = vpgFolderSel[kind]||'';
+  if(mode==='move' && !vpgSel.size){ flash('옮길 사진을 먼저 체크해 주세요'); return; }
+  const list = vpgFolderList(kind);
+  const title = mode==='move'? `📁 선택한 사진 ${vpgSel.size}장 폴더 지정` : `✏️ "${escR(cur)}" 폴더 이름 바꾸기`;
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,()=>vpgOpen('${kind}',1))"><div class="modal" style="max-width:460px;">
+    <h3>${title}</h3>
+    <div class="field"><label>폴더 이름 ${mode==='move'? '(비우면 미분류)':'(비우면 폴더 해제 → 미분류)'}</label>
+      <input type="text" id="f-vpg-fname" list="dl-vpg-folders" value="${mode==='rename'? escR(cur):''}" placeholder="예: 120K 메뉴사진"></div>
+    <datalist id="dl-vpg-folders">${list.map(([f])=>`<option value="${escR(f)}">`).join('')}</datalist>
+    ${mode==='move' && list.length? `<div class="vpg-fbar">${list.map(([f,n])=>`<button type="button" class="vpg-fchip" onclick="document.getElementById('f-vpg-fname').value=this.dataset.f" data-f="${escR(f)}">${escR(f)} (${n})</button>`).join('')}</div>`:''}
+    <div class="modal-actions"><button class="btn" onclick="vpgOpen('${kind}',1)">취소</button><button class="btn primary" id="f-vpg-fsave" onclick="vpgFolderApply('${kind}','${mode}')">확인</button></div>
+  </div></div>`;
+  setTimeout(()=>{ const el=document.getElementById('f-vpg-fname'); if(el) el.focus(); }, 50);
+}
+async function vpgFolderApply(kind, mode){
+  const name = (document.getElementById('f-vpg-fname').value||'').trim().slice(0,40);
+  const arr = vpgCache[kind]||[]; let n=0;
+  if(mode==='move'){ vpgSel.forEach(i=>{ if(arr[i]){ arr[i].folder = name; n++; } }); }
+  else { const cur = vpgFolderSel[kind]||''; arr.forEach(p=>{ if((p.folder||'').trim()===cur){ p.folder = name; n++; } }); vpgFolderSel[kind] = name || '__none__'; }
+  document.getElementById('f-vpg-fsave').disabled = true;
+  await saveWithRetry(()=>vpgSave(kind));
+  vpgSel.clear();
+  if(mode==='move' && name) vpgFolderSel[kind] = name;
+  vpgOpen(kind, 1);
+  flash(`${n}장 → ${name||'미분류'}`);
+}
+let vpgSelKind = '';
 async function vpgOpen(kind, editable){
+  if(vpgSelKind!==kind){ vpgSel.clear(); vpgSelKind = kind; }
   const label = VPG_SHORT[kind];
   const root = document.getElementById('modal-root');
   root.innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:860px;"><h3>⚡ ${label}</h3><div class="muted" style="padding:16px 0;text-align:center;">사진 불러오는 중...</div></div></div>`;
   let arr;
   try{ arr = await vpgLoad(kind); }catch(e){ closeModal(); showInfoModal('사진을 불러오지 못했습니다. 인터넷 연결을 확인해주세요.'); return; }
-  const tiles = arr.map((p,i)=>`<div class="vpg-tile">
+  const useF = vpgHasFolders(kind);
+  if(useF && vpgFolderSel[kind] && vpgFolderSel[kind]!=='__none__' && !arr.some(p=>(p.folder||'').trim()===vpgFolderSel[kind])) vpgFolderSel[kind]='';
+  const fsel = useF? (vpgFolderSel[kind]||'') : '';
+  const vis = vpgVisibleIdx(kind);
+  const flist = useF? vpgFolderList(kind) : [];
+  const noneCnt = useF? arr.filter(p=>!(p.folder||'').trim()).length : 0;
+  const fn = editable? 'vpgPickFolder' : 'vpgPickFolderView';
+  const fbar = useF && (flist.length || editable)? `<div class="vpg-fbar">
+      <button type="button" class="vpg-fchip ${fsel===''?'on':''}" onclick="${fn}('${kind}',''${editable?'':',0'})">전체 ${arr.length}</button>
+      ${flist.map(([f,n])=>`<button type="button" class="vpg-fchip ${fsel===f?'on':''}" data-f="${escR(f)}" onclick="${fn}('${kind}',this.dataset.f${editable?'':',0'})">📁 ${escR(f)} ${n}</button>`).join('')}
+      ${noneCnt && flist.length? `<button type="button" class="vpg-fchip ${fsel==='__none__'?'on':''}" onclick="${fn}('${kind}','__none__'${editable?'':',0'})">미분류 ${noneCnt}</button>`:''}
+    </div>
+    ${editable? `<div class="vpg-fbar" style="font-size:12.5px;">
+      <button type="button" class="btn sm" onclick="vpgSelAll('${kind}')">☑ 이 목록 전체 선택/해제</button>
+      <button type="button" class="btn sm primary" onclick="vpgFolderModal('${kind}','move')">📁 체크한 사진(<span id="vpg-selcnt">${vpgSel.size}</span>) 폴더 지정</button>
+      ${fsel && fsel!=='__none__'? `<button type="button" class="btn sm" onclick="vpgFolderModal('${kind}','rename')">✏️ 폴더 이름 바꾸기</button>`:''}
+    </div>`:''}` : '';
+  const tiles = vis.map(i=>{ const p=arr[i]; return `<div class="vpg-tile ${useF&&editable&&vpgSel.has(i)?'sel':''}">
+      ${useF&&editable? `<input type="checkbox" class="vpg-chk" ${vpgSel.has(i)?'checked':''} onchange="vpgToggleSel(${i},this)">`:''}
       <button type="button" class="vpg-img" onclick="vpgView('${kind}',${i},${editable?1:0})"><img src="${p.src}" alt="${escR(p.caption||label)}" loading="lazy"></button>
-      <div class="vpg-cap">${escR(p.caption||'')}${editable? ` <button type="button" class="vpg-mini" onclick="vpgEditCaption('${kind}',${i})" title="설명 수정">✏️</button><button type="button" class="vpg-mini del" onclick="vpgDelete('${kind}',${i})" title="삭제">🗑</button>`:''}</div>
-    </div>`).join('');
+      <div class="vpg-cap">${useF&&fsel===''&&(p.folder||'').trim()? `<span class="vpg-ftag">${escR(p.folder)}</span>`:''}${escR(p.caption||'')}${editable? ` <button type="button" class="vpg-mini" onclick="vpgEditCaption('${kind}',${i})" title="설명 수정">✏️</button><button type="button" class="vpg-mini del" onclick="vpgDelete('${kind}',${i})" title="삭제">🗑</button>`:''}</div>
+    </div>`; }).join('');
   root.innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:860px;">
-    <h3>⚡ ${label} <span class="muted" style="font-size:13px;font-weight:500;">${arr.length}장</span></h3>
-    ${arr.length? `<div class="vpg-grid">${tiles}</div>` : '<div class="hint" style="padding:12px 0;">아직 등록된 사진이 없습니다.</div>'}
+    <h3>⚡ ${label} <span class="muted" style="font-size:13px;font-weight:500;">${vis.length===arr.length? arr.length+'장' : vis.length+' / '+arr.length+'장'}</span></h3>
+    ${fbar}
+    ${arr.length? (vis.length? `<div class="vpg-grid">${tiles}</div>` : '<div class="hint" style="padding:12px 0;">이 폴더에 사진이 없습니다.</div>') : '<div class="hint" style="padding:12px 0;">아직 등록된 사진이 없습니다.</div>'}
     <div class="modal-actions">
       ${editable && arr.length<VPG_MAX? `<button class="btn" onclick="vpgOpenUpload('${kind}')">＋ 사진 추가</button>`:''}
       <button class="btn primary" onclick="closeModal()">닫기</button>
@@ -10102,10 +10179,12 @@ async function vpgOpen(kind, editable){
 }
 function vpgView(kind, idx, editable){
   const arr = vpgCache[kind] || []; const p = arr[idx]; if(!p) return;
-  const nav = arr.length>1 ? `<div style="display:flex;justify-content:space-between;margin-top:8px;">
-      <button class="btn sm" ${idx<=0?'disabled':''} onclick="vpgView('${kind}',${idx-1},${editable?1:0})">◀ 이전</button>
-      <span class="muted" style="font-size:12.5px;align-self:center;">${idx+1} / ${arr.length}</span>
-      <button class="btn sm" ${idx>=arr.length-1?'disabled':''} onclick="vpgView('${kind}',${idx+1},${editable?1:0})">다음 ▶</button></div>` : '';
+  let vis = vpgVisibleIdx(kind); if(!vis.includes(idx)) vis = arr.map((x,i)=>i);
+  const pos = vis.indexOf(idx), prv = vis[pos-1], nxt = vis[pos+1];
+  const nav = vis.length>1 ? `<div style="display:flex;justify-content:space-between;margin-top:8px;">
+      <button class="btn sm" ${prv===undefined?'disabled':''} onclick="vpgView('${kind}',${prv},${editable?1:0})">◀ 이전</button>
+      <span class="muted" style="font-size:12.5px;align-self:center;">${(p.folder||'').trim()&&vpgHasFolders(kind)? '📁 '+escR(p.folder)+' · ':''}${pos+1} / ${vis.length}</span>
+      <button class="btn sm" ${nxt===undefined?'disabled':''} onclick="vpgView('${kind}',${nxt},${editable?1:0})">다음 ▶</button></div>` : '';
   document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:860px;">
     <h3>⚡ ${VPG_SHORT[kind]}</h3>
     ${p.caption? `<div style="font-weight:700;margin-bottom:6px;white-space:pre-wrap;">${escR(p.caption)}</div>`:''}
@@ -10129,7 +10208,7 @@ async function vpgEditCaption(kind, idx){
 function vpgDelete(kind, idx){
   if(!requireTechnician('전압 사진 삭제')) return;
   openConfirmModal('이 사진을 삭제할까요?', async function(){
-    const arr = vpgCache[kind] || []; arr.splice(idx,1);
+    const arr = vpgCache[kind] || []; arr.splice(idx,1); vpgSel.clear();
     await saveWithRetry(()=>vpgSave(kind));
     renderContent();
     vpgOpen(kind, 1);
@@ -10139,7 +10218,7 @@ function vpgDelete(kind, idx){
 let vpgPending = [];
 function vpgOpenUpload(kind){
   if(!requireTechnician('전압 사진 등록')) return;
-  vpgPending = [];
+  vpgPending = []; vpgUpKind = kind;
   document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:520px;">
     <h3>📷 ${VPG_SHORT[kind]} 사진 추가</h3>
     <div class="modal-sub">현재 ${vpgCount(kind)}장 · 여러 장을 한 번에 고를 수 있습니다</div>
@@ -10147,24 +10226,30 @@ function vpgOpenUpload(kind){
       ${kind==='etc2'? `<div style="margin-top:6px;"><button type="button" class="btn sm" onclick="document.getElementById('f-vpg-dir').click()">📁 폴더째 고르기</button> <span class="muted" style="font-size:12px;">폴더 안 사진을 한 번에 (파일 이름 순서)</span>
       <input type="file" id="f-vpg-dir" webkitdirectory directory multiple style="display:none;" onchange="vpgPreview(this)"></div>` : ''}</div>
     <div id="f-vpg-prev" class="vpg-prev"></div>
+    ${vpgHasFolders(kind)? `<div class="field"><label>폴더 (선택 · 고른 사진 모두 이 폴더로)</label><input type="text" id="f-vpg-folder" list="dl-vpg-up" value="${escR(vpgFolderSel[kind]&&vpgFolderSel[kind]!=='__none__'? vpgFolderSel[kind]:'')}" placeholder="예: 120K 메뉴사진 · 비우면 미분류">
+      <datalist id="dl-vpg-up">${vpgFolderList(kind).map(([f])=>`<option value="${escR(f)}">`).join('')}</datalist></div>`:''}
     <div class="field"><label>설명 (선택 · 고른 사진 모두에 붙음)</label><input type="text" id="f-vpg-cap" placeholder="예: 커민스 6BT 120kW / 위차이 4DX"></div>
     <div id="f-err" class="err" style="display:none;"></div>
     <div class="modal-actions"><button class="btn" onclick="vpgOpen('${kind}',1)">취소</button><button class="btn primary" id="f-vpg-save" onclick="vpgSubmit('${kind}')">저장</button></div>
   </div></div>`;
 }
+let vpgUpKind = '';
 function vpgShrink(file){
+  const big = vpgHasFolders(vpgUpKind);   // 기타참고2는 설정값 표 같은 문서 사진이라 글씨가 보이게 크게
+  const maxW = big? 1600 : 900, q = big? 0.85 : 0.72;
   return new Promise((res,rej)=>{
     const rd = new FileReader();
     rd.onload = e=>{ const img = new Image(); img.onload = ()=>{
-      const scale = Math.min(1, 900/img.width), c = document.createElement('canvas');
+      const scale = Math.min(1, maxW/Math.max(img.width, big? img.height*0.75 : 0)), c = document.createElement('canvas');
       c.width = Math.round(img.width*scale); c.height = Math.round(img.height*scale);
-      c.getContext('2d').drawImage(img,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',0.72)); };
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',q)); };
       img.onerror = rej; img.src = e.target.result; };
     rd.onerror = rej; rd.readAsDataURL(file);
   });
 }
 async function vpgPreview(inp){
   inp = inp || document.getElementById('f-vpg-files');
+  if(inp.id==='f-vpg-dir'){ const fe=document.getElementById('f-vpg-folder'), f0=(inp.files||[])[0]; if(fe && !fe.value.trim() && f0 && f0.webkitRelativePath) fe.value = f0.webkitRelativePath.split('/')[0]; }
   const files = [...(inp.files||[])].filter(f=>/^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|bmp|heic)$/i.test(f.name))
     .sort((x,y)=>(x.webkitRelativePath||x.name).localeCompare(y.webkitRelativePath||y.name, 'ko', {numeric:true}));
   const wrap = document.getElementById('f-vpg-prev');
@@ -10182,12 +10267,14 @@ async function vpgSubmit(kind){
   if(arr.length + vpgPending.length > VPG_MAX){ errEl.textContent=`한 종류에 최대 ${VPG_MAX}장까지 등록할 수 있습니다. (지금 ${arr.length}장)`; errEl.style.display='block'; return; }
   const cap = document.getElementById('f-vpg-cap').value.trim();
   document.getElementById('f-vpg-save').disabled = true;
-  vpgPending.forEach(src=>arr.push({src, caption:cap, by:DB.currentUserName||'', at:todayStr()}));
+  const fdEl = document.getElementById('f-vpg-folder'); const fd = fdEl? fdEl.value.trim().slice(0,40) : '';
+  vpgPending.forEach(src=>arr.push(Object.assign({src, caption:cap, by:DB.currentUserName||'', at:todayStr()}, fd? {folder:fd} : {})));
   const n = vpgPending.length; vpgPending = [];
   await saveWithRetry(()=>vpgSave(kind));
   renderContent();
+  if(fd) vpgFolderSel[kind] = fd;
   vpgOpen(kind, 1);
-  flash(`${n}장을 추가했습니다`);
+  flash(`${n}장을 추가했습니다${fd? ' ('+fd+')':''}`);
 }
 // 예전에 모델별로 올렸던 사진을 종류별로 한 번에 가져오기 (설명에 모델 이름을 붙임)
 function legacyModelPhotoCount(){

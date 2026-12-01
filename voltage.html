@@ -60,6 +60,17 @@ button{cursor:pointer;}
 .photos{padding:10px;display:flex;flex-direction:column;gap:10px;}
 .photos button{border:0;padding:0;background:none;display:block;}
 .photos img{width:100%;border-radius:8px;display:block;background:#0E161E;}
+details.fold>summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center;font-weight:800;font-size:15px;}
+details.fold>summary::-webkit-details-marker{display:none;}
+details.fold>summary img{width:54px;height:54px;object-fit:cover;border-radius:6px;flex:none;background:#0E161E;}
+details.fold>summary .fn{flex:1;min-width:0;}
+details.fold>summary .fc{font-size:12.5px;color:var(--ink-soft);font-weight:600;display:block;margin-top:2px;}
+details.fold>summary .ar{color:var(--ink-soft);font-size:18px;transition:transform .15s;}
+details.fold[open]>summary .ar{transform:rotate(90deg);}
+details.fold .pg{font-size:12px;color:var(--ink-soft);padding:0 2px 2px;}
+.viewer .nav{position:fixed;bottom:calc(46px + env(safe-area-inset-bottom,0px));left:0;right:0;display:flex;justify-content:center;gap:14px;z-index:21;}
+.viewer .nav button{background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:700;}
+.viewer .nav button:disabled{opacity:.3;}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none;}
 .chips a{flex:none;text-decoration:none;font-size:12.5px;font-weight:700;border-radius:999px;padding:5px 11px;background:var(--panel);border:1px solid var(--line);}
 .chips a.v220{color:var(--v220);} .chips a.v380{color:var(--v380);} .chips a.v380plus{color:var(--v380p);} .chips a.etc,.chips a.etc2{color:var(--etc);}
@@ -169,19 +180,34 @@ function render(){
 }
 function photosHtml(){
   const q = S.q.trim().toLowerCase();
-  const list = (window._photos||[]).map((p,i)=>({p,i})).filter(x=>!q || String(x.p.caption||'').toLowerCase().includes(q));
+  const list = (window._photos||[]).map((p,i)=>({p,i})).filter(x=>!q || String(x.p.caption||'').toLowerCase().includes(q) || String(x.p.folder||'').toLowerCase().includes(q));
   if(!list.length) return `<div class="msg">${q? '찾는 설명이 없습니다.' : '사진이 없습니다.'}</div>`;
-  return list.map(({p,i})=>`<section class="sec ${S.kind}">
+  // 폴더로 묶인 사진은 한 칸에 모아서 (처음 나온 자리에), 폴더 없는 사진은 예전처럼 한 장씩
+  const blocks = [], seen = {};
+  list.forEach(x=>{ const f = String(x.p.folder||'').trim();
+    if(!f){ blocks.push({items:[x]}); return; }
+    if(!seen[f]){ seen[f] = {folder:f, items:[]}; blocks.push(seen[f]); }
+    seen[f].items.push(x); });
+  const one = ({p,i})=>`<button onclick="openViewer(${i})" aria-label="사진 크게 보기"><img src="${p.src}" alt="${esc(p.caption||LABEL[S.kind])}" loading="lazy"></button>`;
+  return blocks.map(b=>{
+    if(!b.folder){ const {p,i} = b.items[0]; return `<section class="sec ${S.kind}">
       ${p.caption? `<div class="note">${esc(p.caption)}</div>`:''}
-      <div class="photos"><button onclick="openViewer(${i})" aria-label="사진 크게 보기"><img src="${p.src}" alt="${esc(p.caption||LABEL[S.kind])}" loading="lazy"></button></div>
-    </section>`).join('');
+      <div class="photos">${one({p,i})}</div>
+    </section>`; }
+    const caps = [...new Set(b.items.map(x=>String(x.p.caption||'').trim()).filter(Boolean))];
+    return `<section class="sec ${S.kind}"><details class="fold"${q?' open':''}>
+      <summary><img src="${b.items[0].p.src}" alt=""><span class="fn">📁 ${esc(b.folder)}<span class="fc">${b.items.length}장${caps.length===1? ' · '+esc(caps[0].split('\n')[0]):''}</span></span><span class="ar">›</span></summary>
+      ${caps.length===1? `<div class="note" style="padding-top:0;">${esc(caps[0])}</div>`:''}
+      <div class="photos">${b.items.map((x,k)=>`${caps.length>1&&x.p.caption? `<div class="note" style="padding:0 2px;">${esc(x.p.caption)}</div>`:''}<div class="pg">${k+1} / ${b.items.length}</div>${one(x)}`).join('')}</div>
+    </details></section>`;
+  }).join('');
 }
 async function openKind(kind, fromPop){
   S.kind = kind; S.q='';
   if(!fromPop) hPush({kind}, '#'+kind);
   document.getElementById('app').innerHTML = `<div class="wrap">
     <div class="top"><button class="back" onclick="hBack()" aria-label="처음으로">‹</button><h1>${LABEL[kind]} <span class="sub" style="margin:0 0 0 4px;">${S.counts[kind]||0}장</span></h1></div>
-    <input id="q" class="search" type="search" placeholder="설명으로 찾기 (예: 6BT, 볼보)" oninput="S.q=this.value; document.getElementById('secs').innerHTML=photosHtml();">
+    <input id="q" class="search" type="search" placeholder="설명·폴더로 찾기 (예: 6BT, 120K)" oninput="S.q=this.value; document.getElementById('secs').innerHTML=photosHtml();">
     <div id="secs"><div class="msg">사진 불러오는 중…</div></div>
   </div>`;
   window.scrollTo(0,0);
@@ -192,10 +218,19 @@ async function openKind(kind, fromPop){
   window._photos = arr;
   document.getElementById('secs').innerHTML = photosHtml();
 }
+function viewerHtml(i){
+  const arr = window._photos||[], p = arr[i]; const f = String(p.folder||'').trim();
+  const grp = f? arr.map((x,k)=>k).filter(k=>String(arr[k].folder||'').trim()===f) : [];
+  const pos = grp.indexOf(i);
+  return `<img src="${p.src}" alt=""><button class="close" aria-label="닫기" onclick="closeViewer()">✕</button>
+    ${grp.length>1? `<div class="nav"><button ${pos<=0?'disabled':''} onclick="viewerGo(${grp[pos-1]})">◀ 이전</button><button ${pos>=grp.length-1?'disabled':''} onclick="viewerGo(${grp[pos+1]})">다음 ▶</button></div>`:''}
+    <div class="hint">${f? '📁 '+esc(f)+' '+(pos+1)+'/'+grp.length+' · ':''}${p.caption? esc(p.caption.split('\n')[0])+' · ':''}두 손가락으로 확대</div>`;
+}
+function viewerGo(i){ const v=document.getElementById('viewer'); if(!v || !(window._photos||[])[i]) return; v.innerHTML = viewerHtml(i); }
 function openViewer(i){
   const p = (window._photos||[])[i]; if(!p) return;
   const v = document.createElement('div'); v.className='viewer'; v.id='viewer';
-  v.innerHTML = `<img src="${p.src}" alt=""><button class="close" aria-label="닫기" onclick="closeViewer()">✕</button><div class="hint">${p.caption? esc(p.caption.split('\n')[0])+' · ':''}두 손가락으로 확대</div>`;
+  v.innerHTML = viewerHtml(i);
   document.body.appendChild(v);
   v.dataset.pushed = hPush({viewer:true, kind:S.kind}) ? '1' : '';
 }
