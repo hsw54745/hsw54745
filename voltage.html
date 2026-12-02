@@ -86,6 +86,11 @@ details.fold .pg{font-size:12px;color:var(--ink-soft);padding:0 2px 2px;}
 .kcard .kn{font-size:30px;font-weight:700;margin-top:auto;line-height:1;}
 .kcard .kn small{font-size:14px;font-weight:500;color:var(--ink-soft);margin-left:2px;}
 .kcard:disabled{opacity:.45;}
+.nrow{display:flex;gap:10px;align-items:center;}
+.nrow img,.nimg{width:58px;height:58px;object-fit:cover;border-radius:8px;flex:none;background:#0E161E;display:flex;align-items:center;justify-content:center;font-size:24px;}
+.nt{flex:1;min-width:0;display:flex;flex-direction:column;}
+.nt .ids{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ncat{display:inline-block;font-size:11px;font-weight:700;border:1px solid var(--volt);color:var(--volt);border-radius:5px;padding:0 6px;margin-right:6px;vertical-align:1px;}
 .foot{margin-top:18px;font-size:11.5px;color:#7F8E9C;text-align:center;}
 .foot button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;font-size:12px;margin-top:6px;}
 </style>
@@ -134,8 +139,8 @@ async function askPrivPw(){
   try{ localStorage.setItem('vp-priv-ok', PRIVATE_PW_HASH); }catch(e){}
   return true;
 }
-const LABEL = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고1', etc2:'기타참고2'};
-const S = { counts:{}, vers:{}, kind:null, q:'', error:'', offline:false, loaded:false };
+const LABEL = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고1', etc2:'홍부장 노트'};
+const S = { counts:{}, vers:{}, kind:null, q:'', error:'', offline:false, loaded:false, noteCount:0, noteVer:0, post:null };
 function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
@@ -143,12 +148,12 @@ function lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return tru
 // 장수·버전만 업체정보에서 가져옵니다 (작은 데이터)
 async function loadBase(){
   const c = lsGet('vg2-base');
-  if(c){ S.counts=c.counts||{}; S.vers=c.vers||{}; S.loaded=true; render(); }
+  if(c){ S.counts=c.counts||{}; S.vers=c.vers||{}; S.noteCount=c.noteCount||0; S.noteVer=c.noteVer||0; S.loaded=true; render(); }
   try{
     const ci = (await getShared('gen-company-info-v1')) || {};
-    S.counts = ci.vpCounts || {}; S.vers = ci.vpVer || {};
+    S.counts = ci.vpCounts || {}; S.vers = ci.vpVer || {}; S.noteCount = Number(ci.noteCount)||0; S.noteVer = ci.noteVer||0;
     S.loaded = true; S.offline=false; S.error='';
-    lsSet('vg2-base', {counts:S.counts, vers:S.vers});
+    lsSet('vg2-base', {counts:S.counts, vers:S.vers, noteCount:S.noteCount, noteVer:S.noteVer});
   }catch(e){
     if(!S.loaded) S.error='불러오지 못했습니다. 인터넷 연결을 확인하세요.'; else S.offline=true;
   }
@@ -184,8 +189,9 @@ function render(){
   }
   app.innerHTML = `<div class="wrap">
     <div class="top"><h1><span class="bolt">⚡</span>전압설정</h1><span class="sub">${S.offline? '오프라인 · 저장본':''}</span></div>
-    <div class="kgrid">${KINDS.map(k=>`<button class="kcard ${k}" onclick="openKind('${k}')" ${S.counts[k]>0?'':'disabled'}>
-      <span class="kl">${PRIVATE_KINDS.includes(k)? '🔒 ':''}${LABEL[k]}</span><span class="kn">${S.counts[k]||0}<small>장</small></span></button>`).join('')}</div>
+    <div class="kgrid">${KINDS.map(k=>{ const isN = k==='etc2' && S.noteCount>0;
+      return `<button class="kcard ${k}" onclick="openKind('${k}')" ${(S.counts[k]>0||isN)?'':'disabled'}>
+      <span class="kl">${PRIVATE_KINDS.includes(k)? '🔒 ':''}${LABEL[k]}</span><span class="kn">${isN? S.noteCount+'<small>개 글</small>' : (S.counts[k]||0)+'<small>장</small>'}</span></button>`; }).join('')}</div>
     <div class="foot">사진은 한 번 보면 폰에 저장되어 다음부터는 데이터를 쓰지 않습니다.<br><button onclick="clearCache()">저장된 사진 지우기</button></div>
   </div>`;
 }
@@ -215,8 +221,9 @@ function photosHtml(){
 }
 async function openKind(kind, fromPop){
   if(PRIVATE_KINDS.includes(kind) && !privOk() && !(await askPrivPw())){ if(fromPop){ try{ history.replaceState({},'',location.pathname); }catch(e){} S.kind=null; render(); } return; }
-  S.kind = kind; S.q='';
+  S.kind = kind; S.q=''; S.post=null;
   if(!fromPop) hPush({kind}, '#'+kind);
+  if(kind==='etc2' && S.noteCount>0){ openNotes(); return; }
   document.getElementById('app').innerHTML = `<div class="wrap">
     <div class="top"><button class="back" onclick="hBack()" aria-label="처음으로">‹</button><h1>${LABEL[kind]} <span class="sub" style="margin:0 0 0 4px;">${S.counts[kind]||0}장</span></h1></div>
     <input id="q" class="search" type="search" placeholder="설명·폴더로 찾기 (예: 6BT, 120K)" oninput="S.q=this.value; document.getElementById('secs').innerHTML=photosHtml();">
@@ -229,6 +236,51 @@ async function openKind(kind, fromPop){
   if(S.kind!==kind) return;
   window._photos = arr;
   document.getElementById('secs').innerHTML = photosHtml();
+}
+
+// ===== 🔒 홍부장 노트: 사무실 프로그램에서 쓴 글(제목·내용) + 사진을 게시판처럼 봅니다 (보기 전용) =====
+async function loadNotes(){
+  const c = lsGet('vg2-notes');
+  if(c && c.ver===S.noteVer) return c.data||[];
+  const data = (await getShared('gen-note-posts-v1')) || [];
+  lsSet('vg2-notes', {ver:S.noteVer, data});
+  return data;
+}
+function noteRows(){
+  const q = S.q.trim().toLowerCase(); const ph = window._photos||[];
+  const list = (window._notes||[]).filter(p=>!q || (String(p.title)+' '+String(p.body||'')+' '+String(p.cat||'')).toLowerCase().includes(q))
+    .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.id).localeCompare(String(a.id)));
+  if(!list.length) return `<div class="msg">${q? '찾는 글이 없습니다.' : '글이 없습니다.'}</div>`;
+  return `<div class="list">${list.map(p=>{ const mine = ph.filter(x=>x.post===p.id); const first = String(p.body||'').split('\n')[0];
+    return `<button class="mrow nrow" onclick="openPost('${p.id}')">
+      ${mine.length? `<img src="${mine[0].src}" alt="" loading="lazy">` : `<span class="nimg">📝</span>`}
+      <span class="nt"><span class="name">${p.cat? `<span class="ncat">${esc(p.cat)}</span>`:''}${esc(p.title)}</span>
+      <span class="ids">${esc(p.date||'')} · 📷 ${mine.length}장${first? ' · '+esc(first.slice(0,40)):''}</span></span></button>`; }).join('')}</div>`;
+}
+async function openNotes(){
+  document.getElementById('app').innerHTML = `<div class="wrap">
+    <div class="top"><button class="back" onclick="hBack()" aria-label="처음으로">‹</button><h1>🔒 홍부장 노트 <span class="sub" style="margin:0 0 0 4px;">${S.noteCount}개 글</span></h1></div>
+    <input id="q" class="search" type="search" placeholder="제목·내용으로 찾기 (예: 쿨다운, ATS)" oninput="S.q=this.value; document.getElementById('secs').innerHTML=noteRows();">
+    <div id="secs"><div class="msg">불러오는 중…</div></div>
+  </div>`;
+  window.scrollTo(0,0);
+  try{ const [n, ph] = await Promise.all([loadNotes(), loadKind('etc2')]); window._notes = n; window._photos = ph; }
+  catch(e){ if(S.kind==='etc2') document.getElementById('secs').innerHTML = `<div class="msg err">불러오지 못했습니다. 인터넷 연결을 확인하세요.</div>`; return; }
+  if(S.kind!=='etc2' || S.post) return;
+  document.getElementById('secs').innerHTML = noteRows();
+}
+function openPost(id, fromPop){
+  const p = (window._notes||[]).find(x=>x.id===id); if(!p) return;
+  S.post = id;
+  if(!fromPop) hPush({kind:'etc2', post:id});
+  const ph = (window._photos||[]).map((x,i)=>({x,i})).filter(o=>o.x.post===id);
+  document.getElementById('app').innerHTML = `<div class="wrap">
+    <div class="top"><button class="back" onclick="hBack()" aria-label="목록으로">‹</button><h1 style="font-size:16.5px;">${esc(p.title)}</h1></div>
+    <div class="ids" style="color:var(--ink-soft);font-size:12.5px;margin:-4px 0 8px;">${p.cat? `<span class="ncat">${esc(p.cat)}</span>`:''}${esc(p.date||'')} · 📷 ${ph.length}장</div>
+    ${p.body? `<section class="sec"><div class="note" style="padding-bottom:12px;">${esc(p.body)}</div></section>`:''}
+    ${ph.length? `<section class="sec"><div class="photos">${ph.map((o,k)=>`<div class="pg">${k+1} / ${ph.length}</div>${o.x.caption? `<div class="note" style="padding:0 2px;">${esc(o.x.caption)}</div>`:''}<button onclick="openViewer(${o.i})" aria-label="사진 크게 보기"><img src="${o.x.src}" alt="" loading="lazy"></button>`).join('')}</div></section>`:''}
+  </div>`;
+  window.scrollTo(0,0);
 }
 function viewerHtml(i){
   const arr = window._photos||[], p = arr[i]; const f = String(p.folder||'').trim();
@@ -259,7 +311,8 @@ function clearCache(){
 window.addEventListener('popstate', e=>{
   if(document.getElementById('viewer')){ closeViewer(true); return; }
   const st = e.state;
-  if(st && st.kind){ if(S.kind!==st.kind) openKind(st.kind, true); }
+  if(st && st.post){ openPost(st.post, true); }
+  else if(st && st.kind){ if(S.kind!==st.kind) openKind(st.kind, true); else if(st.kind==='etc2' && S.post){ S.post=null; S.q=''; openNotes(); } }
   else { S.kind=null; render(); }
 });
 if('serviceWorker' in navigator){ window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }

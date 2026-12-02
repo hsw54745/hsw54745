@@ -264,6 +264,23 @@
   .vpg-ftag{display:inline-block;font-size:10.5px;background:#eef3fb;color:#1E5BB0;border-radius:4px;padding:0 5px;margin-right:3px;font-weight:700;}
   .vpg-prev{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px;}
   .vpg-prev img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);}
+  /* 홍부장 노트 (게시판) */
+  .note-search{width:100%;box-sizing:border-box;border:1px solid var(--border-strong);border-radius:8px;padding:9px 11px;font-size:14px;margin:0 0 10px;}
+  .note-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;padding:2px;}
+  .note-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--border);background:#fff;border-radius:10px;padding:8px;cursor:pointer;font:inherit;color:inherit;}
+  .note-row:hover{border-color:var(--border-strong);background:#fafbfd;}
+  .note-row img,.note-noimg{width:64px;height:64px;object-fit:cover;border-radius:6px;flex:none;background:#eee;display:flex;align-items:center;justify-content:center;font-size:26px;}
+  .note-rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+  .note-title{font-weight:800;font-size:15px;}
+  .note-meta{font-size:12px;color:var(--ink-soft,#777);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .note-cat{display:inline-block;font-size:11px;background:#eef3fb;color:#1E5BB0;border-radius:4px;padding:1px 6px;margin-right:6px;font-weight:700;vertical-align:2px;}
+  .note-body{white-space:pre-wrap;line-height:1.6;font-size:14.5px;background:#fafafa;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;max-height:30vh;overflow:auto;}
+  .note-edit-ph{display:flex;gap:8px;flex-wrap:wrap;}
+  .note-edit-ph div{position:relative;}
+  .note-edit-ph img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);display:block;}
+  .note-edit-ph .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:#c62828;color:#fff;font-size:12px;cursor:pointer;line-height:22px;padding:0;}
+  .note-edit-ph .rm img{opacity:.2;}
+  .note-edit-ph .rm .x{background:#555;}
   /* 설정 맨 아래: 전압 설정 사진 목록 */
   .vp-list{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
   .vp-row{display:grid;grid-template-columns:minmax(180px,1.6fr) repeat(4,minmax(0,1fr));align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border);background:#fff;}
@@ -9660,6 +9677,17 @@ function voltagePhotoSettingsHtml(activeList){
   const legacyN = legacyModelPhotoCount();
   const showImport = legacyN>0 && !(DB.companyInfo||{}).vpImported;
   const cards = VOLTAGE_GUIDE_KINDS.filter(vpgCanSee).map(k=>{
+    if(k===NOTE_KIND){
+      const ci = DB.companyInfo||{}; const nn = Number(ci.noteCount)||0;
+      return `<div class="vpg-card">
+      <div class="vpg-card-t">🔒 홍부장 노트</div>
+      <div class="vpg-card-n">${nn? nn+'<small>개 글</small>' : vpgCount(k)+'<small>장</small>'}</div>
+      <div class="vpg-card-b">
+        <button type="button" class="btn sm vp-view" onclick="noteOpenList()">📒 열기</button>
+        <button type="button" class="btn sm" onclick="noteEdit(null)">＋ 새 글</button>
+      </div>
+    </div>`;
+    }
     const n = vpgCount(k);
     return `<div class="vpg-card${n? '':' empty'}">
       <div class="vpg-card-t">${VPG_SHORT[k]}</div>
@@ -9673,7 +9701,7 @@ function voltagePhotoSettingsHtml(activeList){
   return `
     <div class="material-card" style="margin-top:20px;">
       <div class="section-title" style="margin-top:0;">⚡ 전압 설정 사진</div>
-      <details class="info-toggle"><summary></summary><p class="muted">220V / 380V / 380V 이상 / 기타참고1 / 기타참고2 5종류로 사진을 모아둡니다(종류별 최대 ${VPG_MAX}장). 사진마다 설명(예: 모델 이름)을 붙일 수 있고, [보기·관리]에서 크게 보기·설명 수정·삭제를 합니다. 등록한 사진은 ⚡전압설정 폰 페이지(설정의 QR로 설치)에서 볼 수 있습니다.</p></details>
+      <details class="info-toggle"><summary></summary><p class="muted">220V / 380V / 380V 이상 / 기타참고1 4종류로 사진을 모아두고, 🔒 홍부장 노트는 글(제목·내용) + 사진을 게시판처럼 정리합니다(종류별 최대 ${VPG_MAX}장). 사진마다 설명(예: 모델 이름)을 붙일 수 있고, [보기·관리]에서 크게 보기·설명 수정·삭제를 합니다. 등록한 사진은 ⚡전압설정 폰 페이지(설정의 QR로 설치)에서 볼 수 있습니다.</p></details>
       ${showImport? `<div class="hint" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">예전에 모델별로 올린 사진 ${legacyN}장이 있습니다. <button type="button" class="btn sm" onclick="vpgImportLegacy()">📥 종류별로 가져오기</button></div>`:''}
       <div class="vpg-cards" style="${VOLTAGE_GUIDE_KINDS.filter(vpgCanSee).length<5? 'grid-template-columns:repeat(4,minmax(0,1fr));':''}">${cards}</div>
     </div>`;
@@ -10074,7 +10102,7 @@ function voltageGuideNote(m, kind){
 // 종류별로 따로 저장(gen-vphoto-all-v1-<종류>)하고, 장수·버전만 업체정보(companyInfo)에 둡니다. 사진은 볼 때만 불러옵니다.
 const VPG_MAX = 500;      // 종류별 최대 장수 (사진은 40장씩 나눠 저장하므로 저장 한도에 걸리지 않음)
 const VPG_CHUNK = 40;     // Firebase 한 칸(10MB)에 넣는 장수 — 사진 1장 약 0.1~0.15MB
-const VPG_SHORT = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고1', etc2:'기타참고2'};
+const VPG_SHORT = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고1', etc2:'홍부장 노트'};
 function vpgKey(kind){ return 'gen-vphoto-all-v1-' + kind; }
 function vpgChunkKey(kind, i){ return i===0 ? vpgKey(kind) : vpgKey(kind) + '-p' + (i+1); }
 // 사진을 40장씩 나눠 저장 (첫 칸은 예전 키 그대로라 기존 사진도 그대로 읽힘)
@@ -10261,6 +10289,202 @@ function vpgDelete(kind, idx){
     renderContent();
     vpgOpen(kind, 1);
     flash('사진을 삭제했습니다');
+  });
+}
+// ===== 🔒 홍부장 노트 (게시판) =====
+// 글(제목·말머리·내용)은 별도 키에 저장하고, 사진은 예전 기타참고2 사진 저장 공간을 그대로 씁니다.
+// 사진마다 post(글 번호)를 달아서 글에 묶습니다. 폴더 이름(folder)도 글 제목으로 맞춰 둡니다.
+const NOTE_KEY = 'gen-note-posts-v1';
+const NOTE_KIND = 'etc2';
+const NOTE_CATS = ['컨트롤러','ATS','배선','전압','정비','기타'];
+let notePosts = null, noteQ = '', noteCat = '', noteEditPending = [], noteEditRemove = new Set();
+function noteId(){ return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+async function noteLoad(){
+  if(notePosts) return notePosts;
+  try{
+    const r = await window.storage.get(NOTE_KEY, true);
+    const v = r ? r.value : null;
+    notePosts = (typeof v==='string' ? JSON.parse(v) : v) || [];
+  }catch(e){
+    if(String(e && e.message).includes('키 없음')) notePosts = []; else throw e;
+  }
+  return notePosts;
+}
+async function noteSavePosts(){
+  await storageSetChecked(NOTE_KEY, JSON.stringify(notePosts), true);
+  const ci = DB.companyInfo || {};
+  DB.companyInfo = { ...ci, noteCount: notePosts.length, noteVer: Date.now() };
+  await saveCompanyInfo();
+}
+// 처음 열 때: 글에 안 묶인 사진(예전에 올린 사진)을 폴더 이름별로 글 하나씩 만들어 묶어 둡니다.
+async function noteEnsure(){
+  await noteLoad();
+  const arr = await vpgLoad(NOTE_KIND);
+  const ids = new Set(notePosts.map(p=>p.id));
+  const orphans = arr.filter(p=>!p.post || !ids.has(p.post));
+  if(!orphans.length) return;
+  const byF = new Map();
+  orphans.forEach(p=>{ const f = (p.folder||'').trim() || '정리 안 된 사진'; if(!byF.has(f)) byF.set(f, []); byF.get(f).push(p); });
+  byF.forEach((ps, f)=>{
+    let post = notePosts.find(x=>x.title===f);
+    if(!post){
+      const caps = [...new Set(ps.map(p=>String(p.caption||'').trim()).filter(Boolean))];
+      post = { id:noteId(), title:f, cat:'', body: caps.join('\n'), date: ps[0].at || todayStr(), by: ps[0].by || '' };
+      notePosts.push(post);
+    }
+    ps.forEach(p=>{ p.post = post.id; p.folder = post.title; });
+  });
+  await saveWithRetry(()=>vpgSave(NOTE_KIND));
+  await saveWithRetry(()=>noteSavePosts());
+}
+function notePhotos(id){ return (vpgCache[NOTE_KIND]||[]).map((p,i)=>({p,i})).filter(x=>x.p.post===id); }
+function noteCats(){ return [...new Set([...NOTE_CATS, ...(notePosts||[]).map(p=>p.cat).filter(Boolean)])]; }
+function noteListRows(){
+  const q = noteQ.trim().toLowerCase();
+  const list = (notePosts||[]).filter(p=>(!noteCat || p.cat===noteCat) && (!q || (String(p.title)+' '+String(p.body||'')+' '+String(p.cat||'')).toLowerCase().includes(q)))
+    .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.id).localeCompare(String(a.id)));
+  if(!list.length) return `<div class="hint" style="padding:14px 0;text-align:center;">${(notePosts||[]).length? '찾는 글이 없습니다.' : '아직 글이 없습니다. [＋ 새 글]로 시작하세요.'}</div>`;
+  return list.map(p=>{
+    const ph = notePhotos(p.id);
+    const first = String(p.body||'').split('\n')[0].slice(0,50);
+    return `<button type="button" class="note-row" onclick="noteView('${p.id}')">
+      ${ph.length? `<img src="${ph[0].p.src}" alt="" loading="lazy">` : `<span class="note-noimg">📝</span>`}
+      <span class="note-rt"><span class="note-title">${p.cat? `<span class="note-cat">${escR(p.cat)}</span>`:''}${escR(p.title)}</span>
+      <span class="note-meta">${escR(p.date||'')} · 📷 ${ph.length}장${first? ' · '+escR(first):''}</span></span></button>`;
+  }).join('');
+}
+function noteSetCat(c){ noteCat = c; noteRenderList(); }
+function noteRenderList(){
+  const cats = noteCats();
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:760px;">
+    <h3>📒 홍부장 노트 <span class="muted" style="font-size:13px;font-weight:500;">${(notePosts||[]).length}개 글</span></h3>
+    <input type="search" class="note-search" placeholder="제목·내용으로 찾기 (예: 쿨다운, ATS)" value="${escR(noteQ)}" oninput="noteQ=this.value; document.getElementById('note-list').innerHTML=noteListRows();">
+    <div class="vpg-fbar">
+      <button type="button" class="vpg-fchip ${noteCat===''?'on':''}" onclick="noteSetCat('')">전체</button>
+      ${cats.map(c=>`<button type="button" class="vpg-fchip ${noteCat===c?'on':''}" data-c="${escR(c)}" onclick="noteSetCat(this.dataset.c)">${escR(c)}</button>`).join('')}
+    </div>
+    <div class="note-list" id="note-list">${noteListRows()}</div>
+    <div class="modal-actions">
+      <button class="btn" onclick="noteEdit(null)">＋ 새 글</button>
+      <button class="btn primary" onclick="closeModal()">닫기</button>
+    </div></div></div>`;
+}
+async function noteOpenList(){
+  if(vpgNeedPw(NOTE_KIND)){ vpgPwGate(NOTE_KIND, noteOpenList); return; }
+  document.getElementById('modal-root').innerHTML = `<div class="overlay"><div class="modal" style="max-width:760px;"><h3>📒 홍부장 노트</h3><div class="muted" style="padding:16px 0;text-align:center;">불러오는 중...</div></div></div>`;
+  try{ await noteEnsure(); }catch(e){ closeModal(); showInfoModal('노트를 불러오지 못했습니다. 인터넷 연결을 확인해주세요.'); return; }
+  noteRenderList();
+}
+function noteView(id){
+  const p = (notePosts||[]).find(x=>x.id===id); if(!p){ noteRenderList(); return; }
+  const ph = notePhotos(id);
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:860px;">
+    <h3>${p.cat? `<span class="note-cat">${escR(p.cat)}</span>`:''}${escR(p.title)}</h3>
+    <div class="modal-sub">${escR(p.date||'')}${p.updated && p.updated!==p.date? ' (수정 '+escR(p.updated)+')':''}${p.by? ' · '+escR(p.by):''} · 📷 ${ph.length}장</div>
+    ${p.body? `<div class="note-body">${escR(p.body)}</div>`:''}
+    ${ph.length? `<div class="vpg-grid">${ph.map(({p:x,i},k)=>`<div class="vpg-tile"><button type="button" class="vpg-img" onclick="notePhoto('${id}',${k})"><img src="${x.src}" alt="" loading="lazy"></button>${x.caption? `<div class="vpg-cap">${escR(x.caption)}</div>`:''}</div>`).join('')}</div>` : ''}
+    <div class="modal-actions">
+      <button class="btn" onclick="noteRenderList()">◀ 목록</button>
+      <button class="btn" onclick="noteEdit('${id}')">✏️ 수정</button>
+      <button class="btn danger" onclick="noteDelete('${id}')">🗑 삭제</button>
+      <button class="btn primary" onclick="closeModal()">닫기</button>
+    </div></div></div>`;
+}
+function notePhoto(id, k){
+  const p = (notePosts||[]).find(x=>x.id===id); const ph = notePhotos(id); const cur = ph[k]; if(!p || !cur) return;
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:960px;">
+    <h3>${escR(p.title)} <span class="muted" style="font-size:13px;font-weight:500;">${k+1} / ${ph.length}</span></h3>
+    ${cur.p.caption? `<div style="font-weight:700;margin-bottom:6px;white-space:pre-wrap;">${escR(cur.p.caption)}</div>`:''}
+    <img src="${cur.p.src}" alt="" style="width:100%;border-radius:10px;border:1px solid var(--border-strong);">
+    <div style="display:flex;justify-content:space-between;margin-top:8px;">
+      <button class="btn sm" ${k<=0?'disabled':''} onclick="notePhoto('${id}',${k-1})">◀ 이전</button>
+      <button class="btn sm" ${k>=ph.length-1?'disabled':''} onclick="notePhoto('${id}',${k+1})">다음 ▶</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="noteView('${id}')">◀ 글로</button>
+      <button class="btn primary" onclick="closeModal()">닫기</button>
+    </div></div></div>`;
+}
+async function noteEdit(id){
+  if(vpgNeedPw(NOTE_KIND)){ vpgPwGate(NOTE_KIND, ()=>noteEdit(id)); return; }
+  if(!notePosts || !vpgCache[NOTE_KIND]){
+    document.getElementById('modal-root').innerHTML = `<div class="overlay"><div class="modal" style="max-width:600px;"><h3>📒 홍부장 노트</h3><div class="muted" style="padding:16px 0;text-align:center;">불러오는 중...</div></div></div>`;
+    try{ await noteEnsure(); }catch(e){ closeModal(); showInfoModal('노트를 불러오지 못했습니다. 인터넷 연결을 확인해주세요.'); return; }
+  }
+  const p = id ? (notePosts||[]).find(x=>x.id===id) : null;
+  noteEditPending = []; noteEditRemove = new Set(); vpgUpKind = NOTE_KIND;
+  const ph = p ? notePhotos(p.id) : [];
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,()=>${p? `noteView('${p.id}')`:'noteRenderList()'})"><div class="modal" style="max-width:640px;">
+    <h3>${p? '✏️ 글 수정' : '＋ 새 글'}</h3>
+    <div class="field"><label>제목</label><input type="text" id="f-note-title" maxlength="80" value="${p? escR(p.title):''}" placeholder="예: 50K 쿨다운 아이들 설정"></div>
+    <div class="field"><label>말머리 (분류)</label><input type="text" id="f-note-cat" maxlength="20" list="dl-note-cat" value="${p? escR(p.cat||''):''}" placeholder="컨트롤러 / ATS / 배선 / 전압 / 정비 / 기타">
+      <datalist id="dl-note-cat">${noteCats().map(c=>`<option value="${escR(c)}">`).join('')}</datalist></div>
+    <div class="field"><label>내용</label><textarea id="f-note-body" rows="8" maxlength="5000" placeholder="설정 방법, 주의할 점 등을 적어두세요">${p? escR(p.body||''):''}</textarea></div>
+    ${ph.length? `<div class="field"><label>올린 사진 (✕ 누르면 저장할 때 삭제)</label><div class="note-edit-ph">${ph.map(({p:x,i})=>`<div id="note-ph-${i}"><img src="${x.src}" alt=""><button type="button" class="x" onclick="noteToggleRemove(${i})" title="삭제 표시">✕</button></div>`).join('')}</div></div>`:''}
+    <div class="field"><label>사진 추가</label><input type="file" id="f-note-files" accept="image/*" multiple onchange="noteEditPreview(this)">
+      <div style="margin-top:6px;"><button type="button" class="btn sm" onclick="document.getElementById('f-note-dir').click()">📁 폴더째 고르기</button> <span class="muted" style="font-size:12px;">폴더 안 사진을 한 번에 (파일 이름 순서)</span>
+      <input type="file" id="f-note-dir" webkitdirectory directory multiple style="display:none;" onchange="noteEditPreview(this)"></div></div>
+    <div id="f-note-prev" class="vpg-prev"></div>
+    <div id="f-err" class="err" style="display:none;"></div>
+    <div class="modal-actions"><button class="btn" onclick="${p? `noteView('${p.id}')`:'noteRenderList()'}">취소</button><button class="btn primary" id="f-note-save" onclick="noteSave(${p? `'${p.id}'`:'null'})">저장</button></div>
+  </div></div>`;
+  setTimeout(()=>{ const el=document.getElementById('f-note-title'); if(el && !p) el.focus(); }, 50);
+}
+function noteToggleRemove(i){
+  const el = document.getElementById('note-ph-'+i); if(!el) return;
+  if(noteEditRemove.has(i)){ noteEditRemove.delete(i); el.classList.remove('rm'); } else { noteEditRemove.add(i); el.classList.add('rm'); }
+}
+async function noteEditPreview(inp){
+  if(inp.id==='f-note-dir'){ const t=document.getElementById('f-note-title'), f0=(inp.files||[])[0]; if(t && !t.value.trim() && f0 && f0.webkitRelativePath) t.value = f0.webkitRelativePath.split('/')[0]; }
+  const files = [...(inp.files||[])].filter(f=>/^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|bmp)$/i.test(f.name))
+    .sort((x,y)=>(x.webkitRelativePath||x.name).localeCompare(y.webkitRelativePath||y.name, 'ko', {numeric:true}));
+  const wrap = document.getElementById('f-note-prev');
+  if(!files.length){ if(inp.files && inp.files.length) wrap.innerHTML = '<span class="muted">사진이 없습니다</span>'; return; }
+  const status = document.createElement('span'); status.className='muted'; wrap.appendChild(status);
+  vpgUpKind = NOTE_KIND;
+  let i = 0;
+  for(const f of files){ try{ noteEditPending.push(await vpgShrink(f)); }catch(e){} i++; status.textContent = ' 사진 줄이는 중... '+i+' / '+files.length; }
+  wrap.innerHTML = noteEditPending.map(src=>`<img src="${src}" alt="">`).join('');
+  inp.value = '';
+}
+async function noteSave(id){
+  const errEl = document.getElementById('f-err');
+  const title = (document.getElementById('f-note-title').value||'').trim().slice(0,80);
+  if(!title){ errEl.textContent='제목을 입력해주세요.'; errEl.style.display='block'; return; }
+  const cat = (document.getElementById('f-note-cat').value||'').trim().slice(0,20);
+  const body = (document.getElementById('f-note-body').value||'').replace(/\s+$/,'').slice(0,5000);
+  const arr = vpgCache[NOTE_KIND] || (vpgCache[NOTE_KIND] = []);
+  if(arr.length - noteEditRemove.size + noteEditPending.length > VPG_MAX){ errEl.textContent=`사진은 모두 합쳐 최대 ${VPG_MAX}장까지입니다. (지금 ${arr.length}장)`; errEl.style.display='block'; return; }
+  document.getElementById('f-note-save').disabled = true;
+  let post = id ? notePosts.find(p=>p.id===id) : null;
+  const isNew = !post;
+  if(!post){ post = { id:noteId(), date:todayStr(), by:DB.currentUserName||'' }; notePosts.push(post); }
+  const titleChanged = post.title !== title;
+  post.title = title; post.cat = cat; post.body = body;
+  if(!isNew) post.updated = todayStr();
+  const photoChanged = noteEditRemove.size>0 || noteEditPending.length>0 || (titleChanged && !isNew);
+  if(noteEditRemove.size){ for(let i=arr.length-1;i>=0;i--){ if(noteEditRemove.has(i)) arr.splice(i,1); } }
+  arr.forEach(x=>{ if(x.post===post.id) x.folder = post.title; });
+  noteEditPending.forEach(src=>arr.push({src, caption:'', by:DB.currentUserName||'', at:todayStr(), post:post.id, folder:post.title}));
+  const added = noteEditPending.length; noteEditPending = []; noteEditRemove = new Set();
+  if(photoChanged) await saveWithRetry(()=>vpgSave(NOTE_KIND));
+  await saveWithRetry(()=>noteSavePosts());
+  renderContent();
+  noteView(post.id);
+  flash(isNew? '글을 저장했습니다' + (added? ` (사진 ${added}장)`:'') : '수정했습니다');
+}
+function noteDelete(id){
+  const p = (notePosts||[]).find(x=>x.id===id); if(!p) return;
+  const n = notePhotos(id).length;
+  openConfirmModal(`"${p.title}" 글을 삭제할까요?${n? `\n\n이 글의 사진 ${n}장도 함께 지워집니다.`:''}`, async function(){
+    const arr = vpgCache[NOTE_KIND] || [];
+    for(let i=arr.length-1;i>=0;i--){ if(arr[i].post===id) arr.splice(i,1); }
+    notePosts = notePosts.filter(x=>x.id!==id);
+    if(n) await saveWithRetry(()=>vpgSave(NOTE_KIND));
+    await saveWithRetry(()=>noteSavePosts());
+    renderContent();
+    noteRenderList();
+    flash('글을 삭제했습니다');
   });
 }
 let vpgPending = [];
