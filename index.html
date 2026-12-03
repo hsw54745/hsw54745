@@ -6518,26 +6518,32 @@ function drawPatrolMap(fit){
       return `<div style="padding:2px 0;"><b>${escR(g.id)}</b> <span style="color:#666;">${escR(g.model||'')}</span>${g.voltage? ` · ${escR(g.voltage)}`:''}${outLine}<span style="font-size:11px;">${remTxt}${pd? ` · ✅ 순회점검 ${pd.slice(2).replace(/-/g,'.')}`:''}</span></div>`;
     }).join('');
     const q = encodeURIComponent(st.addr);
-    const popup = `<div style="min-width:220px;font-size:12px;line-height:1.4;">
-      <div style="font-weight:800;font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${escR(st.customer||'거래처 미기재')}${(()=>{
-        const seen = new Set(), out = [];
-        st.gens.forEach(g=>{ const rt = g.rental||{}; const d = String(rt.phone||'').replace(/\D/g,''); if(d.length<9 || /^0+$/.test(d) || seen.has(d)) return; seen.add(d);
-          out.push(`<a href="tel:${d}" onclick="event.stopPropagation();" style="display:inline-block;font-size:12.5px;font-weight:800;color:#fff;background:#1565C0;border-radius:14px;padding:3px 10px;text-decoration:none;white-space:nowrap;">📞 전화${rt.manager && !/확인불가/.test(rt.manager)? ' '+escR(rt.manager):''}</a>${contactBtnHtml(d, rt.customer||st.customer||'', rt.manager||'', false)}`); });
-        return out.length? out.join('') : '<span style="font-size:11px;color:#999;font-weight:600;">(연락처 없음)</span>';
-      })()}</div>
-      <div style="color:#555;margin-bottom:4px;">${escR(st.addr||'-')}</div>
+    const isPhone = isQuickMode() || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const popBtn = 'flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;padding:8px 6px;font-size:13px;font-weight:800;border-radius:8px;text-decoration:none;white-space:nowrap;cursor:pointer;';
+    const phoneRow = (()=>{
+      const seen = new Set(), out = [];
+      st.gens.forEach(g=>{ const rt = g.rental||{}; const d = String(rt.phone||'').replace(/\D/g,''); if(d.length<9 || /^0+$/.test(d) || seen.has(d)) return; seen.add(d);
+        out.push(`<div style="display:flex;gap:6px;align-items:center;margin-top:5px;"><a href="tel:${d}" onclick="event.stopPropagation();" style="${popBtn}color:#fff;background:#1565C0;border:1.5px solid #1565C0;">📞 전화${rt.manager && !/확인불가/.test(rt.manager)? ' '+escR(rt.manager):''}</a>${isPhone? `<button type="button" data-p="${d}" data-c="${escR(rt.customer||st.customer||'')}" data-m="${escR(rt.manager||'')}" onclick="event.stopPropagation();qmSaveContact(this.dataset.p,this.dataset.c,this.dataset.m)" style="${popBtn}flex:0 0 auto;color:#2E7D32;background:#E8F5E9;border:1.5px solid #66BB6A;">📇 저장</button>` : ''}</div>`); });
+      return out.length? out.join('') : '<div style="font-size:11px;color:#999;font-weight:600;margin-top:3px;">(연락처 없음)</div>';
+    })();
+    const popup = `<div style="min-width:230px;font-size:12px;line-height:1.4;">
+      <div style="font-weight:900;font-size:15px;">${escR(st.customer||'거래처 미기재')}</div>
+      ${phoneRow}
+      <div style="color:#555;margin:6px 0 4px;">${escR(st.addr||'-')}</div>
       ${visit? `<div style="font-size:11.5px;font-weight:800;margin-bottom:3px;color:${recentVisit?'#2E7D32':'#777'};">${recentVisit?'✓ ':''}최근 방문 ${visit.slice(2).replace(/-/g,'.')} (${visitDays===0?'오늘':visitDays+'일 전'})${recentVisit?' · 한 달 안에 다녀옴':''}</div>` : `<div style="font-size:11.5px;color:#B23A34;font-weight:700;margin-bottom:3px;">이번 현장 방문 기록 없음</div>`}
       <div style="font-size:11px;color:${st.gps?'#1565C0':'#888'};margin-bottom:4px;">${st.gps? '📍 GPS 저장된 정확한 위치' : '대략 위치 (주소의 시·군 기준)'}${ordNo? ` · 🚐 출장 ${ordNo}번` : ''}</div>
       ${genLines}
-      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+      <div style="margin-top:8px;display:flex;gap:6px;">
+        <a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener" style="${popBtn}color:#fff;background:#03C75A;border:1.5px solid #03C75A;">🧭 네이버지도</a>
+        ${isPhone
+          ? `<a href="#" data-addr="${escR(st.addr||'')}" data-name="${escR((st.customer||st.addr||'목적지'))}" ${st.gps? `data-lat="${Number(st.gps[0])}" data-lng="${Number(st.gps[1])}"` : ''} onclick="event.preventDefault();event.stopPropagation();kakaoNaviGo(this.dataset.addr, this.dataset.lat, this.dataset.lng, this.dataset.name);" style="${popBtn}color:#FEE500;background:#1E1E1E;border:1.5px solid #FEE500;">🚗 카카오내비</a>`
+          : `<a href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener" style="${popBtn}color:#3C1E1E;background:#FEE500;border:1.5px solid #E6CF00;">K 카카오맵</a>`}
+      </div>
+      <div style="margin-top:6px;display:flex;gap:6px;">
         ${ordNo
-          ? `<span style="font-size:12px;font-weight:900;color:#fff;background:#C62828;border-radius:6px;padding:4px 8px;">🚐 ${ordNo}번</span>
-             <button type="button" onclick="patrolMapSetOrder(${shown.indexOf(st)}, '')" style="padding:4px 8px;font-size:11.5px;font-weight:700;border:1px solid #C62828;border-radius:6px;background:#fff;color:#C62828;cursor:pointer;">순서에서 빼기</button>`
-          : `<button type="button" onclick="patrolMapSetOrder(${shown.indexOf(st)}, '${manual.length+1}')" style="padding:4px 8px;font-size:11.5px;font-weight:700;border:1px solid #C62828;border-radius:6px;background:#fff;color:#C62828;cursor:pointer;">🚐 출장 순서에 넣기</button>`}
-        <a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener" style="font-size:11.5px;">네이버지도</a>
-        ${(isQuickMode() || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent))
-          ? `<a href="#" data-addr="${escR(st.addr||'')}" data-name="${escR((st.customer||st.addr||'목적지'))}" ${st.gps? `data-lat="${Number(st.gps[0])}" data-lng="${Number(st.gps[1])}"` : ''} onclick="event.preventDefault();event.stopPropagation();kakaoNaviGo(this.dataset.addr, this.dataset.lat, this.dataset.lng, this.dataset.name);" style="font-size:12.5px;font-weight:800;background:#1E1E1E;color:#FEE500;border-radius:6px;padding:4px 9px;text-decoration:none;">🚗 카카오내비</a>`
-          : `<a href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener" style="font-size:11.5px;">카카오맵</a>`}
+          ? `<span style="${popBtn}flex:0 0 auto;color:#fff;background:#C62828;border:1.5px solid #C62828;cursor:default;">🚐 ${ordNo}번</span>
+             <button type="button" onclick="patrolMapSetOrder(${shown.indexOf(st)}, '')" style="${popBtn}color:#C62828;background:#fff;border:1.5px solid #C62828;">순서에서 빼기</button>`
+          : `<button type="button" onclick="patrolMapSetOrder(${shown.indexOf(st)}, '${manual.length+1}')" style="${popBtn}color:#C62828;background:#fff;border:1.5px solid #C62828;">🚐 출장 순서에 넣기</button>`}
       </div>
     </div>`;
     const mk = L.marker(pos, {icon: L.divIcon({className:'', html, iconSize:[sz,sz], iconAnchor:[sz/2,sz/2]}), title: `${st.customer||''} ${st.gens.map(g=>g.id).join(',')}`});
@@ -16833,7 +16839,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-04b';
+const APP_BUILD = '2026-12-04c';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
