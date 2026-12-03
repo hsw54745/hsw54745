@@ -16829,6 +16829,42 @@ if(isQuickMode()){
   initPasswordGate();
 }
 
+
+// ===== 새 버전 자동 적용 =====
+// 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
+// 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
+const APP_BUILD = '2026-12-04b';
+let _appUpdChecking = false, _appUpdLastAt = 0;
+async function checkAppUpdate(force){
+  if(_appUpdChecking) return;
+  if(!force && Date.now()-_appUpdLastAt < 60*1000) return;
+  _appUpdChecking = true; _appUpdLastAt = Date.now();
+  try{
+    const t = await fetch('index.html?v='+Date.now(), {cache:'no-store'}).then(r=>r.ok? r.text() : '');
+    const m = t.match(/const APP_BUILD = '([^']+)'/);
+    if(!m || m[1]===APP_BUILD) return;
+    const modalOpen = document.getElementById('modal-root') && document.getElementById('modal-root').innerHTML.trim()!=='';
+    if(isQuickMode()){
+      const busy = modalOpen || (typeof qmHasUnsavedInput==='function' && qmHasUnsavedInput());
+      let tried = null; try{ tried = JSON.parse(sessionStorage.getItem('app-upd-tried')||'null'); }catch(e){}
+      const recentlyTried = tried && tried.b===m[1] && Date.now()-tried.at < 3*60*1000;
+      if(!busy && !recentlyTried){ try{ sessionStorage.setItem('app-upd-tried', JSON.stringify({b:m[1], at:Date.now()})); }catch(e){} try{ qmSaveView(); }catch(e){} location.reload(); return; }
+    }
+    let b = document.getElementById('app-update-banner');
+    if(!b){
+      b = document.createElement('div'); b.id = 'app-update-banner';
+      b.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:100001;background:#2C6E49;color:#fff;font-weight:800;font-size:14px;padding:10px 16px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;max-width:92vw;text-align:center;';
+      b.textContent = '🔄 새 버전이 있습니다 · 눌러서 적용 (작업 중이면 저장 후 누르세요)';
+      b.onclick = ()=>{ try{ if(isQuickMode()) qmSaveView(); }catch(e){} location.reload(); };
+      document.body.appendChild(b);
+    }
+  }catch(e){}
+  finally{ _appUpdChecking = false; }
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') checkAppUpdate(true); });
+setInterval(()=>{ if(document.visibilityState==='visible') checkAppUpdate(); }, 5*60*1000);
+setTimeout(()=>checkAppUpdate(true), 15000);
+
 // ===== PWA 설치(홈 화면에 추가) =====
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
