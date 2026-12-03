@@ -373,7 +373,7 @@
   .r-toolbar-title{font-size:13px;font-weight:700;color:var(--ink-soft);}
   .print-msg{background:var(--warn-tint);border:1px solid var(--warn);color:#7a5314;font-size:12.5px;padding:10px 12px;border-radius:8px;margin-bottom:14px;}
   .r-copy{border:2px solid #222;border-radius:4px;padding:16px 18px;margin-bottom:12px;position:relative;overflow:hidden;}
-  .r-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-size:52px;font-weight:900;letter-spacing:10px;color:rgba(120,120,120,0.35);white-space:nowrap;pointer-events:none;z-index:5;user-select:none;}
+  .r-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-size:52px;font-weight:900;letter-spacing:10px;color:rgba(120,120,120,0.12);white-space:nowrap;pointer-events:none;z-index:5;user-select:none;}
   .r-title{text-align:center;font-size:24px;font-weight:900;letter-spacing:4px;margin-bottom:12px;}
   .r-title .r-copy-tag{display:block;font-size:14.5px;font-weight:500;letter-spacing:2px;color:var(--ink-soft);margin-top:2px;}
   .r-row{display:flex;gap:16px;font-size:14.5px;margin-bottom:9px;}
@@ -2354,7 +2354,8 @@ async function submitQmConfirmLoad(resId, needFuel){
       fuelRequested: r.fuelRequested, fuelActual: r.fuelActual,
       usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, paymentNote: r.paymentNote||'', note: r.note, smsOrder: r.smsOrder||null, smsOrderAt: r.smsOrderAt||r.createdAtTs||null,
       outDate: rentalOutDateFallback(r), startHours: r.startHours,
-      outProcessedBy: r.outProcessedBy||null, loadConfirmedBy: qmLabel(), genAssignedBy: r.genAssignedBy||null, genAssignedAt: r.genAssignedAt||null, outConfirmedAt: Date.now()
+      outProcessedBy: r.outProcessedBy||null, loadConfirmedBy: qmLabel(), genAssignedBy: r.genAssignedBy||null, genAssignedAt: r.genAssignedAt||null, outConfirmedAt: Date.now(),
+      resMeta: {id:r.id, batchId:r.batchId||null, createdAt:r.createdAt||null, createdAtTs:r.createdAtTs||null, plannedOutDate:r.plannedOutDate||null, outDate:r.outDate||null}
     };
     if(r.suppliesItems && r.suppliesItems.length){
       r.suppliesItems.forEach(it=>{
@@ -12314,7 +12315,8 @@ async function confirmLoad(resId, isTransfer, actualVoltage){
     usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, paymentNote: r.paymentNote||'',
     note: [r.note, transferFuelNote].filter(Boolean).join(' / '), smsOrder: r.smsOrder||null, smsOrderAt: r.smsOrderAt||r.createdAtTs||null,
     outDate: rentalOutDateFallback(r), startHours: r.startHours,
-    outProcessedBy: r.outProcessedBy || null, loadConfirmedBy: DB.currentUserName || null, genAssignedBy: r.genAssignedBy||null, genAssignedAt: r.genAssignedAt||null, outConfirmedAt: Date.now()
+    outProcessedBy: r.outProcessedBy || null, loadConfirmedBy: DB.currentUserName || null, genAssignedBy: r.genAssignedBy||null, genAssignedAt: r.genAssignedAt||null, outConfirmedAt: Date.now(),
+    resMeta: {id:r.id, batchId:r.batchId||null, createdAt:r.createdAt||null, createdAtTs:r.createdAtTs||null, plannedOutDate:r.plannedOutDate||null, outDate:r.outDate||null}
   };
   if(r.suppliesItems && r.suppliesItems.length){
     DB.suppliesStock = DB.suppliesStock || {};
@@ -13598,7 +13600,12 @@ function cancelOutPrompt(id){
   <div class="overlay" onclick="backdropClick(this,event,closeModal)">
     <div class="modal">
       <h3>❌ ${g.id} 출고취소</h3>
-      <div class="modal-sub">이번 출고 이력(임대 기록)은 남기지 않고 바로 창고 재고로 전환됩니다. 취소 사유와 비용 발생 여부를 남겨주세요.</div>
+      <div style="background:#EAF4EE;border:2px solid #2C6E49;border-radius:12px;padding:12px;margin:6px 0 14px;text-align:center;">
+        <div style="font-weight:800;color:#2C6E49;margin-bottom:6px;">상차완료를 실수로 눌렀나요?</div>
+        <button class="btn primary" style="width:100%;font-size:16px;padding:12px;" onclick="revertOutToPending('${id}')">↩ 출고대기로 되돌리기</button>
+        <div class="hint" style="margin-top:6px;">거래처·현장·연료·부자재 정보와 문자오더가 그대로 [출고 대기]에 다시 올라갑니다. 부자재 재고도 되돌려집니다.</div>
+      </div>
+      <div class="modal-sub">아예 취소하는 경우: 이번 출고 이력(임대 기록)은 남기지 않고 바로 창고 재고로 전환됩니다. 취소 사유와 비용 발생 여부를 남겨주세요.</div>
       <div class="field"><label>취소 사유</label><textarea id="f-cancelout-reason" placeholder="예: 고객 단순 변심, 중복 출고 등"></textarea></div>
       <div id="f-cancelout-err" class="err" style="display:none;"></div>
       <div class="modal-actions">
@@ -13608,6 +13615,41 @@ function cancelOutPrompt(id){
       </div>
     </div>
   </div>`;
+}
+async function revertOutToPending(id){
+  const g = findGen(id);
+  if(!g || g.status!=='out' || !g.rental){ closeModal(); return; }
+  if(DB.reservations.some(r=>r.genId===id)){ showInfoModal('이 발전기는 이미 [출고 대기]에 등록되어 있습니다.'); return; }
+  const rt = g.rental, m = rt.resMeta || {};
+  const res = {
+    id: (m.id && !DB.reservations.some(x=>x.id===m.id)) ? m.id : uid(), genId: g.id, pendingLoad: true, batchId: m.batchId||null,
+    customer: rt.customer||'', manager: rt.manager||'', phone: rt.phone||'', site: rt.site||'', address: rt.address||'',
+    supplies: rt.supplies||'', suppliesItems: rt.suppliesItems||[], suppliesCustom: rt.suppliesCustom||'', voltage: rt.voltage||'', qty: rt.qty||1,
+    fuelRequested: rt.fuelRequested!=null? rt.fuelRequested : null, fuelActual: rt.fuelActual!=null? rt.fuelActual : null,
+    usageDays: rt.usageDays||'', loadDate: rt.loadDate||'', arriveTime: rt.arriveTime||'', freightBearer: rt.freightBearer||'', paymentNote: rt.paymentNote||'', note: rt.note||'',
+    outDate: m.outDate || rt.outDate || todayStr(), startHours: rt.startHours!=null? rt.startHours : (g.hours||0),
+    smsOrder: rt.smsOrder||null, smsOrderAt: rt.smsOrderAt||null, smsOrderChecked: false,
+    outProcessedBy: rt.outProcessedBy||null, createdAt: m.createdAt || todayStr(),
+    genAssignedBy: rt.genAssignedBy||null, genAssignedAt: rt.genAssignedAt||null,
+    revertedBy: DB.currentUserName||null, revertedAt: nowDateTimeStr()
+  };
+  if(m.createdAtTs) res.createdAtTs = m.createdAtTs;
+  if(m.plannedOutDate) res.plannedOutDate = m.plannedOutDate;
+  if(rt.suppliesItems && rt.suppliesItems.length){
+    DB.suppliesStock = DB.suppliesStock || {};
+    rt.suppliesItems.forEach(it=>{
+      DB.suppliesStock[it.name] = (DB.suppliesStock[it.name]!==undefined ? DB.suppliesStock[it.name] : 0) + (it.qty||1);
+    });
+    await saveSuppliesStock();
+  }
+  g.status = 'in';
+  g.rental = null;
+  DB.reservations.push(res);
+  closeModal();
+  await saveGens();
+  await saveReservations();
+  currentTab = 'reserve'; renderTabbar(); renderContent();
+  flash('출고대기로 되돌렸습니다. 다시 상차완료를 누르면 출고됩니다.');
 }
 async function submitCancelOut(id, costIncurred){
   const reasonEl = document.getElementById('f-cancelout-reason');
@@ -14814,7 +14856,7 @@ function receiptPrintCss(){
     .print-page-auto{height:auto;min-height:265mm;page-break-after:always;}
     .print-page-auto .r-copy{flex:none;overflow:visible;}
     .r-copy{flex:1;display:flex;flex-direction:column;justify-content:space-between;border:2px solid #222;border-radius:4px;padding:5mm 7mm;position:relative;overflow:hidden;}
-    .r-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-size:78px;font-weight:900;letter-spacing:14px;color:rgba(50,50,50,0.35);white-space:nowrap;pointer-events:none;z-index:5;user-select:none;}
+    .r-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-size:78px;font-weight:900;letter-spacing:14px;color:rgba(50,50,50,0.12);white-space:nowrap;pointer-events:none;z-index:5;user-select:none;}
     .r-title{text-align:center;font-size:32px;font-weight:900;letter-spacing:8px;}
     .r-title .r-copy-tag{display:block;text-align:center;font-size:15.5px;font-weight:500;letter-spacing:2px;color:#999;margin-top:2px;}
     .r-row{display:flex;gap:16px;font-size:16.5px;}
