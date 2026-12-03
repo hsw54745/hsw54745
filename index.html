@@ -704,7 +704,27 @@ function pwGateHide(){
 // ===== 간편모드 (문자 붙여넣기 전용, 로그인/이름선택 없이 바로 접속) =====
 // 주소 뒤에 ?quick=1 을 붙여서 접속하면(예: https://.../index.html?quick=1) 이 화면만 뜹니다.
 // 전화번호를 눌러서 바로 전화 걸 수 있게 tel: 링크로 바꿈 (문자열 안 여러 번호도 처리)
-function telLinkHtml(text, big){
+// 📇 연락처 저장: 폰 연락처 저장 화면을 이름(업체명+담당자)·회사·번호가 채워진 채로 엽니다. (vCard 파일)
+function qmSaveContact(phone, company, manager){
+  const digits = String(phone||'').replace(/\D/g,'');
+  if(!digits){ alert('저장할 번호가 없습니다.'); return; }
+  const co = String(company||'').trim(), mg = String(manager||'').trim();
+  const fn = [co, mg].filter(Boolean).join(' ') || digits;
+  const esc = v=>String(v).replace(/\\/g,'\\\\').replace(/[,;]/g, m=>'\\'+m).replace(/\r?\n/g,' ');
+  const tel = digits.length===11 ? digits.replace(/(\d{3})(\d{4})(\d{4})/,'$1-$2-$3') : (digits.length===10 ? digits.replace(/(\d{2,3})(\d{3,4})(\d{4})/,'$1-$2-$3') : digits);
+  const vcf = ['BEGIN:VCARD','VERSION:3.0',`N:${esc(fn)};;;;`,`FN:${esc(fn)}`, co? `ORG:${esc(co)}`:'', mg? `TITLE:${esc(mg)}`:'', `TEL;TYPE=CELL:${tel}`,'NOTE:해성발전기 거래처','END:VCARD'].filter(Boolean).join('\r\n');
+  const file = new File([vcf], `${fn.replace(/[\\/:*?"<>|]/g,'')||'연락처'}.vcf`, {type:'text/vcard'});
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a'); a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 60000);
+  if(/Android/i.test(navigator.userAgent)) setTimeout(()=>alert(`📇 ${fn}\n\n연락처 파일을 받았습니다.\n화면 아래(또는 알림창)에 뜨는 "열기"를 누르고 [저장]을 누르면 연락처에 저장됩니다.`), 300);
+}
+function contactBtnHtml(phone, company, manager, big){
+  const digits = String(phone||'').replace(/\D/g,'');
+  if(!digits || !(isQuickMode() || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent))) return '';
+  return `<button type="button" data-p="${escR(digits)}" data-c="${escR(company||'')}" data-m="${escR(manager||'')}" onclick="event.stopPropagation();qmSaveContact(this.dataset.p,this.dataset.c,this.dataset.m)" style="display:inline-block;color:#2E7D32;font-weight:800;background:#E8F5E9;border:1px solid #81C784;border-radius:14px;padding:${big?'4px 10px':'1px 7px'};margin:1px 0 1px 4px;white-space:nowrap;font-size:inherit;cursor:pointer;">📇 저장</button>`;
+}
+function telLinkHtml(text, big, company, manager){
   const t = String(text||'');
   if(!t) return '';
   const re = /(0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}|1[568]\d{2}[-.\s]?\d{4})/g;
@@ -713,6 +733,7 @@ function telLinkHtml(text, big){
     out += escR(t.slice(last, m.index));
     const digits = m[1].replace(/\D/g,'');
     out += `<a href="tel:${digits}" onclick="event.stopPropagation();" style="display:inline-block;color:#1565C0;font-weight:800;text-decoration:none;background:#E8F0FE;border:1px solid #90B4E8;border-radius:14px;padding:${big?'4px 12px':'1px 8px'};margin:1px 0;white-space:nowrap;">📞 ${escR(m[1])}</a>`;
+    if(company!==undefined || manager!==undefined) out += contactBtnHtml(digits, company, manager, big);
     last = m.index + m[1].length;
   }
   out += escR(t.slice(last));
@@ -1001,7 +1022,7 @@ function openQmPrevRental(id){
     ${row('거래처', escR(r.customer||''))}
     ${row('현장', r.site && r.site!==r.customer ? escR(r.site) : '')}
     ${row('담당자', escR(r.manager||''))}
-    ${row('연락처', r.phone? telLinkHtml(r.phone, true) : '')}
+    ${row('연락처', r.phone? telLinkHtml(r.phone, true, r.customer||r.site||'', r.manager||'') : '')}
     ${row('주소', escR(r.address||''))}
     ${row('기간', `${escR(r.outDate||'?')} ~ ${escR(r.inDate||'?')}${days? ` <span style="color:#1565C0;">(${days}일)</span>`:''}`)}
     ${row('사용시간', (r.startHours!=null||r.endHours!=null)? `${r.startHours!=null? Number(r.startHours).toLocaleString():'?'}h → ${r.endHours!=null? Number(r.endHours).toLocaleString():'?'}h${used!=null? ` <span style="color:#1565C0;">(${used.toLocaleString()}h 사용)</span>`:''}` : '')}
@@ -1168,7 +1189,7 @@ async function renderQmOutListInner(){
         </div>
         ${qmGenSpecHtml(g)}
         ${outDate? `<div style="font-size:11px;color:#888;margin-top:3px;">🚚 출고일 ${escR(outDate)}</div>` : ''}
-        ${g.rental && (g.rental.customer||g.rental.manager||g.rental.phone) ? `<div style="font-size:11.5px;color:#555;margin-top:3px;">🏢 ${escR(g.rental.customer||'')}${g.rental.manager? ' · '+escR(g.rental.manager):''}${g.rental.phone? ' '+telLinkHtml(g.rental.phone, true):''}</div>` : ''}
+        ${g.rental && (g.rental.customer||g.rental.manager||g.rental.phone) ? `<div style="font-size:11.5px;color:#555;margin-top:3px;">🏢 ${escR(g.rental.customer||'')}${g.rental.manager? ' · '+escR(g.rental.manager):''}${g.rental.phone? ' '+telLinkHtml(g.rental.phone, true, g.rental.customer||g.rental.site||'', g.rental.manager||''):''}</div>` : ''}
         ${g.rental && (g.rental.address||g.rental.site) ? `<div style="font-size:11.5px;color:#555;margin-top:3px;">📍 ${escR(g.rental.address||g.rental.site)}</div>${addrMapLinksHtml(g.rental.address||g.rental.site, {big:true, mt:6})}` : ''}${g.rental && g.rental.siteLoc ? siteNavLinksHtml(g, true) : ''}
         <div style="display:flex;gap:6px;align-items:center;margin-top:8px;">
           <span class="pill" style="background:#EAF2E9;color:#2C6E49;border:1px solid #2C6E49;font-size:10px;white-space:nowrap;">${escR(g.voltage)||'전압 미설정'}</span>
@@ -1295,7 +1316,7 @@ async function openQmOutDetail(id){
     const rows = [
       ['업체명', r.customer],
       ['담당자', r.manager],
-      ['연락처', r.phone? {raw: telLinkHtml(r.phone, true)} : null],
+      ['연락처', r.phone? {raw: telLinkHtml(r.phone, true, r.customer||r.site||'', r.manager||'')} : null],
       ['주소', r.address || r.site],
       ['출고일', r.outDate? `${fmtDateKR(r.outDate)}${r.arriveTime? ` (${r.arriveTime})` : ''}` : null],
       
@@ -1686,7 +1707,7 @@ async function qmRefreshReservationList(){
       const dCustomer = r.customer || (auto&&auto.customer) || r.site || '거래처 미기재';
       const infoRows = [
         ['담당자', r.manager || (auto&&auto.manager)],
-        ['연락처', (r.phone || (auto&&auto.phone)) ? {raw: telLinkHtml(r.phone || (auto&&auto.phone))} : null],
+        ['연락처', (r.phone || (auto&&auto.phone)) ? {raw: telLinkHtml(r.phone || (auto&&auto.phone), false, r.customer || (auto&&auto.customer) || r.site || '', r.manager || (auto&&auto.manager) || '')} : null],
         ['주소', r.address || r.site || (auto&&auto.address)],
         ['전압', r.voltage || (auto&&auto.voltage)],
         ['연료', (r.fuelRequested!=null||r.fuelActual!=null) ? `요청 ${r.fuelRequested!=null?r.fuelRequested:'-'}L / 실제 ${r.fuelActual!=null?r.fuelActual:'-'}L` : ((auto&&(auto.fuelRequested!=null||auto.fuelActual!=null)) ? `요청 ${auto.fuelRequested!=null?auto.fuelRequested:'-'}L / 실제 ${auto.fuelActual!=null?auto.fuelActual:'-'}L` : null)],
@@ -1823,7 +1844,7 @@ function qmRenderMaintBody(){
           <span style="font-size:11px;font-weight:800;color:${g.status==='out'?'#5B7FA6':'#2C6E49'};white-space:nowrap;">${g.status==='out'? escR(cityOf(rt.address||rt.site||'')) : '입고'}</span>
         </div>
         ${g.status==='out' && rt.outDate? `<div style="font-size:12px;color:#5B7FA6;font-weight:700;margin-top:2px;">🚚 출고 ${escR(rt.outDate)} · 사용 ${rentalUsedDaysInclusive({outDate: rt.outDate, inDate: todayStr()})||'-'}일째</div>` : ''}
-        ${g.status==='out'? `<div style="font-size:12px;color:#666;margin-top:2px;">${escR(rt.customer||'거래처 미기재')}${rt.address? ' · '+escR(rt.address):''}</div>${(rt.manager||rt.phone)? `<div style="font-size:12px;color:#666;margin-top:3px;">${rt.manager? '👤 '+escR(rt.manager)+' ':''}${rt.phone? telLinkHtml(rt.phone, true):''}</div>`:''}${addrMapLinksHtml(rt.address||rt.site)}` : ''}
+        ${g.status==='out'? `<div style="font-size:12px;color:#666;margin-top:2px;">${escR(rt.customer||'거래처 미기재')}${rt.address? ' · '+escR(rt.address):''}</div>${(rt.manager||rt.phone)? `<div style="font-size:12px;color:#666;margin-top:3px;">${rt.manager? '👤 '+escR(rt.manager)+' ':''}${rt.phone? telLinkHtml(rt.phone, true, rt.customer||rt.site||'', rt.manager||''):''}</div>`:''}${addrMapLinksHtml(rt.address||rt.site)}` : ''}
         ${(()=>{ const parts = [];
           const len = genLengthText(g); if(len) parts.push(`📏 ${len}`);
           const eo = genEngineOil(g); if(eo) parts.push(`🛢 오일 ${eo.liters}L${eo.spec? ' ('+escR(eo.spec)+')':''}`);
@@ -2239,7 +2260,7 @@ async function openQmConfirmLoad(resId){
     const infoRows = [
       ['거래처', r.customer||r.site||''],
       ['담당자', r.manager||''],
-      ['연락처', r.phone? {raw: telLinkHtml(r.phone, true)} : ''],
+      ['연락처', r.phone? {raw: telLinkHtml(r.phone, true, r.customer||r.site||'', r.manager||'')} : ''],
       ['현장 주소', r.address||''],
       ['전압', r.voltage||'']
     ].filter(([k,v])=>v);
