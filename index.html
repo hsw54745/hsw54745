@@ -265,6 +265,22 @@
   .vpg-prev{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 10px;}
   .vpg-prev img{width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);}
   /* 홍부장 노트 (게시판) */
+  .note-modal{max-width:min(1280px,96vw)!important;width:96vw;max-height:94vh!important;padding:24px 28px 28px!important;}
+  .note-modal h3{font-size:22px;}
+  .note-modal .note-list{max-height:72vh;gap:10px;}
+  .note-modal .note-row{padding:12px;gap:14px;}
+  .note-modal .note-row img,.note-modal .note-noimg{width:110px;height:110px;font-size:40px;}
+  .note-modal .note-title{font-size:19px;}
+  .note-modal .note-meta{font-size:14px;}
+  .note-modal .note-cat{font-size:13px;}
+  .note-modal .note-search{font-size:16px;padding:12px 14px;}
+  .note-modal .note-body{font-size:17px;max-height:45vh;padding:14px 16px;}
+  .note-modal .vpg-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!important;gap:12px!important;}
+  .note-modal .vpg-img img{height:auto!important;aspect-ratio:4/3;object-fit:cover;width:100%;}
+  .note-big-img{width:100%;max-height:78vh;object-fit:contain;border-radius:10px;border:1px solid var(--border-strong);background:#f4f4f4;}
+  .note-modal textarea#f-note-body{min-height:260px;font-size:16px;}
+  .note-modal input#f-note-title{font-size:17px;}
+  .note-modal .note-edit-ph img{width:110px;height:110px;}
   .note-search{width:100%;box-sizing:border-box;border:1px solid var(--border-strong);border-radius:8px;padding:9px 11px;font-size:14px;margin:0 0 10px;}
   .note-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;padding:2px;}
   .note-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--border);background:#fff;border-radius:10px;padding:8px;cursor:pointer;font:inherit;color:inherit;}
@@ -10357,7 +10373,7 @@ function noteListRows(){
 function noteSetCat(c){ noteCat = c; noteRenderList(); }
 function noteRenderList(){
   const cats = noteCats();
-  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:760px;">
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal note-modal">
     <h3>📒 홍부장 노트 <span class="muted" style="font-size:13px;font-weight:500;">${(notePosts||[]).length}개 글</span></h3>
     <input type="search" class="note-search" placeholder="제목·내용으로 찾기 (예: 쿨다운, ATS)" value="${escR(noteQ)}" oninput="noteQ=this.value; document.getElementById('note-list').innerHTML=noteListRows();">
     <div class="vpg-fbar">
@@ -10372,14 +10388,14 @@ function noteRenderList(){
 }
 async function noteOpenList(){
   if(vpgNeedPw(NOTE_KIND)){ vpgPwGate(NOTE_KIND, noteOpenList); return; }
-  document.getElementById('modal-root').innerHTML = `<div class="overlay"><div class="modal" style="max-width:760px;"><h3>📒 홍부장 노트</h3><div class="muted" style="padding:16px 0;text-align:center;">불러오는 중...</div></div></div>`;
+  document.getElementById('modal-root').innerHTML = `<div class="overlay"><div class="modal note-modal"><h3>📒 홍부장 노트</h3><div class="muted" style="padding:16px 0;text-align:center;">불러오는 중...</div></div></div>`;
   try{ await noteEnsure(); }catch(e){ closeModal(); showInfoModal('노트를 불러오지 못했습니다. 인터넷 연결을 확인해주세요.'); return; }
   noteRenderList();
 }
 function noteView(id){
   const p = (notePosts||[]).find(x=>x.id===id); if(!p){ noteRenderList(); return; }
   const ph = notePhotos(id);
-  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:860px;">
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal note-modal">
     <h3>${p.cat? `<span class="note-cat">${escR(p.cat)}</span>`:''}${escR(p.title)}</h3>
     <div class="modal-sub">${escR(p.date||'')}${p.updated && p.updated!==p.date? ' (수정 '+escR(p.updated)+')':''}${p.by? ' · '+escR(p.by):''} · 📷 ${ph.length}장</div>
     ${p.body? `<div class="note-body">${escR(p.body)}</div>`:''}
@@ -10393,10 +10409,10 @@ function noteView(id){
 }
 function notePhoto(id, k){
   const p = (notePosts||[]).find(x=>x.id===id); const ph = notePhotos(id); const cur = ph[k]; if(!p || !cur) return;
-  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:960px;">
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal note-modal">
     <h3>${escR(p.title)} <span class="muted" style="font-size:13px;font-weight:500;">${k+1} / ${ph.length}</span></h3>
     ${cur.p.caption? `<div style="font-weight:700;margin-bottom:6px;white-space:pre-wrap;">${escR(cur.p.caption)}</div>`:''}
-    <img src="${cur.p.src}" alt="" style="width:100%;border-radius:10px;border:1px solid var(--border-strong);">
+    <img src="${cur.p.src}" alt="" class="note-big-img">
     <div style="display:flex;justify-content:space-between;margin-top:8px;">
       <button class="btn sm" ${k<=0?'disabled':''} onclick="notePhoto('${id}',${k-1})">◀ 이전</button>
       <button class="btn sm" ${k>=ph.length-1?'disabled':''} onclick="notePhoto('${id}',${k+1})">다음 ▶</button>
@@ -10409,13 +10425,13 @@ function notePhoto(id, k){
 async function noteEdit(id){
   if(vpgNeedPw(NOTE_KIND)){ vpgPwGate(NOTE_KIND, ()=>noteEdit(id)); return; }
   if(!notePosts || !vpgCache[NOTE_KIND]){
-    document.getElementById('modal-root').innerHTML = `<div class="overlay"><div class="modal" style="max-width:600px;"><h3>📒 홍부장 노트</h3><div class="muted" style="padding:16px 0;text-align:center;">불러오는 중...</div></div></div>`;
+    document.getElementById('modal-root').innerHTML = `<div class="overlay"><div class="modal note-modal"><h3>📒 홍부장 노트</h3><div class="muted" style="padding:16px 0;text-align:center;">불러오는 중...</div></div></div>`;
     try{ await noteEnsure(); }catch(e){ closeModal(); showInfoModal('노트를 불러오지 못했습니다. 인터넷 연결을 확인해주세요.'); return; }
   }
   const p = id ? (notePosts||[]).find(x=>x.id===id) : null;
   noteEditPending = []; noteEditRemove = new Set(); vpgUpKind = NOTE_KIND;
   const ph = p ? notePhotos(p.id) : [];
-  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,()=>${p? `noteView('${p.id}')`:'noteRenderList()'})"><div class="modal" style="max-width:640px;">
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,()=>${p? `noteView('${p.id}')`:'noteRenderList()'})"><div class="modal note-modal">
     <h3>${p? '✏️ 글 수정' : '＋ 새 글'}</h3>
     <div class="field"><label>제목</label><input type="text" id="f-note-title" maxlength="80" value="${p? escR(p.title):''}" placeholder="예: 50K 쿨다운 아이들 설정"></div>
     <div class="field"><label>말머리 (분류)</label><input type="text" id="f-note-cat" maxlength="20" list="dl-note-cat" value="${p? escR(p.cat||''):''}" placeholder="컨트롤러 / ATS / 배선 / 전압 / 정비 / 기타">
