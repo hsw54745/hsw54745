@@ -731,7 +731,7 @@ async function startQuickMode(){
     // 퀵메뉴에 자동으로 들어가, 다른 사람이 보낸 문자가 그 이름으로 등록되는 문제를 막기 위함입니다.
     const raw = localStorage.getItem('gen-qm-user-name-v1');
     const name = raw ? JSON.parse(raw) : '';
-    if(name){ qmCurrentUserName = name; renderQuickModeUI(); return; }
+    if(name){ qmCurrentUserName = name; renderQuickModeUI(); qmRestoreView(); return; }
   }catch(e){ /* 저장된 이름이 없거나 불러오지 못하면 선택 화면으로 */ }
   openQmUserGate();
 }
@@ -757,6 +757,7 @@ async function submitQmUserName(name){
   qmCurrentUserName = name;
   try{ localStorage.setItem('gen-qm-user-name-v1', JSON.stringify(name)); }catch(e){ /* 저장 실패해도 이번 접속에서는 계속 이 이름으로 진행 */ }
   renderQuickModeUI();
+  qmRestoreView();
 }
 function changeQmUserName(){
   openQmUserGate();
@@ -6211,6 +6212,7 @@ async function openPatrolMapModal(){
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
         <h3 style="margin:0;">🗺 출고중 발전기 지도 <span style="font-size:10px;color:#aaa;font-weight:400;">v1111k</span></h3>
         <span id="patrol-map-count" class="muted" style="font-size:12.5px;"></span>
+        ${patrolOrderToggleHtml()}
         <span style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;align-items:center;">
           <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#2C4A66;vertical-align:middle;"></span> 출고중</span>
           <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#E8A317;vertical-align:middle;"></span> 정비 임박/초과</span>
@@ -6267,6 +6269,17 @@ function savePatrolManualOrder(arr){ try{ localStorage.setItem('gen-route-manual
 let _patrolMapSiteList = [];
 let _patrolMarkers = {};
 // 지도 동그라미 팝업에서 출장 순서를 정합니다 (빈 값이면 순서에서 뺌). 순서에 넣으면 🚐 출장 선택에도 자동으로 들어갑니다.
+// 출장 순서 잡기 켜기/끄기 (끄면 동그라미를 눌러도 순서가 안 잡히고 정보창만 뜸) - 폰/PC마다 따로 기억
+let _patrolOrderOn = (function(){ try{ return localStorage.getItem('gen-patrol-order-on-v1')==='1'; }catch(e){ return false; } })();
+function patrolOrderToggleHtml(){
+  return `<button type="button" id="patrol-order-toggle" onclick="patrolToggleOrderMode()" style="padding:7px 10px;font-size:13px;font-weight:800;border-radius:10px;border:2px solid #C62828;background:${_patrolOrderOn?'#C62828':'#fff'};color:${_patrolOrderOn?'#fff':'#C62828'};cursor:pointer;white-space:nowrap;">🚐 출장순서 ${_patrolOrderOn?'ON':'OFF'}</button>`;
+}
+function patrolToggleOrderMode(){
+  _patrolOrderOn = !_patrolOrderOn;
+  try{ localStorage.setItem('gen-patrol-order-on-v1', _patrolOrderOn?'1':'0'); }catch(e){}
+  const b = document.getElementById('patrol-order-toggle'); if(b) b.outerHTML = patrolOrderToggleHtml();
+  try{ if(_patrolMap) drawPatrolMap(false); }catch(e){}
+}
 function patrolMapSetOrder(idx, val){
   const st = _patrolMapSiteList[idx]; if(!st) return;
   let arr = patrolManualOrder().filter(k=>k!==st.key);
@@ -6494,15 +6507,17 @@ function drawPatrolMap(fit){
         ${ordNo
           ? `<span style="font-size:12px;font-weight:900;color:#fff;background:#C62828;border-radius:6px;padding:4px 8px;">🚐 ${ordNo}번</span>
              <button type="button" onclick="patrolMapSetOrder(${shown.indexOf(st)}, '')" style="padding:4px 8px;font-size:11.5px;font-weight:700;border:1px solid #C62828;border-radius:6px;background:#fff;color:#C62828;cursor:pointer;">순서에서 빼기</button>`
-          : ''}
+          : `<button type="button" onclick="patrolMapSetOrder(${shown.indexOf(st)}, '${manual.length+1}')" style="padding:4px 8px;font-size:11.5px;font-weight:700;border:1px solid #C62828;border-radius:6px;background:#fff;color:#C62828;cursor:pointer;">🚐 출장 순서에 넣기</button>`}
         <a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener" style="font-size:11.5px;">네이버지도</a>
-        <a href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener" style="font-size:11.5px;">카카오맵</a>
+        ${(isQuickMode() || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent))
+          ? `<a href="#" data-addr="${escR(st.addr||'')}" data-name="${escR((st.customer||st.addr||'목적지'))}" ${st.gps? `data-lat="${Number(st.gps[0])}" data-lng="${Number(st.gps[1])}"` : ''} onclick="event.preventDefault();event.stopPropagation();kakaoNaviGo(this.dataset.addr, this.dataset.lat, this.dataset.lng, this.dataset.name);" style="font-size:12.5px;font-weight:800;background:#1E1E1E;color:#FEE500;border-radius:6px;padding:4px 9px;text-decoration:none;">🚗 카카오내비</a>`
+          : `<a href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener" style="font-size:11.5px;">카카오맵</a>`}
       </div>
     </div>`;
     const mk = L.marker(pos, {icon: L.divIcon({className:'', html, iconSize:[sz,sz], iconAnchor:[sz/2,sz/2]}), title: `${st.customer||''} ${st.gens.map(g=>g.id).join(',')}`});
     _patrolMarkers[st.key] = mk;
-    if(ordNo){
-      // 이미 번호가 있는 곳: 누르면 정보창(빼기 버튼 있음)
+    if(ordNo || !_patrolOrderOn){
+      // 이미 번호가 있는 곳, 또는 출장순서 OFF: 누르면 정보창
       mk.bindPopup(popup);
     } else {
       // 번호 없는 곳: 누르면 바로 다음 번호(1,2,3…)로 출장 순서에 넣고, 동그라미 안에 큰 번호로 보여줍니다. (정보창은 번호 붙은 동그라미를 다시 누르면 열림)
@@ -6547,6 +6562,7 @@ async function openQmPatrolMap(){
         <button type="button" id="qm-start-company" onclick="qmSetPatrolStart(false)" style="padding:7px 10px;font-size:13px;font-weight:800;border-radius:10px;border:2px solid #1B5E20;background:${_patrolStart?'#fff':'#1B5E20'};color:${_patrolStart?'#1B5E20':'#fff'};">🏁 회사(${escR(patrolRouteBase())})</button>
         <button type="button" id="qm-start-me" onclick="qmSetPatrolStart(true)" style="padding:7px 10px;font-size:13px;font-weight:800;border-radius:10px;border:2px solid #1E88E5;background:${_patrolStart?'#1E88E5':'#fff'};color:${_patrolStart?'#fff':'#1E88E5'};">📍 내 위치</button>
         <button type="button" onclick="qmCenterMyPos()" style="padding:7px 10px;font-size:13px;font-weight:700;border-radius:10px;border:1.5px solid #888;background:#fff;color:#333;">◎ 내 위치 보기</button>
+        ${patrolOrderToggleHtml()}
       </div>
       <div id="qm-map-msg" style="display:none;font-size:12.5px;font-weight:700;margin-bottom:6px;"></div>
       <div id="patrol-map-count" style="font-size:12.5px;color:#555;margin-bottom:4px;"></div>
@@ -12827,7 +12843,7 @@ async function kakaoNaviStart(name, lat, lng){
 }
 async function kakaoNaviGo(addr, lat, lng, name){
   try{
-    if(lat!=null && lng!=null && lat!=='' && lng!==''){ await kakaoNaviStart(name||addr, lat, lng); return; }
+    if(lat!=null && lng!=null && lat!=='' && lng!=='' && isFinite(Number(lat)) && isFinite(Number(lng))){ await kakaoNaviStart(name||addr, lat, lng); return; }
     const p = await kakaoGeocode(addr);
     if(!p){ alert('카카오에서 이 주소를 찾지 못했습니다.\n카카오맵 버튼으로 검색해 주세요.'); return; }
     await kakaoNaviStart(name||addr, p.lat, p.lng);
@@ -16707,6 +16723,56 @@ function speakErrorText(text){
   });
   observer.observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['style','class']});
 })();
+
+
+// ===== 퀵메뉴: 문자·전화 등 다른 앱 갔다 와도 보던 화면 그대로 =====
+// 폰이 메모리 정리하면서 화면을 새로 불러오거나(처음 화면으로 돌아감), 10분 자동 로그아웃이 되어도
+// 마지막으로 보던 목록 화면·검색어·필터·스크롤 위치를 다시 살려줍니다. (1시간 안에 다시 들어온 경우만)
+const QM_VIEW_KEY = 'gen-qm-view-state-v1';
+const QM_VIEW_FNS = {home:'renderQuickModeUI', stock:'renderQmStockListInner', out:'renderQmOutListInner', soon:'renderQmSoonInListInner', res:'renderQmReservationList', maint:'renderQmMaintList', notice:'renderQmNoticeList', cal:'renderQmCalendarView', map:'openQmPatrolMap'};
+let qmViewScreen = 'home', qmViewRestoring = false;
+function qmScrollBox(){ const g = document.getElementById('pw-gate'); return g ? g.querySelector('div[style*="overflow:auto"]') : null; }
+function qmSaveView(){
+  if(!isQuickMode() || qmViewRestoring) return;
+  try{
+    const box = qmScrollBox();
+    const st = {screen: qmViewScreen, user: qmCurrentUserName, at: Date.now(), scroll: box? box.scrollTop : 0,
+      stockCap: qmStockCapacityFilter, outRegion: qmOutRegionFilter, soonRegion: qmSoonRegionFilter,
+      maintGroup: qmMaintGroup, maintIn: qmMaintIncludeIn, maintSearch: qmMaintSearch, maintCap: qmMaintCap,
+      calY: qmCalYear, calM: qmCalMonth};
+    localStorage.setItem(QM_VIEW_KEY, JSON.stringify(st));
+  }catch(e){}
+}
+async function qmRestoreView(){
+  let st = null;
+  try{ st = JSON.parse(localStorage.getItem(QM_VIEW_KEY)||'null'); }catch(e){}
+  if(!st || !st.screen || st.screen==='home' || !QM_VIEW_FNS[st.screen]) return;
+  if(Date.now() - (st.at||0) > 60*60*1000) return;
+  if(st.user && qmCurrentUserName && st.user!==qmCurrentUserName) return;
+  qmViewRestoring = true;
+  try{
+    qmStockCapacityFilter = st.stockCap!=null? st.stockCap : null;
+    qmOutRegionFilter = st.outRegion!=null? st.outRegion : null;
+    qmSoonRegionFilter = st.soonRegion!=null? st.soonRegion : null;
+    qmMaintGroup = st.maintGroup!=null? st.maintGroup : null;
+    qmMaintIncludeIn = !!st.maintIn; qmMaintSearch = st.maintSearch||''; qmMaintCap = st.maintCap!=null? st.maintCap : null;
+    if(st.calY!=null){ qmCalYear = st.calY; qmCalMonth = st.calM; }
+    await window[QM_VIEW_FNS[st.screen]]();
+    const sc = st.scroll||0;
+    if(sc){ [300, 900, 1800].forEach(t=>setTimeout(()=>{ const b = qmScrollBox(); if(b) b.scrollTop = sc; }, t)); }
+  }catch(e){}
+  setTimeout(()=>{ qmViewRestoring = false; }, 2000);
+}
+if(isQuickMode()){
+  Object.keys(QM_VIEW_FNS).forEach(k=>{
+    const fn = QM_VIEW_FNS[k], orig = window[fn];
+    if(typeof orig!=='function') return;
+    window[fn] = function(){ qmViewScreen = k; const r = orig.apply(this, arguments); setTimeout(qmSaveView, 50); return r; };
+  });
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') qmSaveView(); });
+  window.addEventListener('pagehide', qmSaveView);
+  setInterval(()=>{ if(document.visibilityState==='visible') qmSaveView(); }, 5000);
+}
 
 if(isQuickMode()){
   const manifestLinkEl = document.querySelector('link[rel="manifest"]');
