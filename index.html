@@ -11076,9 +11076,12 @@ function defaultCableStock(){
   ];
 }
 function cableSqNum(spec){ const m=String(spec||'').match(/(\d+(?:\.\d+)?)\s*SQ/i); return m?parseFloat(m[1]):0; }
+const CABLE_KINDS=['PNCT','CV','VCT','기타'];
+function cableKind(c){ if(c&&c.kind) return c.kind; const n=String((c&&c.note)||''); if(/\bCV/i.test(n)) return 'CV'; if(/VCT/i.test(n)) return 'VCT'; return 'PNCT'; }
+function cableKindPill(k){ const col={PNCT:'#5b6472',CV:'#d35400',VCT:'#2e7d32'}[k]||'#7f8c8d'; return `<span style="display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:800;color:#fff;background:${col};">${escR(k)}</span>`; }
 function cableIs1C(spec){ return /-1C\b/i.test(String(spec||'')); }
 function cableStockCardHtml(){
-  const list=(DB.cableStock||[]).slice().sort((a,b)=>(cableSqNum(b.spec)-cableSqNum(a.spec))||String(a.spec).localeCompare(String(b.spec))||((b.len||0)-(a.len||0)));
+  const list=(DB.cableStock||[]).slice().sort((a,b)=>String(cableKind(a)).localeCompare(String(cableKind(b)))||(cableSqNum(b.spec)-cableSqNum(a.spec))||String(a.spec).localeCompare(String(b.spec))||((b.len||0)-(a.len||0)));
   const rows=list.map(c=>{
     const qty=Number(c.qty)||0;
     const sets=cableIs1C(c.spec)?(qty/4):null;
@@ -11087,6 +11090,7 @@ function cableStockCardHtml(){
     const tip=[total!=null?`총 ${total.toLocaleString()}m`:'', c.note||''].filter(Boolean).join(' · ');
     return `<tr title="${escR(tip)}">
       <td class="l"><b>${escR(c.spec)}</b>${c.note?' <span class="stk-dot" title="'+escR(c.note)+'">ⓘ</span>':''}</td>
+      <td>${cableKindPill(cableKind(c))}</td>
       <td>${c.len!=null&&c.len!==''?escR(c.len)+'m':'<span class="muted">-</span>'}</td>
       <td class="nw"><button class="qb" onclick="cableQtyStep('${c.id}',-1)">−</button><b${low}>${qty}</b><button class="qb" onclick="cableQtyStep('${c.id}',1)">+</button></td>
       <td>${sets!=null?(Number.isInteger(sets)?sets:sets.toFixed(1)):'-'}</td>
@@ -11097,15 +11101,17 @@ function cableStockCardHtml(){
   return `<div class="card stk-card">
     <div class="stk-head">🔌 전선 재고 <span class="cnt">${list.length}종</span><button class="btn sm primary" onclick="cableAddPrompt()">＋ 추가</button></div>
     <table class="stk-tbl">
-      <thead><tr><th class="l">규격</th><th>길이</th><th>수량</th><th>세트</th><th>팔레트</th><th></th></tr></thead>
-      <tbody>${rows||'<tr><td colspan="6" class="muted">등록된 전선이 없습니다.</td></tr>'}</tbody>
+      <thead><tr><th class="l">규격</th><th>종류</th><th>길이</th><th>수량</th><th>세트</th><th>팔레트</th><th></th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="7" class="muted">등록된 전선이 없습니다.</td></tr>'}</tbody>
     </table>
     <p class="stk-foot">수량=가닥 · 1C는 4가닥=1세트 · ±는 바로 저장 · 줄에 마우스를 올리면 총 길이·메모</p>
   </div>`;
 }
 // 재고 카드 공용 입력창: 모든 칸을 한 화면에서 수정
 function stkForm(title, fields, onSave){
-  const html = fields.map(f=>`<div class="field"><label>${f.label}</label><input id="stkf-${f.key}" type="${f.type||'text'}" ${f.step?`step="${f.step}"`:''} value="${escR(f.value??'')}" placeholder="${escR(f.ph||'')}"></div>`).join('');
+  const html = fields.map(f=>f.type==='select'
+    ? `<div class="field"><label>${f.label}</label><select id="stkf-${f.key}">${(f.options||[]).map(o=>`<option${o===(f.value??'')?' selected':''}>${escR(o)}</option>`).join('')}</select></div>`
+    : `<div class="field"><label>${f.label}</label><input id="stkf-${f.key}" type="${f.type||'text'}" ${f.step?`step="${f.step}"`:''} value="${escR(f.value??'')}" placeholder="${escR(f.ph||'')}"></div>`).join('');
   document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="backdropClick(this,event,closeModal)"><div class="modal" style="max-width:420px;">
     <h3>${title}</h3>${html}<div id="stkf-err" class="err" style="display:none;"></div>
     <div class="modal-actions"><button class="btn" onclick="closeModal()">취소</button><button class="btn primary" id="stkf-save">저장</button></div></div></div>`;
@@ -11121,16 +11127,16 @@ function stkForm(title, fields, onSave){
 }
 function cableAddPrompt(){
   stkForm('🔌 전선 추가', [
-    {key:'spec',label:'규격',ph:'예: 120SQ-1C'},{key:'len',label:'길이(m) — 모르면 비워두기',type:'number',step:'0.1'},
+    {key:'spec',label:'규격',ph:'예: 120SQ-1C'},{key:'kind',label:'종류',type:'select',options:CABLE_KINDS,value:'PNCT'},{key:'len',label:'길이(m) — 모르면 비워두기',type:'number',step:'0.1'},
     {key:'qty',label:'수량(가닥)',type:'number',value:0},{key:'pallet',label:'팔레트',ph:'예: A-2'},{key:'note',label:'메모'}
   ], async v=>{
     if(!v.spec) return '규격을 입력해주세요.';
     await cableFresh();
     const L=v.len===''?null:parseFloat(v.len), Q=parseInt(v.qty,10)||0;
     DB.cableStock=DB.cableStock||[];
-    const same=DB.cableStock.find(x=>x.spec.toUpperCase()===v.spec.toUpperCase() && (x.len??null)===L);
-    if(same){ same.qty=(Number(same.qty)||0)+Q; if(v.pallet) same.pallet=v.pallet; if(v.note) same.note=v.note; same.updatedAt=todayStr(); }
-    else DB.cableStock.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spec:v.spec,len:L,qty:Q,pallet:v.pallet,note:v.note,updatedAt:todayStr()});
+    const same=DB.cableStock.find(x=>x.spec.toUpperCase()===v.spec.toUpperCase() && (x.len??null)===L && cableKind(x)===v.kind);
+    if(same){ same.qty=(Number(same.qty)||0)+Q; if(v.pallet) same.pallet=v.pallet; if(v.note) same.note=v.note; same.kind=v.kind; same.updatedAt=todayStr(); }
+    else DB.cableStock.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),spec:v.spec,kind:v.kind,len:L,qty:Q,pallet:v.pallet,note:v.note,updatedAt:todayStr()});
     await cableSaveAndRender();
   });
 }
@@ -11228,13 +11234,13 @@ async function cableEdit(id){
   await cableFresh();
   const c=(DB.cableStock||[]).find(x=>x.id===id); if(!c) return;
   stkForm('🔌 전선 수정', [
-    {key:'spec',label:'규격',value:c.spec},{key:'len',label:'길이(m) — 모르면 비워두기',type:'number',step:'0.1',value:c.len??''},
+    {key:'spec',label:'규격',value:c.spec},{key:'kind',label:'종류',type:'select',options:CABLE_KINDS,value:cableKind(c)},{key:'len',label:'길이(m) — 모르면 비워두기',type:'number',step:'0.1',value:c.len??''},
     {key:'qty',label:'수량(가닥)',type:'number',value:c.qty??0},{key:'pallet',label:'팔레트',value:c.pallet||''},{key:'note',label:'메모',value:c.note||''}
   ], async v=>{
     if(!v.spec) return '규격을 입력해주세요.';
     await cableFresh();
     const x=(DB.cableStock||[]).find(y=>y.id===id); if(!x) return '이 전선이 이미 삭제되었습니다.';
-    x.spec=v.spec; x.len=v.len===''?null:parseFloat(v.len); x.qty=Math.max(0,parseInt(v.qty,10)||0); x.pallet=v.pallet; x.note=v.note; x.updatedAt=todayStr();
+    x.spec=v.spec; x.kind=v.kind; x.len=v.len===''?null:parseFloat(v.len); x.qty=Math.max(0,parseInt(v.qty,10)||0); x.pallet=v.pallet; x.note=v.note; x.updatedAt=todayStr();
     await cableSaveAndRender();
   });
 }
@@ -16839,7 +16845,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-04e';
+const APP_BUILD = '2026-12-05a';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
