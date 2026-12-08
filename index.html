@@ -8021,21 +8021,28 @@ function partsUsedListHtml(list){
   if(!items.length) return '-';
   return items.map(t=>`<div style="line-height:1.35;padding:1px 0;">· ${escR(t)}</div>`).join('');
 }
+// 정비 내용: " / "로 이어 쓴 내용을 한 줄씩 나눠 보여줌 (긴 내용이 좁은 칸에 세로로 길게 늘어지지 않게)
+function maintContentLinesHtml(content){
+  const parts = String(content||'').split(/\s+\/\s+/).map(t=>t.trim()).filter(Boolean);
+  if(!parts.length) return '-';
+  if(parts.length===1) return escR(parts[0]);
+  return parts.map(t=>`<div style="padding:1px 0;">· ${escR(t)}</div>`).join('');
+}
 function maintHistoryTableHtml(id, maints){
   return `
     <div class="section-title">🔧 정비 이력 <span class="cnt">${maints.length}건</span>${maints.length>0?` <button class="btn sm" onclick="exportMaintCsv('${id}')">CSV 내보내기</button>`:''}</div>
     ${maints.length===0? `<div class="empty">정비 이력이 없습니다.</div>` : `
     <div class="table-scroll"><table>
-      <thead><tr><th>정비일</th><th>정비시 누적시간</th><th>구분</th><th>정비자</th><th>사용부품</th><th>정비 내용</th><th>사진</th><th></th></tr></thead>
-      <tbody>${maints.map(m=>`<tr>
+      <thead><tr><th>정비일</th><th>누적시간</th><th>구분</th><th>정비자</th><th>사용부품</th><th>정비 내용</th><th>사진</th><th></th></tr></thead>
+      <tbody>${maints.map(m=>`<tr style="vertical-align:top;">
         <td>${dow(m.date)}</td>
         <td class="muted">${(m.hours||0).toLocaleString()}h</td>
         <td>${maintTypePillsHtml(m)}</td>
         <td>${m.technician||'-'}</td>
-        <td class="wrap-ok" style="font-size:12px;min-width:150px;">${partsUsedListHtml(m.partsUsed)}</td>
-        <td class="wrap-ok" style="min-width:160px;">${m.content||'-'}</td>
+        <td class="wrap-ok" style="font-size:12px;${(m.partsUsed||[]).length?'min-width:130px;':''}">${partsUsedListHtml(m.partsUsed)}</td>
+        <td class="wrap-ok" style="min-width:340px;max-width:460px;font-size:13px;line-height:1.5;">${maintContentLinesHtml(m.content)}</td>
         <td>${maintPhotoCellHtml(m)}</td>
-        <td><div class="btn-row">
+        <td><div style="display:flex;flex-direction:column;gap:4px;">
           <button class="btn sm" onclick="editMaintFrom('hist:${id}','${id}','${m.id}')">수정</button>
           <button class="btn sm danger" onclick="deleteMaintFrom('hist:${id}','${m.id}','${id}')">삭제</button>
         </div></td>
@@ -8049,7 +8056,7 @@ function openMaintHistoryModal(id){
   const maints = DB.maint.filter(m=>m.genId===id).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   document.getElementById('modal-root').innerHTML = `
   <div class="overlay" onclick="backdropClick(this,event,closeModal)">
-    <div class="modal modal-wide" style="text-align:left;">
+    <div class="modal modal-wide" style="text-align:left;max-width:min(1240px,96vw);">
       <h3 style="text-align:center;">🔧 정비이력조회</h3>
       <div class="modal-sub">${g.id} · ${displayModel(g)}</div>
       ${maintHistoryTableHtml(id, maints)}
@@ -16101,7 +16108,7 @@ function maintPhotoCellHtml(m){
   const n = maintPhotoCount(m);
   if(!n) return '<span class="muted">-</span>';
   const photos = maintPhotosOf(m);
-  if(photos.length) return `<div style="display:flex;flex-wrap:wrap;width:${Math.min(photos.length,5)*38}px;">` + photos.map((p,i)=>`<img src="${p}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);cursor:pointer;margin:1px;" onclick="openMaintPhotoView('${m.id}',${i})">`).join('') + `</div>`;
+  if(photos.length) return `<div style="display:flex;flex-wrap:wrap;width:${Math.min(photos.length,4)*38}px;">` + photos.map((p,i)=>`<img src="${p}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);cursor:pointer;margin:1px;" onclick="openMaintPhotoView('${m.id}',${i})">`).join('') + `</div>`;
   setTimeout(hydrateMaintPhotoCells, 0);
   return `<span class="mphoto-cell muted" data-mid="${m.id}" style="font-size:12px;cursor:pointer;" onclick="openMaintPhotoView('${m.id}',0)">📷 ${n}장</span>`;
 }
@@ -16994,7 +17001,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09c';
+const APP_BUILD = '2026-12-09d';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
