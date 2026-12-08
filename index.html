@@ -4277,9 +4277,12 @@ function daysSinceDate(dateStr){
 function arriveCountdownHtml(dateStr){
   if(!dateStr) return '';
   // 출고(상차)는 도착일 하루 전날에 나가는 게 기준이라, 도착일에서 하루를 뺀 날짜를 기준으로 계산합니다.
-  const diff = daysFromToday(dateStr) - 1;
+  // 상차일이 지났으면 도착일 기준으로 표시합니다 (도착일 당일 = 오늘 도착, 도착일이 지나면 도착일부터 N일 지남).
+  const arriveDiff = daysFromToday(dateStr);
+  const diff = arriveDiff - 1;
   let txt, color;
-  if(diff<0){ txt = `${-diff}일 지남`; color = 'var(--danger)'; }
+  if(arriveDiff<0){ txt = `${-arriveDiff}일 지남`; color = 'var(--danger)'; }
+  else if(arriveDiff===0){ txt = '오늘 도착'; color = 'var(--danger)'; }
   else if(diff===0){ txt = '오늘 출고'; color = 'var(--danger)'; }
   else { txt = `${diff}일후 출고`; color = diff<=2? 'var(--danger)' : 'var(--primary-dark)'; }
   return `<div style="font-size:12px;font-weight:800;color:${color};margin-top:2px;">${txt}</div>`;
@@ -16845,7 +16848,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-05a';
+const APP_BUILD = '2026-12-09a';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
