@@ -8034,7 +8034,7 @@ function maintHistoryTableHtml(id, maints){
         <td>${m.technician||'-'}</td>
         <td class="wrap-ok" style="font-size:12px;min-width:150px;">${partsUsedListHtml(m.partsUsed)}</td>
         <td class="wrap-ok" style="min-width:160px;">${m.content||'-'}</td>
-        <td style="max-width:240px;">${maintPhotoCellHtml(m)}</td>
+        <td>${maintPhotoCellHtml(m)}</td>
         <td><div class="btn-row">
           <button class="btn sm" onclick="editMaintFrom('hist:${id}','${id}','${m.id}')">수정</button>
           <button class="btn sm danger" onclick="deleteMaintFrom('hist:${id}','${m.id}','${id}')">삭제</button>
@@ -16101,7 +16101,7 @@ function maintPhotoCellHtml(m){
   const n = maintPhotoCount(m);
   if(!n) return '<span class="muted">-</span>';
   const photos = maintPhotosOf(m);
-  if(photos.length) return photos.map((p,i)=>`<img src="${p}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);cursor:pointer;margin:1px;" onclick="openMaintPhotoView('${m.id}',${i})">`).join('');
+  if(photos.length) return `<div style="display:flex;flex-wrap:wrap;width:${Math.min(photos.length,5)*38}px;">` + photos.map((p,i)=>`<img src="${p}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--border-strong);cursor:pointer;margin:1px;" onclick="openMaintPhotoView('${m.id}',${i})">`).join('') + `</div>`;
   setTimeout(hydrateMaintPhotoCells, 0);
   return `<span class="mphoto-cell muted" data-mid="${m.id}" style="font-size:12px;cursor:pointer;" onclick="openMaintPhotoView('${m.id}',0)">📷 ${n}장</span>`;
 }
@@ -16994,7 +16994,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09b';
+const APP_BUILD = '2026-12-09c';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
