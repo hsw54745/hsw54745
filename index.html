@@ -4532,6 +4532,24 @@ function suppliesListHtml(items, custom, fallbackText){
   if(rows.length===0) return `<div class="muted" style="font-size:13px;">없음</div>`;
   return `<ul style="margin:4px 0 0;padding-left:18px;font-size:13px;">${rows.map(r=>`<li>${r}</li>`).join('')}</ul>`;
 }
+// 출고대기 표: 부자재·비고·메모 내용을 버튼 대신 칸 안에 바로 보여줍니다 (길면 4줄까지, 누르면 전체 보기)
+function suppliesTextList(items, custom, fallbackText){
+  const rows = [];
+  (items||[]).forEach(it=>{ if(it && it.name) rows.push(`${it.name} x${it.qty||1}`); });
+  (custom||'').split(/[,\n]/).map(s=>s.trim()).filter(Boolean).forEach(c=>rows.push(c));
+  if(rows.length===0 && fallbackText) fallbackText.split(/[,\n]/).map(s=>s.trim()).filter(Boolean).forEach(c=>rows.push(c));
+  return rows;
+}
+function resInfoCellHtml(r){
+  const clamp = 'display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;';
+  const box = (label, color, bg, text, onclick)=>`<div onclick="${onclick}" title="누르면 전체 보기" style="cursor:pointer;text-align:left;font-size:11.5px;line-height:1.35;border:1px solid ${color};background:${bg};border-radius:6px;padding:3px 6px;margin-top:3px;"><span style="font-weight:800;color:${color};">${label}</span> <span style="white-space:pre-wrap;word-break:break-all;${clamp}">${escR(text)}</span></div>`;
+  const sup = suppliesTextList(r.suppliesItems, r.suppliesCustom, r.supplies);
+  const parts = [];
+  if(sup.length) parts.push(box('부자재','var(--danger)','#FFF5F5', sup.join(', '), `showSuppliesModal('${r.id}')`));
+  if(r.note && r.note.trim()) parts.push(box('비고','var(--primary-dark)','var(--primary-tint)', r.note.trim(), `showNoteModal('${r.id}')`));
+  if(r.paymentNote && String(r.paymentNote).trim()) parts.push(box('메모','#6A3FA0','#F4EEFB', String(r.paymentNote).trim(), `showMemoModal('${r.id}')`));
+  return `<div style="min-width:150px;max-width:230px;">${parts.length? parts.join('') : '<span class="muted">부자재없음</span>'}</div>`;
+}
 function getSupplySelections(prefix){
   const el = document.getElementById(prefix+'-selections');
   if(!el) return [];
@@ -11823,9 +11841,9 @@ function renderReserveTab(){
         <td class="muted">${r.freightBearer||'-'}</td>
         <td class="muted">${r.voltage||'-'}</td>
         <td class="muted">${(r.fuelRequested!=null||r.fuelActual!=null)? `<div style="font-size:13px;font-weight:800;color:var(--danger);">요청 ${r.fuelRequested!=null? r.fuelRequested+'L':'-'}</div><div style="font-size:13px;font-weight:800;color:var(--danger);">실제 ${r.fuelActual!=null? r.fuelActual+'L':'-'}</div>` : '-'}</td>
-        <td><div style="display:flex;flex-direction:column;align-items:center;gap:2px;">${suppliesCell2}${noteMarker2}${smsMarker2}</div></td>
+        <td>${resInfoCellHtml(r)}${smsMarker2? `<div style="text-align:center;">${smsMarker2}</div>`:''}</td>
         <td class="muted">${r.usageDays? r.usageDays+'일' : '-'}</td>
-        <td><div class="btn-row" style="flex-wrap:nowrap;">
+        <td><div class="btn-row res-act" style="display:grid;grid-template-columns:repeat(2,max-content);gap:4px;justify-content:end;">
           <button class="btn sm" onclick="openReserveNoGenModal('${r.id}')">내용보기/수정</button>
           <button class="btn sm primary" onclick="openAssignGenModal('${r.id}')">🔧 발전기 배정</button>
           <button class="btn sm danger" onclick="cancelReservation('${r.id}')">예약 취소</button>
@@ -11867,9 +11885,9 @@ function renderReserveTab(){
       <td class="muted">${r.freightBearer||'-'}</td>
       <td>${voltageCell}</td>
       <td class="muted">${(r.fuelRequested!=null||r.fuelActual!=null)? `<div style="font-size:13px;font-weight:800;color:var(--danger);">요청 ${r.fuelRequested!=null? r.fuelRequested+'L':'-'}</div><div style="font-size:13px;font-weight:800;color:var(--danger);">실제 ${r.fuelActual!=null? r.fuelActual+'L':'-'}</div>` : '-'}</td>
-      <td><div style="display:flex;flex-direction:column;align-items:center;gap:2px;">${suppliesCell}${noteMarker}${smsMarker}</div></td>
+      <td>${resInfoCellHtml(r)}${smsMarker? `<div style="text-align:center;">${smsMarker}</div>`:''}</td>
       <td class="muted">${r.usageDays? r.usageDays+'일' : '-'}</td>
-      <td><div class="btn-row" style="flex-wrap:nowrap;">
+      <td><div class="btn-row res-act" style="display:grid;grid-template-columns:repeat(2,max-content);gap:4px;justify-content:end;">
         <button class="btn sm" onclick="printReceiptForReservation('${r.id}')">인수증 미리보기</button>
         ${(()=>{ const grp = reservationBatchGroup(r); return grp.length>1? `<button class="btn sm" style="color:var(--primary-dark);border-color:var(--primary);" onclick="printBatchReceipt('r:${r.id}')" title="같은 거래처·현장으로 같이 나가는 ${grp.length}대를 한 인수증에 모아서 봅니다">📄 일괄인수증(${grp.length}대)</button>`:''; })()}
         ${r.forcedOut? `<button class="btn sm primary" onclick="confirmReservationPayment('${r.id}')">입금 확인</button>`:''}
@@ -11929,7 +11947,7 @@ function renderReserveTab(){
     </div>
     ${list.length===0? `<div class="empty" style="margin-top:12px;">등록된 출고 대기가 없습니다.</div>` : `
     <div class="table-scroll" style="margin-top:12px;"><table>
-      <thead><tr><th>번호</th><th style="max-width:130px;">모델</th><th>출고요청</th><th>거래처/현장</th><th>상차일</th><th>도착일</th><th>도착시간</th><th>배차</th><th>전압</th><th>주입연료</th><th>부자재</th><th>사용일수</th><th></th></tr></thead>
+      <thead><tr><th>번호</th><th style="max-width:130px;">모델</th><th>출고요청</th><th>거래처/현장</th><th>상차일</th><th>도착일</th><th>도착시간</th><th>배차</th><th>전압</th><th>주입연료</th><th>부자재·비고·메모</th><th>사용일수</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`}
   `;
@@ -17077,7 +17095,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09f';
+const APP_BUILD = '2026-12-09g';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
