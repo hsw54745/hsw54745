@@ -11822,7 +11822,7 @@ function renderReserveTab(){
       const noteMarker2 = (()=>{ const nb = (r.note && r.note.trim()) ? `<button class="btn sm" style="color:var(--primary-dark);font-weight:700;border-color:var(--primary);text-align:center;" onclick="showNoteModal('${r.id}')">비고확인</button>` : '';
       const mb = (r.paymentNote && String(r.paymentNote).trim()) ? `<button class="btn sm" style="color:#6A3FA0;font-weight:700;border-color:#6A3FA0;background:#F4EEFB;text-align:center;" onclick="showMemoModal('${r.id}')">메모확인</button>` : '';
       return (nb||mb) ? `<div style="display:flex;gap:4px;margin-top:4px;flex-wrap:nowrap;">${nb}${mb}</div>` : ''; })();
-      const smsMarker2 = (r.smsOrder && r.smsOrder.trim()) ? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;text-align:center;margin-top:4px;" onclick="showSmsOrderModal('${r.id}')">📩 출고오더확인${smsOrderNumMap[r.id]? ` #${smsOrderNumMap[r.id]}`:''}</button>` : '';
+      const smsMarker2 = (r.smsOrder && r.smsOrder.trim()) ? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;text-align:center;" onclick="showSmsOrderModal('${r.id}')">📩 출고오더확인${smsOrderNumMap[r.id]? ` #${smsOrderNumMap[r.id]}`:''}</button>` : '';
       const rowStyle = isRaw ? ' style="background:#FFFDF3;"' : (isDelayed2? ' style="background:var(--danger-tint);"' : '');
       return `<tr${rowStyle}>
         <td class="gid"><span class="pill warn">🅾 미지정</span>${isRaw? `<div style="margin-top:4px;"><span class="pill" style="background:#FFF3C4;color:#8A6D00;border-color:#E8B923;">📩 문자오더</span></div>`:''}</td>
@@ -11838,9 +11838,9 @@ function renderReserveTab(){
         <td class="muted">${r.freightBearer||'-'}</td>
         <td class="muted">${r.voltage||'-'}</td>
         <td class="muted">${(r.fuelRequested!=null||r.fuelActual!=null)? `<div style="font-size:13px;font-weight:800;color:var(--danger);">요청 ${r.fuelRequested!=null? r.fuelRequested+'L':'-'}</div><div style="font-size:13px;font-weight:800;color:var(--danger);">실제 ${r.fuelActual!=null? r.fuelActual+'L':'-'}</div>` : '-'}</td>
-        <td>${resInfoCellHtml(r)}${smsMarker2? `<div style="text-align:center;">${smsMarker2}</div>`:''}</td>
+        <td>${resInfoCellHtml(r)}</td>
         <td class="muted">${r.usageDays? r.usageDays+'일' : '-'}</td>
-        <td><div class="btn-row res-act" style="display:grid;grid-template-columns:repeat(2,max-content);gap:4px;justify-content:end;">
+        <td><div class="btn-row res-act" style="display:grid;grid-template-columns:repeat(2,max-content);gap:4px;justify-content:end;">${smsMarker2}
           <button class="btn sm" onclick="openReserveNoGenModal('${r.id}')">내용보기/수정</button>
           <button class="btn sm primary" onclick="openAssignGenModal('${r.id}')">🔧 발전기 배정</button>
           <button class="btn sm danger" onclick="cancelReservation('${r.id}')">예약 취소</button>
@@ -11862,7 +11862,7 @@ function renderReserveTab(){
     const noteMarker = (()=>{ const nb = (r.note && r.note.trim()) ? `<button class="btn sm" style="color:var(--primary-dark);font-weight:700;border-color:var(--primary);text-align:center;" onclick="showNoteModal('${r.id}')">비고확인</button>` : '';
       const mb = (r.paymentNote && String(r.paymentNote).trim()) ? `<button class="btn sm" style="color:#6A3FA0;font-weight:700;border-color:#6A3FA0;background:#F4EEFB;text-align:center;" onclick="showMemoModal('${r.id}')">메모확인</button>` : '';
       return (nb||mb) ? `<div style="display:flex;gap:4px;margin-top:4px;flex-wrap:nowrap;">${nb}${mb}</div>` : ''; })();
-    const smsMarker = (r.smsOrder && r.smsOrder.trim()) ? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;text-align:center;margin-top:4px;" onclick="showSmsOrderModal('${r.id}')">📩 출고오더확인${smsOrderNumMap[r.id]? ` #${smsOrderNumMap[r.id]}`:''}</button>` : '';
+    const smsMarker = (r.smsOrder && r.smsOrder.trim()) ? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;text-align:center;" onclick="showSmsOrderModal('${r.id}')">📩 출고오더확인${smsOrderNumMap[r.id]? ` #${smsOrderNumMap[r.id]}`:''}</button>` : '';
     return `<tr${isDelayed? ` style="background:var(--danger-tint);"`:''}>
       <td class="gid">${r.genId===UNASSIGNED_GEN_ID? '🅾 미지정' : escR(r.genId)}</td>
       <td class="wrap-ok" style="min-width:190px;max-width:215px;word-break:keep-all;">${g? displayModel(g)+genLengthHtml(g): '-'}</td>
@@ -11882,9 +11882,9 @@ function renderReserveTab(){
       <td class="muted">${r.freightBearer||'-'}</td>
       <td>${voltageCell}</td>
       <td class="muted">${(r.fuelRequested!=null||r.fuelActual!=null)? `<div style="font-size:13px;font-weight:800;color:var(--danger);">요청 ${r.fuelRequested!=null? r.fuelRequested+'L':'-'}</div><div style="font-size:13px;font-weight:800;color:var(--danger);">실제 ${r.fuelActual!=null? r.fuelActual+'L':'-'}</div>` : '-'}</td>
-      <td>${resInfoCellHtml(r)}${smsMarker? `<div style="text-align:center;">${smsMarker}</div>`:''}</td>
+      <td>${resInfoCellHtml(r)}</td>
       <td class="muted">${r.usageDays? r.usageDays+'일' : '-'}</td>
-      <td><div class="btn-row res-act" style="display:grid;grid-template-columns:repeat(2,max-content);gap:4px;justify-content:end;">
+      <td><div class="btn-row res-act" style="display:grid;grid-template-columns:repeat(2,max-content);gap:4px;justify-content:end;">${smsMarker}
         <button class="btn sm" onclick="printReceiptForReservation('${r.id}')">인수증 미리보기</button>
         ${(()=>{ const grp = reservationBatchGroup(r); return grp.length>1? `<button class="btn sm" style="color:var(--primary-dark);border-color:var(--primary);" onclick="printBatchReceipt('r:${r.id}')" title="같은 거래처·현장으로 같이 나가는 ${grp.length}대를 한 인수증에 모아서 봅니다">📄 일괄인수증(${grp.length}대)</button>`:''; })()}
         ${r.forcedOut? `<button class="btn sm primary" onclick="confirmReservationPayment('${r.id}')">입금 확인</button>`:''}
@@ -17083,7 +17083,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09k';
+const APP_BUILD = '2026-12-09l';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
