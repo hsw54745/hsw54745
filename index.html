@@ -2585,6 +2585,18 @@ async function submitQmEditReservation(resId){
 }
 // ===== 퀵메뉴: 공지사항 =====
 
+// 배차 문자 지역 → 시·군 묶음 (앞에서부터 먼저 나오는 지명 기준, 붙여 쓴 읍·면 이름 보정)
+const FREIGHT_CITY_ALIAS = {'장안':'화성','매송':'화성','향남':'화성','동탄':'화성','송산':'화성','둔포':'아산','음봉':'아산','탕정':'아산','곤지암':'광주','초월':'광주','영종':'인천','부평':'인천','정왕':'시흥','문산':'파주','포곡':'용인','모현':'용인','백암':'용인','남사':'용인','고덕':'평택','통진':'김포'};
+function freightCityOf(region){
+  const r = String(region||'').replace(/\s+/g,'');
+  for(let n=2;n<=r.length;n++){
+    const p = r.slice(0,n);
+    for(const k in FREIGHT_CITY_ALIAS){ if(p.endsWith(k)) return FREIGHT_CITY_ALIAS[k]; }
+    const c = cityOf(p);
+    if(c && c!=='기타' && !/^(경기|경남|경북|전남|전북|충남|충북|강원|제주도)$/.test(c)) return c;
+  }
+  return cityOf(region) || '기타';
+}
 // 퀵메뉴: 정사장님 배차 운임을 지역(시·군)별로 묶어서 보기
 let qmFreightCache = null;
 async function renderQmFreightList(q){
@@ -2601,10 +2613,10 @@ async function renderQmFreightList(q){
   if(!Array.isArray(list)) list = [];
   qmFreightCache = list;
   const wrap = document.getElementById('qm-fr-list'); if(!wrap) return;
-  list = list.filter(x=>x && x.price && (!query || (x.region||'').includes(query) || (x.text||'').includes(query)));
+  list = list.filter(x=>x && x.price && (!query || (x.region||'').includes(query) || (x.text||'').includes(query) || freightCityOf(x.region||'')===query));
   if(!list.length){ wrap.innerHTML = `<div style="text-align:center;color:#999;font-size:14px;padding:24px 0;">${query? '검색된 기록이 없습니다.' : '아직 기록이 없습니다.'}</div>`; return; }
   const groups = {};
-  list.forEach(x=>{ const c = cityOf(x.region||'') || '기타'; (groups[c] = groups[c] || []).push(x); });
+  list.forEach(x=>{ const c = freightCityOf(x.region||''); (groups[c] = groups[c] || []).push(x); });
   const keys = Object.keys(groups).sort((a,b)=> groups[b].length-groups[a].length || a.localeCompare(b,'ko'));
   const won = n=> (n/10000).toLocaleString('ko-KR',{maximumFractionDigits:1})+'만';
   wrap.innerHTML = keys.map(k=>{
@@ -16943,7 +16955,7 @@ function freightLinkLabel(x){
 function openFreightLogModal(q){
   const all = (DB.freightLog||[]).filter(Boolean).slice().sort((a,b)=>freightMsgDate(b).localeCompare(freightMsgDate(a)) || (b.ts||0)-(a.ts||0));
   const query = String(q||'').trim();
-  const list = query ? all.filter(x=>(x.region||'').includes(query) || (x.text||'').includes(query)) : all;
+  const list = query ? all.filter(x=>(x.region||'').includes(query) || (x.text||'').includes(query) || freightCityOf(x.region||'')===query) : all;
   const won = n=> (n||0).toLocaleString('ko-KR')+'원';
   const byKind = k=> list.filter(x=>x.kind===k);
   const avg = arr=> arr.length? Math.round(arr.reduce((s,x)=>s+(x.price||0),0)/arr.length/1000)*1000 : 0;
@@ -17517,7 +17529,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10j';
+const APP_BUILD = '2026-12-10k';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
