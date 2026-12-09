@@ -798,6 +798,7 @@ function renderQuickModeUI(){
         <div style="display:flex;gap:8px;margin-top:12px;">
           <button type="button" onclick="renderQmNoticeList()" style="flex:1;padding:10px 8px;font-size:13px;font-weight:800;background:#6A4C93;color:#fff;border:none;border-radius:10px;cursor:pointer;">📢 공지사항</button>
           <button type="button" onclick="renderQmCalendarView()" style="flex:1;padding:10px 8px;font-size:13px;font-weight:800;background:#1565C0;color:#fff;border:none;border-radius:10px;cursor:pointer;">🗓️ 일정표</button>
+          <button type="button" onclick="renderQmFreightList('')" style="flex:1;padding:10px 8px;font-size:13px;font-weight:800;background:#5D4037;color:#fff;border:none;border-radius:10px;cursor:pointer;">🚚 배차운임</button>
         </div>
       </div>
       <button type="button" onclick="renderQuickModeStockList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#2C6E49;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">📦 입고된 발전기 리스트 보기</button>
@@ -2583,6 +2584,43 @@ async function submitQmEditReservation(resId){
   }
 }
 // ===== 퀵메뉴: 공지사항 =====
+
+// 퀵메뉴: 정사장님 배차 운임을 지역(시·군)별로 묶어서 보기
+let qmFreightCache = null;
+async function renderQmFreightList(q){
+  const query = String(q||'').trim();
+  pwGateShow(`
+    <div style="background:#F4F6F5;border-radius:16px;padding:22px 18px;max-width:520px;width:100%;max-height:92vh;overflow:auto;">
+      <button type="button" onclick="renderQuickModeUI()" style="display:inline-block;background:#fff;border:2px solid #5D4037;color:#5D4037;font-size:15px;font-weight:700;cursor:pointer;padding:8px 16px;border-radius:10px;margin-bottom:12px;">← 뒤로가기</button>
+      <div style="text-align:center;margin-bottom:10px;"><div style="font-size:22px;font-weight:800;color:#5D4037;">🚚 배차 운임 (지역별)</div><div style="font-size:12px;color:#888;margin-top:2px;">정사장님 배차 문자 기준 · 견적 낼 때 참고</div></div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;"><input id="qm-fr-q" value="${escR(query)}" placeholder="지역 검색 (예: 천안, 용인)" style="flex:1;font-size:15px;padding:10px;border:1.5px solid #ccc;border-radius:8px;" onkeydown="if(event.key==='Enter')renderQmFreightList(this.value)"><button type="button" onclick="renderQmFreightList(document.getElementById('qm-fr-q').value)" style="padding:10px 14px;font-size:15px;font-weight:800;background:#5D4037;color:#fff;border:none;border-radius:8px;">찾기</button></div>
+      <div id="qm-fr-list"><div style="text-align:center;color:#999;font-size:13px;padding:20px 0;">불러오는 중...</div></div>
+    </div>`);
+  let list = [];
+  try{ const cur = await window.storage.get('gen-freight-log-v1', true); list = JSON.parse(cur.value)||[]; }catch(e){ list = qmFreightCache || []; }
+  if(!Array.isArray(list)) list = [];
+  qmFreightCache = list;
+  const wrap = document.getElementById('qm-fr-list'); if(!wrap) return;
+  list = list.filter(x=>x && x.price && (!query || (x.region||'').includes(query) || (x.text||'').includes(query)));
+  if(!list.length){ wrap.innerHTML = `<div style="text-align:center;color:#999;font-size:14px;padding:24px 0;">${query? '검색된 기록이 없습니다.' : '아직 기록이 없습니다.'}</div>`; return; }
+  const groups = {};
+  list.forEach(x=>{ const c = cityOf(x.region||'') || '기타'; (groups[c] = groups[c] || []).push(x); });
+  const keys = Object.keys(groups).sort((a,b)=> groups[b].length-groups[a].length || a.localeCompare(b,'ko'));
+  const won = n=> (n/10000).toLocaleString('ko-KR',{maximumFractionDigits:1})+'만';
+  wrap.innerHTML = keys.map(k=>{
+    const arr = groups[k].sort((a,b)=>freightMsgDate(b).localeCompare(freightMsgDate(a)));
+    const prices = arr.map(x=>x.price);
+    const lo = Math.min(...prices), hi = Math.max(...prices);
+    return `<details style="background:#fff;border:1px solid #ddd;border-radius:12px;margin-bottom:8px;"${query||keys.length<=3? ' open':''}>
+      <summary style="padding:12px 14px;font-size:16px;font-weight:800;color:#333;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;"><span>${escR(k)} <span style="font-size:12px;color:#888;font-weight:600;">${arr.length}건</span></span><span style="font-size:14px;color:#5D4037;">${lo===hi? won(lo) : won(lo)+' ~ '+won(hi)}</span></summary>
+      <div style="padding:0 12px 10px;">${arr.map(x=>`<div style="display:flex;gap:8px;align-items:baseline;border-top:1px solid #eee;padding:7px 2px;font-size:14px;">
+        <span style="color:#999;font-size:12px;white-space:nowrap;">${freightMsgDate(x).slice(5).replace('-','/')}${x.dateGuess?'~':''}</span>
+        <span style="flex:1;"><b>${escR(x.region||'-')}</b> <span style="font-size:12px;color:#888;">${escR(x.ton||'')}</span>${x.memo? `<div style="font-size:11.5px;color:#888;">${escR(x.memo)}</div>`:''}</span>
+        <span style="font-size:12px;font-weight:700;color:${x.kind==='철수'?'#B23A34':'#2C4A66'};white-space:nowrap;">${escR(x.kind||'')}</span>
+        <span style="font-weight:800;white-space:nowrap;">${won(x.price)}</span></div>`).join('')}</div>
+    </details>`;
+  }).join('');
+}
 async function renderQmNoticeList(){
   pwGateShow(`
     <div style="background:#F4F6F5;border-radius:16px;padding:26px 22px;max-width:520px;width:100%;max-height:92vh;overflow:auto;">
@@ -5782,6 +5820,7 @@ function renderOutList(){
         ${rt.fuelRequested? `<div class="muted" style="font-size:11px;">연료: 요청 ${rt.fuelRequested}L${rt.fuelActual && rt.fuelActual!==rt.fuelRequested? ` (실제주입 ${rt.fuelActual}L)`:''}</div>`:''}
         ${(rt.loadDate||rt.arriveTime)? `<div class="muted" style="font-size:11px;">상차/도착: ${[dow(rt.loadDate),rt.arriveTime].filter(Boolean).join(' · ')}</div>`:''}
         ${rt.freightBearer? `<div class="muted" style="font-size:11px;">배차: ${rt.freightBearer}</div>`:''}
+        ${freightLineHtml(g.id, rt.outDate)}
         <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:stretch;margin-top:6px;min-width:300px;">
         ${rt.smsOrder? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;margin:0;flex:none;min-height:34px;display:inline-flex;align-items:center;" onclick="showSmsOrderForGen('${g.id}')">📩 출고오더확인</button>`:''}
         ${matchedReq? `<button class="btn sm" style="color:#B23A34;font-weight:700;border-color:#B23A34;background:#FBEAEA;margin:0;flex:none;min-height:34px;display:inline-flex;align-items:center;" onclick="viewMatchedReturnRequest('${g.id}','${matchedReq.id}')">🔻 철수오더확인${returnReqNumMap[matchedReq.id]? ` #${returnReqNumMap[matchedReq.id]}`:''}</button>`:''}
@@ -8011,7 +8050,7 @@ function renderGenHistory(){
         <div class="item"><div class="k">누적 임대 사용시간</div><div class="v">${totalRentedHours.toLocaleString()}h</div></div>
         <div class="item"><div class="k">누적 임대 건수</div><div class="v">${rentals.length}건</div></div>
         <div class="item"><div class="k">누적 임대 일수</div><div class="v">${totalRentedDays.toLocaleString()}일${curDays? `<div class="muted" style="font-size:11px;font-weight:400;">지금 출고 ${curDays}일째 (미포함)</div>`:''}</div></div>
-        ${(g.status==='out' && g.rental)? `<div class="item"><div class="k">진행중인 임대(출고시 누적)</div><div class="v">${g.rental.startHours!=null? g.rental.startHours.toLocaleString()+'h' : '-'}${g.hoursKnown? `<div class="muted" style="font-size:11px;font-weight:400;">지금까지 사용 약 ${Math.max(0,(g.hours||0)-(g.rental.startHours||0)).toLocaleString()}h (반납해야 확정)</div>`:''}</div></div>` : ''}
+        ${(g.status==='out' && g.rental)? `<div class="item"><div class="k">진행중인 임대(출고시 누적)</div><div class="v">${g.rental.startHours!=null? g.rental.startHours.toLocaleString()+'h' : '-'}${g.hoursKnown? `<div class="muted" style="font-size:11px;font-weight:400;">지금까지 사용 약 ${Math.max(0,(g.hours||0)-(g.rental.startHours||0)).toLocaleString()}h (반납해야 확정)</div>`:''}${freightLineHtml(g.id, g.rental.outDate)}</div></div>` : ''}
         ${g.underRepair? `<div class="item"><div class="k">고장 내용</div><div class="v" style="font-size:13px;font-weight:400;color:var(--danger);">${escR(g.repairNote||'-')}${g.repairSince? ` (${g.repairSince} 접수)`:''}${g.repairPhoto? ` <img src="${g.repairPhoto}" style="width:28px;height:28px;object-fit:cover;border-radius:6px;vertical-align:middle;cursor:pointer;" onclick="openImageViewModal('${g.repairPhoto}','고장 사진')">`:''}</div></div>`:''}
       </div>
     </div>
@@ -8024,7 +8063,7 @@ function renderGenHistory(){
         <td>${dow(r.inDate)||'-'}</td>
         <td style="font-weight:700;white-space:nowrap;">${rentalUsedDaysInclusive(r)!=null? rentalUsedDaysInclusive(r)+'일' : '-'}</td>
         <td class="wrap-ok">${r.customer||'-'}${(r.manager||r.phone)? `<div class="muted" style="font-size:11px;">${[r.manager,r.phone].filter(Boolean).join(' · ')}</div>`:''}</td>
-        <td class="wrap-ok">${[r.site,r.address].filter(Boolean).join(' · ')||'-'}${r.inMemo? `<div style="font-size:11.5px;font-weight:800;color:var(--danger);">📝 입고 메모: ${escR(r.inMemo)}</div>`:''}${r.supplies? `<div class="muted" style="font-size:11px;">부자재(출고): ${r.supplies}</div>`:''}${r.supplies? `<div class="muted" style="font-size:11px;">부자재 회수: ${r.suppliesRecovered? '<span class="pill ok">회수됨</span>' : `<span class="pill danger">회수안됨</span>${r.suppliesNote? ` - ${r.suppliesNote}`:''}`}</div>`:''}${r.fuelRequested? `<div class="muted" style="font-size:11px;">연료: 요청 ${r.fuelRequested}L${r.fuelActual && r.fuelActual!==r.fuelRequested? ` (실제주입 ${r.fuelActual}L)`:''}</div>`:''}${r.fuelNotUsed? `<div class="muted" style="font-size:11px;">반납시 연료: <span class="pill gray">연료사용안함</span></div>`:''}${(!r.fuelNotUsed && r.measuredFuelHeightCm!=null)? `<div class="muted" style="font-size:11px;">반납시 연료: ${(()=>{ const L=computeFuelLiters(g, r.measuredFuelHeightCm); return L!=null? `약 ${L}L ` : ''; })()}(측정높이 ${r.measuredFuelHeightCm}cm)</div>`:''}${(()=>{ const given = r.fuelRequested!=null? r.fuelRequested : r.fuelActual; const remain = r.measuredFuelHeightCm!=null? computeFuelLiters(g, r.measuredFuelHeightCm) : null; if(given==null || remain==null) return ''; const used = Math.round((given-remain)*10)/10; return `<div class="muted" style="font-size:11px;font-weight:700;color:var(--primary-dark);">⛽ ${given}L 중 ${remain}L 남아서 반납 → 사용량 약 ${used}L</div>`; })()}${(r.loadDate||r.arriveTime)? `<div class="muted" style="font-size:11px;">상차/도착: ${[dow(r.loadDate),r.arriveTime].filter(Boolean).join(' · ')}</div>`:''}${r.freightBearer? `<div class="muted" style="font-size:11px;">배차: ${r.freightBearer}</div>`:''}${r.note? `<div class="muted" style="font-size:11px;">비고: ${r.note}</div>`:''}${(r.loadConfirmedBy||r.outProcessedBy||r.inProcessedBy)? `<div class="muted" style="font-size:11px;">${[(r.loadConfirmedBy||r.outProcessedBy)? `출고: ${escR(r.loadConfirmedBy||r.outProcessedBy)}`:null, r.inProcessedBy? `입고: ${escR(r.inProcessedBy)}`:null].filter(Boolean).join(' · ')}</div>`:''}</td>
+        <td class="wrap-ok">${[r.site,r.address].filter(Boolean).join(' · ')||'-'}${r.inMemo? `<div style="font-size:11.5px;font-weight:800;color:var(--danger);">📝 입고 메모: ${escR(r.inMemo)}</div>`:''}${r.supplies? `<div class="muted" style="font-size:11px;">부자재(출고): ${r.supplies}</div>`:''}${r.supplies? `<div class="muted" style="font-size:11px;">부자재 회수: ${r.suppliesRecovered? '<span class="pill ok">회수됨</span>' : `<span class="pill danger">회수안됨</span>${r.suppliesNote? ` - ${r.suppliesNote}`:''}`}</div>`:''}${r.fuelRequested? `<div class="muted" style="font-size:11px;">연료: 요청 ${r.fuelRequested}L${r.fuelActual && r.fuelActual!==r.fuelRequested? ` (실제주입 ${r.fuelActual}L)`:''}</div>`:''}${r.fuelNotUsed? `<div class="muted" style="font-size:11px;">반납시 연료: <span class="pill gray">연료사용안함</span></div>`:''}${(!r.fuelNotUsed && r.measuredFuelHeightCm!=null)? `<div class="muted" style="font-size:11px;">반납시 연료: ${(()=>{ const L=computeFuelLiters(g, r.measuredFuelHeightCm); return L!=null? `약 ${L}L ` : ''; })()}(측정높이 ${r.measuredFuelHeightCm}cm)</div>`:''}${(()=>{ const given = r.fuelRequested!=null? r.fuelRequested : r.fuelActual; const remain = r.measuredFuelHeightCm!=null? computeFuelLiters(g, r.measuredFuelHeightCm) : null; if(given==null || remain==null) return ''; const used = Math.round((given-remain)*10)/10; return `<div class="muted" style="font-size:11px;font-weight:700;color:var(--primary-dark);">⛽ ${given}L 중 ${remain}L 남아서 반납 → 사용량 약 ${used}L</div>`; })()}${(r.loadDate||r.arriveTime)? `<div class="muted" style="font-size:11px;">상차/도착: ${[dow(r.loadDate),r.arriveTime].filter(Boolean).join(' · ')}</div>`:''}${r.freightBearer? `<div class="muted" style="font-size:11px;">배차: ${r.freightBearer}</div>`:''}${freightLineHtml(r.genId, r.outDate)}${r.note? `<div class="muted" style="font-size:11px;">비고: ${r.note}</div>`:''}${(r.loadConfirmedBy||r.outProcessedBy||r.inProcessedBy)? `<div class="muted" style="font-size:11px;">${[(r.loadConfirmedBy||r.outProcessedBy)? `출고: ${escR(r.loadConfirmedBy||r.outProcessedBy)}`:null, r.inProcessedBy? `입고: ${escR(r.inProcessedBy)}`:null].filter(Boolean).join(' · ')}</div>`:''}</td>
         <td class="muted">${r.startHours!=null? r.startHours.toLocaleString()+'h' : '-'}</td>
         <td class="muted">${r.endHours!=null? r.endHours.toLocaleString()+'h' : '-'}</td>
         <td class="muted" style="font-weight:700;">${(r.endHours==null && r.startHours!=null && g.hoursKnown)? '<span style="color:var(--warn);font-weight:700;">미확인</span>' : (r.usedHours||0).toLocaleString()+'h'}</td>
@@ -8566,7 +8605,7 @@ function renderManualTab(){
       ['입금 확인', '🚨 미입금 출고로 등록된 건에서, 입금이 확인되면 눌러서 표시를 해제합니다.'],
       ['전압변경 표시', '출고 전압이 발전기 기존 셋팅전압과 다르면 빨간 글씨로 뜹니다. 그 아래 "✓ 설정완료" 버튼을 누르면 발전기에서 실제로 전압을 바꾸셨는지 확인한 뒤 셋팅전압이 업데이트되고 정비이력에도 자동으로 기록됩니다.'],
       ['부자재 · 비고', '출고대기 표의 "부자재·비고" 칸에 출고할 때 적은 부자재와 비고 내용이 바로 보입니다 (출고할 때 줄을 바꿔 적었으면 그대로 줄이 바뀌어 보이고, 누르면 팝업으로도 볼 수 있습니다). 비고는 우리끼리 보는 내용이라 인수증·인수증 문자에는 나오지 않습니다. (예전 "메모" 칸은 없앴고, 메모에 적혀 있던 내용은 비고로 옮겼습니다)'],
-      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 문자에 적힌 날짜와 요일이 실제 달력과 다르면(예: 12/8은 화요일인데 "12/8(월)") 카드와 원문 보기 창 아래에 빨간 글씨로 "⚠️ 날짜와 요일이 다름"이 뜨니, 거래처에 날짜를 한 번 더 확인하세요. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다. 사모님·이성웅 대표님이 퀵메뉴를 안 거치고 홍부장 폰으로 바로 보낸 문자도, 폰의 MacroDroid가 넘겨주면 사무실 화면이 1분마다 받아서 자동으로 등록합니다 — 용량(키로·kw)이 적힌 문자는 출고대기 문자오더 카드로, "철수·회수" 문자는 출고중 철수요청 카드로 들어가고, 용량 없는 짧은 연락("6시반도착" 등)은 등록하지 않습니다. 자동 등록된 카드는 등록자에 "(문자 자동등록)"이 붙습니다. 퀵메뉴로 이미 등록된 오더(같은 내용)는 다시 넣지 않습니다. 정사장님(화물배차) 문자는 오더가 아니라 배차 운임 기록(톤수·지역·투입/철수·금액)으로 저장되고, [출고대기] 제목 옆 "🚚 배차운임" 버튼에서 지역 이름으로 찾아 최근 금액·평균을 볼 수 있습니다. 문자 안에 변경·연기·취소 같은 말이 있거나, 2주 안에 같은 연락처·업체로 온 이전 문자(출고대기·출고중 모두)와 날짜·도착시간·주소·전압·용량(발전기)이 다르면 카드와 새 문자오더 팝업 맨 위에 빨간 "⚠️ 변경" 표시가 붙고, 음성으로도 "변경 문자가 왔습니다"라고 알려줍니다.'],
+      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 문자에 적힌 날짜와 요일이 실제 달력과 다르면(예: 12/8은 화요일인데 "12/8(월)") 카드와 원문 보기 창 아래에 빨간 글씨로 "⚠️ 날짜와 요일이 다름"이 뜨니, 거래처에 날짜를 한 번 더 확인하세요. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다. 사모님·이성웅 대표님이 퀵메뉴를 안 거치고 홍부장 폰으로 바로 보낸 문자도, 폰의 MacroDroid가 넘겨주면 사무실 화면이 1분마다 받아서 자동으로 등록합니다 — 용량(키로·kw)이 적힌 문자는 출고대기 문자오더 카드로, "철수·회수" 문자는 출고중 철수요청 카드로 들어가고, 용량 없는 짧은 연락("6시반도착" 등)은 등록하지 않습니다. 자동 등록된 카드는 등록자에 "(문자 자동등록)"이 붙습니다. 퀵메뉴로 이미 등록된 오더(같은 내용)는 다시 넣지 않습니다. 정사장님(화물배차) 문자는 오더가 아니라 배차 운임 기록(톤수·지역·투입/철수·금액)으로 저장되고, [출고대기] 제목 옆 "🚚 배차운임" 버튼에서 지역 이름으로 찾아 최근 금액·평균을 볼 수 있습니다. 투입(=출고) 금액은 그 발전기의 출고중 화면·임대이력(발전기별 이력)에, 철수(=입고) 금액은 입고 기록에 "🚚 운임"으로 작게 붙어 보입니다(지역 이름과 날짜로 자동 연결, 후보가 여러 개면 연결 안 함). 퀵메뉴 첫 화면 "🚚 배차운임" 버튼에서도 시·군별로 묶어 금액 범위를 볼 수 있습니다. 문자 안에 변경·연기·취소 같은 말이 있거나, 2주 안에 같은 연락처·업체로 온 이전 문자(출고대기·출고중 모두)와 날짜·도착시간·주소·전압·용량(발전기)이 다르면 카드와 새 문자오더 팝업 맨 위에 빨간 "⚠️ 변경" 표시가 붙고, 음성으로도 "변경 문자가 왔습니다"라고 알려줍니다.'],
       ['📥 상차·입고 예정 안내 팝업', '이름을 선택해 접속(로그인)할 때마다 오늘/내일 상차할 목록과 오늘/내일 입고예정 목록을 함께 팝업으로 보여줍니다 (모든 사용자, 접속할 때마다 매번). 오늘·내일 상차·입고가 전부 없으면 팝업 자체가 뜨지 않습니다. 또한 다른 사람이 출고하기에서 상차대기 건을 새로 등록하면, 약 2분 이내에 등록한 사람을 제외한 나머지 팀원들에게 이 팝업이 자동으로 뜹니다 (등록한 사람 본인에게는 뜨지 않습니다). 팝업 안 상차 내용은 [출고대기] 탭, 입고예정 내용은 [출고중] 탭과 동일하며 누구나 볼 수 있습니다.']
     ])}
 
@@ -16832,8 +16871,77 @@ function parseFreightSms(text){
   const region = reg.join(' ').replace(/오시는분$/,'').trim();
   return { ton, region, kind, price };
 }
+
+// ── 배차 운임 ↔ 임대 기록 연결 ──
+// 투입(=출고) 금액은 그 발전기의 출고 기록에, 철수(=입고) 금액은 입고 기록에 붙습니다.
+// 연결 열쇠는 "발전기번호|출고일" (출고중일 때와 입고 완료 후가 같아서 입고해도 연결이 유지됨).
+// 직접 연결(links)이 없는 기록은 지역 이름과 날짜로 자동 연결을 시도합니다(후보가 하나로 딱 정해질 때만).
+function freightRentalKey(genId, outDate){ return String(genId||'')+'|'+String(outDate||''); }
+function freightMsgDate(x){ return x && x.date ? x.date : (x && x.ts ? toLocalDateStr(new Date(x.ts)) : ''); }
+function freightDayDiff(a,b){ return Math.round((new Date(a+'T00:00:00') - new Date(b+'T00:00:00'))/86400000); }
+function freightRegionScore(region, addr){
+  const r = String(region||'').replace(/[^가-힣]/g,'');
+  const a = String(addr||'').replace(/\s+/g,'');
+  if(r.length<2 || !a) return 0;
+  const grams = []; for(let i=0;i<r.length-1;i++) grams.push(r.slice(i,i+2));
+  const hit = grams.filter(g=>a.includes(g)).length;
+  if(hit < Math.min(2, grams.length)) return 0;
+  return hit/grams.length;
+}
+function freightCandidates(x){
+  const d = freightMsgDate(x); if(!d || !x.region || !x.kind) return [];
+  const list = [];
+  const addrOf = r=> [r.address, r.site].filter(Boolean).join(' ');
+  (DB.rentals||[]).forEach(r=>{
+    if(!r || !r.genId || !r.outDate) return;
+    const sc = freightRegionScore(x.region, addrOf(r)); if(sc<0.5) return;
+    if(x.kind==='투입'){ const dd = freightDayDiff(r.outDate, d); if(dd>=-1 && dd<=3) list.push({key:freightRentalKey(r.genId,r.outDate), side:'out', sc:sc-Math.abs(dd)*0.01}); }
+    else if(x.kind==='철수' && r.inDate){ const dd = freightDayDiff(r.inDate, d); if(dd>=-1 && dd<=4) list.push({key:freightRentalKey(r.genId,r.outDate), side:'in', sc:sc-Math.abs(dd)*0.01}); }
+  });
+  (DB.gens||[]).forEach(g=>{
+    const r = g && g.rental; if(!r || !r.outDate) return;
+    const sc = freightRegionScore(x.region, addrOf(r)); if(sc<0.5) return;
+    if(x.kind==='투입'){ const dd = freightDayDiff(r.outDate, d); if(dd>=-1 && dd<=3) list.push({key:freightRentalKey(g.id,r.outDate), side:'out', sc:sc-Math.abs(dd)*0.01}); }
+    else if(x.kind==='철수' && r.outDate<=d) list.push({key:freightRentalKey(g.id,r.outDate), side:'in', sc:sc-0.2}); // 아직 입고 전(철수 차가 가는 중)
+  });
+  return list.sort((a,b)=>b.sc-a.sc);
+}
+let freightLinkCache = null, freightLinkCacheSrc = null;
+function freightLinksOf(x){
+  if(Array.isArray(x.links)) return x.links.map(l=>({...l, auto:false}));
+  if(x.noLink) return [];
+  const c = freightCandidates(x);
+  if(!c.length) return [];
+  if(c.length>1 && c[1].sc >= c[0].sc-0.001) return []; // 후보가 둘 이상 비슷하면 연결하지 않음
+  return [{key:c[0].key, side:c[0].side, auto:true}];
+}
+function freightLinkIndex(){
+  if(freightLinkCache && freightLinkCacheSrc===DB.freightLog && freightLinkCache._n===(DB.freightLog||[]).length && freightLinkCache._t===Math.floor(Date.now()/15000)) return freightLinkCache;
+  const idx = {}; idx._n = (DB.freightLog||[]).length; idx._t = Math.floor(Date.now()/15000);
+  (DB.freightLog||[]).forEach(x=>{
+    if(!x) return;
+    const links = freightLinksOf(x);
+    links.forEach(l=>{ const share = links.filter(y=>y.side===l.side).length; (idx[l.key] = idx[l.key] || {in:[],out:[]})[l.side==='in'?'in':'out'].push({x, share, auto:l.auto}); });
+  });
+  freightLinkCache = idx; freightLinkCacheSrc = DB.freightLog;
+  return idx;
+}
+function freightWonShort(n){ if(!n) return '금액없음'; const m = n/10000; return (Number.isInteger(m)? m : m.toFixed(1)) + '만원'; }
+function freightLineHtml(genId, outDate){
+  if(!genId || !outDate) return '';
+  const f = freightLinkIndex()[freightRentalKey(genId, outDate)];
+  if(!f || (!f.in.length && !f.out.length)) return '';
+  const one = (lab, arr)=> arr.map(o=>`${lab} <b>${freightWonShort(o.x.price)}</b>${o.x.ton? ' '+escR(o.x.ton):''}${o.share>1? ` (${o.share}대 합차)`:''}`).join(' · ');
+  const tip = [...f.out, ...f.in].map(o=>`${freightMsgDate(o.x)} ${o.x.text||''}${o.x.memo? ' / '+o.x.memo:''}${o.auto? ' (자동연결)':''}`).join('\n');
+  return `<div class="muted" style="font-size:11px;" title="${escR(tip)}">🚚 운임: ${[one('투입', f.out), one('철수', f.in)].filter(Boolean).join(' · ')}</div>`;
+}
+function freightLinkLabel(x){
+  const links = freightLinksOf(x);
+  if(!links.length) return '<span class="muted">-</span>';
+  return links.map(l=>`${escR(l.key.split('|')[0])}${l.auto? '<span class="muted" style="font-size:10px;"> 자동</span>':''}`).join(', ');
+}
 function openFreightLogModal(q){
-  const all = (DB.freightLog||[]).filter(Boolean).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const all = (DB.freightLog||[]).filter(Boolean).slice().sort((a,b)=>freightMsgDate(b).localeCompare(freightMsgDate(a)) || (b.ts||0)-(a.ts||0));
   const query = String(q||'').trim();
   const list = query ? all.filter(x=>(x.region||'').includes(query) || (x.text||'').includes(query)) : all;
   const won = n=> (n||0).toLocaleString('ko-KR')+'원';
@@ -16843,21 +16951,22 @@ function openFreightLogModal(q){
       <b>"${escR(query)}"</b> ${list.length}건 · 최근 ${won(list[0].price)} (${escR(list[0].ton||'')} ${escR(list[0].kind||'')})
       ${byKind('투입').length? ` · 투입 평균 ${won(avg(byKind('투입')))}`:''}${byKind('철수').length? ` · 철수 평균 ${won(avg(byKind('철수')))}`:''}</div>` : '';
   const rows = list.slice(0,300).map(x=>`<tr>
-      <td class="muted" style="white-space:nowrap;">${x.ts? toLocalDateStr(new Date(x.ts)).slice(2):''}</td>
+      <td class="muted" style="white-space:nowrap;">${freightMsgDate(x).slice(2)}${x.dateGuess? '<span title="날짜 미상(이 날짜 이전)">~</span>':''}</td>
       <td style="white-space:nowrap;">${escR(x.ton||'-')}</td>
       <td style="font-weight:700;">${escR(x.region||'-')}</td>
       <td>${x.kind? `<span class="pill" style="${x.kind==='철수'?'color:#B23A34;border-color:#B23A34;':'color:var(--primary-dark);border-color:var(--primary);'}">${x.kind}</span>`:'-'}</td>
       <td style="font-weight:800;white-space:nowrap;text-align:right;">${won(x.price)}</td>
-      <td class="muted" style="font-size:11px;">${escR(x.text||'')}</td>
+      <td style="font-size:11.5px;white-space:nowrap;">${freightLinkLabel(x)}</td>
+      <td class="muted" style="font-size:11px;">${escR(x.text||'')}${x.memo? `<div style="color:var(--primary-dark);">${escR(x.memo)}</div>`:''}</td>
       <td><button class="btn sm danger" style="font-size:10px;padding:1px 5px;" onclick="deleteFreightLog('${x.id}')">삭제</button></td></tr>`).join('');
   document.getElementById('modal-root').innerHTML = `
   <div class="overlay" onclick="backdropClick(this,event,closeModal)">
     <div class="modal" style="max-width:900px;text-align:left;">
       <h3>🚚 배차 운임 기록</h3>
-      <div class="modal-sub">정사장님(화물배차) 문자가 오면 자동으로 쌓입니다. 지역 이름으로 찾아서 견적 낼 때 참고하세요.</div>
+      <div class="modal-sub">정사장님(화물배차) 문자가 오면 자동으로 쌓입니다. 지역 이름으로 찾아서 견적 낼 때 참고하세요. 투입 금액은 그 발전기 출고 기록에, 철수 금액은 입고 기록에 붙어 보입니다.</div>
       <div style="display:flex;gap:6px;margin:8px 0;"><input id="fr-q" value="${escR(query)}" placeholder="지역 검색 (예: 천안, 예천, 김포)" style="flex:1;" onkeydown="if(event.key==='Enter')openFreightLogModal(this.value)"><button class="btn primary" onclick="openFreightLogModal(document.getElementById('fr-q').value)">찾기</button>${query? `<button class="btn" onclick="openFreightLogModal('')">전체</button>`:''}</div>
       ${sum}
-      ${list.length? `<div style="max-height:60vh;overflow:auto;"><table class="tbl" style="font-size:13px;"><thead><tr><th>날짜</th><th>톤</th><th>지역</th><th>구분</th><th>금액</th><th>원문</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${query? '검색된 기록이 없습니다.':'아직 기록이 없습니다.'}</div>`}
+      ${list.length? `<div style="max-height:60vh;overflow:auto;"><table class="tbl" style="font-size:13px;"><thead><tr><th>날짜</th><th>톤</th><th>지역</th><th>구분</th><th>금액</th><th>발전기</th><th>원문</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${query? '검색된 기록이 없습니다.':'아직 기록이 없습니다.'}</div>`}
       <div class="modal-actions"><button class="btn primary" onclick="closeModal()">닫기</button></div>
     </div>
   </div>`;
@@ -17408,7 +17517,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10h';
+const APP_BUILD = '2026-12-10i';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
