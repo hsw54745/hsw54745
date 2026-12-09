@@ -5782,11 +5782,11 @@ function renderOutList(){
         ${rt.fuelRequested? `<div class="muted" style="font-size:11px;">연료: 요청 ${rt.fuelRequested}L${rt.fuelActual && rt.fuelActual!==rt.fuelRequested? ` (실제주입 ${rt.fuelActual}L)`:''}</div>`:''}
         ${(rt.loadDate||rt.arriveTime)? `<div class="muted" style="font-size:11px;">상차/도착: ${[dow(rt.loadDate),rt.arriveTime].filter(Boolean).join(' · ')}</div>`:''}
         ${rt.freightBearer? `<div class="muted" style="font-size:11px;">배차: ${rt.freightBearer}</div>`:''}
-        <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:flex-start;margin-top:4px;min-width:300px;">
-        ${rt.smsOrder? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;margin-top:3px;flex:none;" onclick="showSmsOrderForGen('${g.id}')">📩 출고오더확인</button>`:''}
-        ${matchedReq? `<button class="btn sm" style="color:#B23A34;font-weight:700;border-color:#B23A34;background:#FBEAEA;margin-top:3px;flex:none;" onclick="viewMatchedReturnRequest('${g.id}','${matchedReq.id}')">🔻 철수오더확인${returnReqNumMap[matchedReq.id]? ` #${returnReqNumMap[matchedReq.id]}`:''}</button>`:''}
-        ${String(rt.supplies||'').trim()? infoBoxHtml('부자재','var(--danger)','#FFF5F5', String(rt.supplies).trim(), '', 'margin-top:3px;flex:1 1 0;min-width:70px;') : ''}
-        ${String(rt.note||'').trim()? infoBoxHtml('비고','var(--primary-dark)','var(--primary-tint)', String(rt.note).trim(), '', 'margin-top:3px;flex:1 1 0;min-width:70px;') : ''}
+        <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:stretch;margin-top:6px;min-width:300px;">
+        ${rt.smsOrder? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;margin:0;flex:none;min-height:34px;display:inline-flex;align-items:center;" onclick="showSmsOrderForGen('${g.id}')">📩 출고오더확인</button>`:''}
+        ${matchedReq? `<button class="btn sm" style="color:#B23A34;font-weight:700;border-color:#B23A34;background:#FBEAEA;margin:0;flex:none;min-height:34px;display:inline-flex;align-items:center;" onclick="viewMatchedReturnRequest('${g.id}','${matchedReq.id}')">🔻 철수오더확인${returnReqNumMap[matchedReq.id]? ` #${returnReqNumMap[matchedReq.id]}`:''}</button>`:''}
+        ${String(rt.supplies||'').trim()? infoBoxHtml('부자재','var(--danger)','#FFF5F5', String(rt.supplies).trim(), '', 'margin:0;flex:1 1 0;min-width:70px;min-height:34px;box-sizing:border-box;') : ''}
+        ${String(rt.note||'').trim()? infoBoxHtml('비고','var(--primary-dark)','var(--primary-tint)', String(rt.note).trim(), '', 'margin:0;flex:1 1 0;min-width:70px;min-height:34px;box-sizing:border-box;') : ''}
         </div>
       </td>
       <td class="muted">${dow(rt.outDate)||'-'}</td>
@@ -17151,7 +17151,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09o';
+const APP_BUILD = '2026-12-09p';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
