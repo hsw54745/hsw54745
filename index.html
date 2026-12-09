@@ -1593,7 +1593,7 @@ async function submitQmInProcess(id, voltageAcked){
     rentals.push({
       id: 'q'+Date.now()+Math.random().toString(36).slice(2,7), genId: g.id, customer: r.customer, manager: r.manager, phone: r.phone,
       site: r.site, address: r.address, supplies: r.supplies, suppliesItems: r.suppliesItems||[], suppliesCustom: r.suppliesCustom||'', suppliesRecovered, suppliesNote,
-      fuelRequested: r.fuelRequested, fuelActual: r.fuelActual, usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, note: combinedNote,
+      fuelRequested: r.fuelRequested, fuelActual: r.fuelActual, receiptKw: r.receiptKw||null, usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, note: combinedNote,
       outDate: rentalOutDateFallback(r), inDate, startHours: r.startHours, endHours,
       usedHours: endHours!=null ? endHours - (r.startHours||0) : null,
       voltage, outProcessedBy: r.outProcessedBy||null, loadConfirmedBy: r.loadConfirmedBy||null, inProcessedBy: qmLabel(), inProcessedAt: nowDateTimeStr(),
@@ -2389,7 +2389,7 @@ async function submitQmConfirmLoad(resId, needFuel){
     g.rental = {
       customer: r.customer, manager: r.manager, phone: r.phone, site: r.site, address: r.address,
       supplies: r.supplies, suppliesItems: r.suppliesItems||[], suppliesCustom: r.suppliesCustom||'', voltage: r.voltage, qty: r.qty,
-      fuelRequested: r.fuelRequested, fuelActual: r.fuelActual,
+      fuelRequested: r.fuelRequested, fuelActual: r.fuelActual, receiptKw: r.receiptKw||null,
       usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, paymentNote: r.paymentNote||'', note: r.note, smsOrder: r.smsOrder||null, smsOrderAt: r.smsOrderAt||r.createdAtTs||null,
       outDate: rentalOutDateFallback(r), startHours: r.startHours,
       outProcessedBy: r.outProcessedBy||null, loadConfirmedBy: qmLabel(), genAssignedBy: r.genAssignedBy||null, genAssignedAt: r.genAssignedAt||null, outConfirmedAt: Date.now(),
@@ -8532,7 +8532,7 @@ function renderManualTab(){
 
     ${manualSection('⏳','출고 대기', false,
       '출고하기를 누르면 발전기가 먼저 여기 "출고 대기"로 등록됩니다. 실제로 상차·출발해야 진짜 "출고중"이 됩니다.', [
-      ['인수증 미리보기', '거래처에 보여줄 인수증을 미리 봅니다. 이 버튼은 미리보기일 뿐 실제로 출고 처리가 되는 건 아니라서, 실제로 발전기를 내보내려면 이거랑 별도로 "상차완료" 버튼을 눌러야 합니다. 연료를 넣기로 되어 있는 건은 인수증을 열기 전에 연료 안내 알림이 먼저 뜨고, 확인해야 인수증이 열립니다. 고객요청량과 실제주입량이 다르면 "고객요청 OOL (실제주입 OOL) 주유하시기 바랍니다"처럼 둘 다 함께 표시되고, 같으면 요청량만 표시됩니다. "🖨 인쇄하기"로 바로 인쇄하거나, 파일로 다운로드·공유할 수 있습니다. 공급자용에는 연료 요청량과 실제주입량이 함께 표시되고, 공급받는자용에는 요청량만 표시됩니다.'],
+      ['인수증 미리보기', '거래처에 보여줄 인수증을 미리 봅니다. 이 버튼은 미리보기일 뿐 실제로 출고 처리가 되는 건 아니라서, 실제로 발전기를 내보내려면 이거랑 별도로 "상차완료" 버튼을 눌러야 합니다. 연료를 넣기로 되어 있는 건은 인수증을 열기 전에 연료 안내 알림이 먼저 뜨고, 확인해야 인수증이 열립니다. 고객요청량과 실제주입량이 다르면 "고객요청 OOL (실제주입 OOL) 주유하시기 바랍니다"처럼 둘 다 함께 표시되고, 같으면 요청량만 표시됩니다. "🖨 인쇄하기"로 바로 인쇄하거나, 파일로 다운로드·공유할 수 있습니다. 공급자용에는 연료 요청량과 실제주입량이 함께 표시되고, 공급받는자용에는 요청량만 표시됩니다. 손님이 찾은 용량과 다른 발전기가 나갈 때(예: 75kW 요청인데 100kW 출고)는 상단 "손님용 용량"에 75를 넣고 적용하면 공급받는자용과 문자 공유에는 75kW로, 해성보관용에는 실제 용량(100kW)과 "손님용 75kW 표기"가 함께 나옵니다. 비우고 적용하면 실제 용량으로 돌아가고, 일괄인수증은 "손님용 용량 바꾸기"를 열어 발전기별로 넣습니다.'],
       ['인수증 공유 · 📱 문자로 보내기', '"📱 문자로 보내기" 버튼은 인수증 미리보기 상단 툴바(공유하기 버튼 바로 왼쪽)와, "공유하기"를 눌러서 뜨는 화면 둘 다에 있습니다. 공유 화면에서 받는 사람 번호를 콤마로 여러 개 넣으면(예: 01012345678, 01087654321) 눌렀을 때 휴대폰 문자 앱이 단체문자로 열리면서 인수증 내용이 자동으로 채워집니다. 상단 툴바 버튼은 번호 입력 없이 바로 눌러서, 문자 앱이 열린 뒤 받는 사람을 직접 골라도 됩니다. 별도 문자 발송 서비스 가입이나 비용 없이, 사용 중인 휴대폰 문자 앱을 그대로 이용하는 방식입니다. PC에는 문자 앱이 없어 동작하지 않고, 받는 사람이 많거나 내용이 길면 기기에 따라 일부만 채워질 수 있어 그럴 땐 "복사하기"로 붙여넣어 사용하면 됩니다.'],
       ['📇 연락처 저장', '인수증 미리보기 상단과 공유 화면에 있는 버튼입니다. 누르면 연락처 파일(.vcf)이 다운로드되고, 스마트폰에서 그 파일을 열면 이번 출고 건의 거래처명·담당자·전화번호·현장주소가 담긴 "연락처 추가" 화면이 바로 뜹니다. 방문 전 담당자 연락처를 폰에 저장해두고 싶을 때 쓰면 편리합니다.'],
       ['내용보기/수정', '상차대기 상태인 항목의 세부 내용을 확인하거나 고칩니다. 맨 위 "발전기 번호 (변경 가능)" 드롭다운으로 다른 발전기로 바꿀 수도 있는데, 지금 입고 상태이고 다른 곳에 예약되지 않은 발전기만 고를 수 있고 바꾸면 "출고시 누적 사용시간"이 그 발전기의 현재 누적시간으로 자동으로 채워집니다. 옆의 "+ 추가"로 같은 거래처·현장에 발전기를 더 붙일 수 있고, 붙인 발전기는 같은 묶음으로 상차대기에 등록되어 "📄 일괄인수증" 한 장으로 볼 수 있습니다. 거래처명·주소·담당자·연락처·비고 등을 고치면 같은 묶음(또는 거래처·주소가 같은 건)에도 함께 반영되고, 전압·연료·부자재는 발전기마다 따로 유지됩니다.'],
@@ -12405,7 +12405,7 @@ async function confirmLoad(resId, isTransfer, actualVoltage){
   g.rental = {
     customer: r.customer, manager: r.manager, phone: r.phone, site: r.site, address: r.address,
     supplies: r.supplies, suppliesItems: r.suppliesItems||[], suppliesCustom: r.suppliesCustom||'', voltage: r.voltage, qty: r.qty,
-    fuelRequested: r.fuelRequested, fuelActual: r.fuelActual,
+    fuelRequested: r.fuelRequested, fuelActual: r.fuelActual, receiptKw: r.receiptKw||null,
     usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, paymentNote: r.paymentNote||'',
     note: [r.note, transferFuelNote].filter(Boolean).join(' / '), smsOrder: r.smsOrder||null, smsOrderAt: r.smsOrderAt||r.createdAtTs||null,
     outDate: rentalOutDateFallback(r), startHours: r.startHours,
@@ -13285,7 +13285,7 @@ function submitReserveNoGen(resId){
     const pendingData = {
       id: existing? existing.id : uid(), genId: genSel, pendingLoad: true, batchId: (existing&&existing.batchId)||null,
       customer, manager, phone, site, address, supplies, suppliesItems, suppliesCustom, voltage, qty:1,
-      fuelRequested, fuelActual, usageDays, loadDate, arriveTime, freightBearer, paymentNote, note,
+      fuelRequested, fuelActual, receiptKw: (existing&&existing.receiptKw)||null, usageDays, loadDate, arriveTime, freightBearer, paymentNote, note,
       outDate, startHours, smsOrder: (existing&&existing.smsOrder)||null, smsOrderAt: (existing&&(existing.smsOrderAt||existing.createdAtTs))||null,
       outProcessedBy: existing ? (existing.outProcessedBy || '미상') : (DB.currentUserName || null), createdAt: (existing&&existing.createdAt) || todayStr(),
       lastEditedBy: existing ? (DB.currentUserName||null) : null, lastEditedAt: existing ? nowDateTimeStr() : null,
@@ -13321,7 +13321,7 @@ function submitReserveNoGen(resId){
   const pendingData = {
     id: existing? existing.id : uid(), genId: UNASSIGNED_GEN_ID, pendingLoad: false, plannedOutDate: outDate, batchId: (existing&&existing.batchId)||null,
     customer, manager, phone, site, address, supplies, suppliesItems, suppliesCustom, voltage, qty:1,
-    fuelRequested, fuelActual, usageDays, loadDate, arriveTime, freightBearer, paymentNote, note,
+    fuelRequested, fuelActual, receiptKw: (existing&&existing.receiptKw)||null, usageDays, loadDate, arriveTime, freightBearer, paymentNote, note,
     smsOrder: (existing&&existing.smsOrder)||null, smsOrderAt: (existing&&(existing.smsOrderAt||existing.createdAtTs))||null,
     outProcessedBy: existing ? (existing.outProcessedBy || '미상') : (DB.currentUserName || null), createdAt: (existing&&existing.createdAt) || todayStr(),
     lastEditedBy: existing ? (DB.currentUserName||null) : null, lastEditedAt: existing ? nowDateTimeStr() : null
@@ -13719,7 +13719,7 @@ async function revertOutToPending(id){
     id: (m.id && !DB.reservations.some(x=>x.id===m.id)) ? m.id : uid(), genId: g.id, pendingLoad: true, batchId: m.batchId||null,
     customer: rt.customer||'', manager: rt.manager||'', phone: rt.phone||'', site: rt.site||'', address: rt.address||'',
     supplies: rt.supplies||'', suppliesItems: rt.suppliesItems||[], suppliesCustom: rt.suppliesCustom||'', voltage: rt.voltage||'', qty: rt.qty||1,
-    fuelRequested: rt.fuelRequested!=null? rt.fuelRequested : null, fuelActual: rt.fuelActual!=null? rt.fuelActual : null,
+    fuelRequested: rt.fuelRequested!=null? rt.fuelRequested : null, fuelActual: rt.fuelActual!=null? rt.fuelActual : null, receiptKw: rt.receiptKw||null,
     usageDays: rt.usageDays||'', loadDate: rt.loadDate||'', arriveTime: rt.arriveTime||'', freightBearer: rt.freightBearer||'', paymentNote: rt.paymentNote||'', note: rt.note||'',
     outDate: m.outDate || rt.outDate || todayStr(), startHours: rt.startHours!=null? rt.startHours : (g.hours||0),
     smsOrder: rt.smsOrder||null, smsOrderAt: rt.smsOrderAt||null, smsOrderChecked: false,
@@ -14567,7 +14567,7 @@ async function finishBulkIn(gens, inDate, hoursMap, voltMap, suppliesGens){
     const endHours = hoursMap[g.id]!=null ? hoursMap[g.id] : null;
     DB.rentals.push({
       id: uid(), genId: g.id, customer: rt.customer, manager: rt.manager, phone: rt.phone,
-      site: rt.site, address: rt.address, supplies: rt.supplies, suppliesRecovered: !!rt.supplies, suppliesNote: '', fuelRequested: rt.fuelRequested, fuelActual: rt.fuelActual, usageDays: rt.usageDays, loadDate: rt.loadDate, arriveTime: rt.arriveTime, freightBearer: rt.freightBearer, note: rt.note, smsOrder: rt.smsOrder||null,
+      site: rt.site, address: rt.address, supplies: rt.supplies, suppliesRecovered: !!rt.supplies, suppliesNote: '', fuelRequested: rt.fuelRequested, fuelActual: rt.fuelActual, receiptKw: rt.receiptKw||null, usageDays: rt.usageDays, loadDate: rt.loadDate, arriveTime: rt.arriveTime, freightBearer: rt.freightBearer, note: rt.note, smsOrder: rt.smsOrder||null,
       outDate: rentalOutDateFallback(rt), inDate, startHours: rt.startHours, endHours,
       usedHours: endHours!=null ? endHours - (rt.startHours||0) : null,
       voltage: g.voltage||rt.voltage||'', outProcessedBy: rt.outProcessedBy||null, loadConfirmedBy: rt.loadConfirmedBy||null, inProcessedBy: DB.currentUserName||null,
@@ -14618,7 +14618,7 @@ function rentalFromReservation(r){
     customer: r.customer, manager: r.manager, phone: r.phone, site: r.site, address: r.address,
     supplies: r.supplies, voltage: r.voltage, qty: r.qty, fuelRequested: r.fuelRequested, fuelActual: r.fuelActual,
     usageDays: r.usageDays, loadDate: r.loadDate, arriveTime: r.arriveTime, freightBearer: r.freightBearer, note: r.note,
-    outDate: r.outDate, startHours: r.startHours
+    outDate: r.outDate, startHours: r.startHours, receiptKw: r.receiptKw||null, _resId: r.id
   };
 }
 function printReceiptForReservation(resId){
@@ -14659,9 +14659,51 @@ function printReceiptForReservationConfirmed(resId){
   closeModal();
   printReceipt(g.id, rentalFromReservation(r));
 }
-function receiptItemLabel(g){
+function receiptItemLabel(g, rt, forCustomer){
   const cap = capacityOf(g);
-  return isFinite(cap) ? `발전기 ${cap}kW` : '발전기';
+  const shown = (forCustomer && rt && Number(rt.receiptKw)>0) ? Number(rt.receiptKw) : cap;
+  return isFinite(shown) ? `발전기 ${shown}kW` : '발전기';
+}
+// 손님 인수증 용량을 따로 정한 경우, 해성보관용에만 작게 표시 (예: 손님용 75kW 표기)
+function receiptKwNoteHtml(g, rt){
+  const k = rt && Number(rt.receiptKw);
+  if(!(k>0) || k===capacityOf(g)) return '';
+  return `<div style="font-size:11px;font-weight:600;color:#666;">손님용 ${escR(k)}kW 표기</div>`;
+}
+// 인수증 미리보기 상단: 손님 인수증에 찍힐 용량 바꾸기 (비우면 실제 발전기 용량)
+function receiptKwToolHtml(g, rt){
+  const cap = capacityOf(g);
+  const v = rt && Number(rt.receiptKw)>0 ? Number(rt.receiptKw) : '';
+  return `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink-soft);" title="손님이 찾은 용량과 다른 발전기가 나갈 때, 공급받는자용 인수증에만 이 용량으로 찍힙니다. 비우면 실제 용량(${isFinite(cap)?cap+'kW':'-'})">손님용 용량<input type="number" id="r-kw-${g.id}" min="1" value="${v}" placeholder="${isFinite(cap)?cap:''}" style="width:58px;padding:3px 5px;font-size:12px;">kW<button class="btn sm" onclick="applyReceiptKw('${g.id}')">적용</button></span>`;
+}
+async function applyReceiptKw(id){
+  const g = findGen(id); if(!g) return;
+  const el = document.getElementById('r-kw-'+id); if(!el) return;
+  let v = Number(el.value); if(!(v>0) || v===capacityOf(g)) v = null;
+  const rt = receiptOverrideRT;
+  if(rt && rt._resId){
+    const r = DB.reservations.find(x=>x.id===rt._resId);
+    if(r){ r.receiptKw = v; await saveReservations(); }
+    rt.receiptKw = v;
+    printReceipt(id, rt);
+  } else if(g.rental){
+    g.rental.receiptKw = v;
+    await saveGens();
+    printReceipt(id);
+  }
+  flash(v? `공급받는자용 인수증에 ${v}kW로 표기됩니다` : '실제 용량으로 표기됩니다');
+}
+async function applyBatchReceiptKw(batchId){
+  const {items} = batchReceiptParts(batchId);
+  let changed = 0;
+  items.forEach(({g,res})=>{
+    const el = document.getElementById('r-kw-'+g.id); if(!el) return;
+    let v = Number(el.value); if(!(v>0) || v===capacityOf(g)) v = null;
+    if((res.receiptKw||null)!==v){ res.receiptKw = v; changed++; }
+  });
+  if(changed) await saveReservations();
+  printBatchReceipt(batchId);
+  flash(changed? '손님용 용량 표기를 저장했습니다' : '바뀐 내용이 없습니다');
 }
 // 인수증 상단 "도착일 / 거래처명" 줄은 항상 한 줄에 같이 나와야 해서, 글자수가 많아지면 글씨 크기를 줄여서 맞춥니다 (너무 작아지지는 않게 하한선을 둡니다).
 function receiptTopRowFontSize(dateStr, timeStr, customer){
@@ -14696,7 +14738,7 @@ function receiptCopyHtml(g, copyLabel, rtIn){
     <table class="r-table">
       <thead><tr><th>품목 및 용량</th><th>전압</th><th>수량</th><th>${fuelFieldLabel}</th></tr></thead>
       <tbody><tr style="font-weight:700;font-size:18px;">
-        <td>${escR(receiptItemLabel(g))} (${escR(g.id)})</td>
+        <td>${escR(receiptItemLabel(g, rt, !isSupplier))} (${escR(g.id)})${isSupplier? receiptKwNoteHtml(g, rt) : ''}</td>
         <td>${escR(rt.voltage)}</td>
         <td>${escR(rt.qty||1)}</td>
         <td>${fuelCellHtml}</td>
@@ -14726,7 +14768,7 @@ function receiptCopyHtmlBatch(items, copyLabel, rt){
       ? `요청 ${res.fuelRequested!=null? escR(res.fuelRequested):'-'} / 주입 ${res.fuelActual!=null? escR(res.fuelActual):'-'}`
       : (res.fuelRequested!=null? escR(res.fuelRequested) : '-');
     return `<tr style="font-weight:700;font-size:${rowFontSize};">
-    <td style="text-align:left;padding:${cellPad};">${escR(receiptItemLabel(g))} (${escR(g.id)})</td>
+    <td style="text-align:left;padding:${cellPad};">${escR(receiptItemLabel(g, res, !isSupplier))} (${escR(g.id)})${isSupplier? receiptKwNoteHtml(g, res) : ''}</td>
     <td style="padding:${cellPad};">${escR(res.voltage||rt.voltage)}</td>
     <td style="padding:${cellPad};">1</td>
     <td style="padding:${cellPad};">${fuelCellHtml}</td>
@@ -14803,6 +14845,9 @@ function printBatchReceipt(batchId){
             <button class="btn sm" onclick="downloadBatchReceiptFile('${batchId}')">인쇄용 파일 다운로드</button>
             <button class="btn sm" onclick="closeReceipt()">닫기</button>
           </div>
+          <details style="width:100%;font-size:12px;margin-top:4px;"><summary style="cursor:pointer;color:var(--ink-soft);">손님용 용량 바꾸기</summary>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;">${items.map(({g,res})=>{ const cap=capacityOf(g); const v=Number(res.receiptKw)>0?Number(res.receiptKw):''; return `<span style="display:inline-flex;align-items:center;gap:3px;">${escR(g.id)}<input type="number" id="r-kw-${g.id}" min="1" value="${v}" placeholder="${isFinite(cap)?cap:''}" style="width:56px;padding:3px 5px;font-size:12px;">kW</span>`; }).join('')}<button class="btn sm" onclick="applyBatchReceiptKw('${batchId}')">적용</button></div>
+          </details>
         </div>
         ${body}
       </div>
@@ -15040,6 +15085,7 @@ function printReceipt(id, rtOverride){
         <div class="r-toolbar no-print">
           <span class="r-toolbar-title">인수증 미리보기 · ${escR(g.id)}${rtOverride? ' (상차대기 예정본)':''}</span>
           <div class="btn-row" style="justify-content:flex-end;">
+            ${receiptKwToolHtml(g, rt)}
             <button class="btn sm primary" onclick="printReceiptNow('${g.id}')">🖨 인쇄하기</button>
             <button class="btn sm" onclick="downloadReceiptFile('${g.id}')">인쇄용 파일 다운로드</button>
             <button class="btn sm" onclick="sendShareSms('${g.id}')">📱 문자로 보내기</button>
@@ -15066,7 +15112,7 @@ function receiptTextSummary(g, rtIn){
     `도착일: ${dow(rt.outDate)||'-'}`,
     `도착시간: ${rt.arriveTime||'-'}`,
     `거래처명: ${rt.customer||'-'}`,
-    `품목: ${receiptItemLabel(g)} (${g.id}) ${rt.voltage? `· ${rt.voltage}`:''} ${rt.qty? `· ${rt.qty}대`:''}`,
+    `품목: ${receiptItemLabel(g, rt, true)} (${g.id}) ${rt.voltage? `· ${rt.voltage}`:''} ${rt.qty? `· ${rt.qty}대`:''}`,
     `현장주소: ${addrFull||'-'}`,
     `담당자: ${rt.manager||'-'} ${rt.phone? `(${rt.phone})`:''}`,
     (rt.fuelRequested!=null || rt.fuelActual!=null) ? `연료: 요청 ${rt.fuelRequested!=null?rt.fuelRequested:'-'}L / 주입 ${rt.fuelActual!=null?rt.fuelActual:'-'}L` : null,
@@ -15679,7 +15725,7 @@ async function submitInFinish(id, isTransfer, vals){
   const newRentalId = uid();
   DB.rentals.push({
     id: newRentalId, genId: g.id, customer: rt.customer, manager: rt.manager, phone: rt.phone,
-    site: rt.site, address: rt.address, supplies: rt.supplies, suppliesItems: rt.suppliesItems||[], suppliesCustom: rt.suppliesCustom||'', suppliesRecovered, suppliesNote, fuelRequested: rt.fuelRequested, fuelActual: rt.fuelActual, usageDays: rt.usageDays, loadDate: rt.loadDate, arriveTime: rt.arriveTime, freightBearer: rt.freightBearer, note: combinedNote,
+    site: rt.site, address: rt.address, supplies: rt.supplies, suppliesItems: rt.suppliesItems||[], suppliesCustom: rt.suppliesCustom||'', suppliesRecovered, suppliesNote, fuelRequested: rt.fuelRequested, fuelActual: rt.fuelActual, receiptKw: rt.receiptKw||null, usageDays: rt.usageDays, loadDate: rt.loadDate, arriveTime: rt.arriveTime, freightBearer: rt.freightBearer, note: combinedNote,
     outDate: rentalOutDateFallback(rt), inDate, startHours: rt.startHours, endHours,
     usedHours: endHours!=null ? endHours - rt.startHours : null,
     voltage, outProcessedBy: rt.outProcessedBy||null, loadConfirmedBy: rt.loadConfirmedBy||null, inProcessedBy: DB.currentUserName||null, inProcessedAt: nowDateTimeStr(),
@@ -17001,7 +17047,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09d';
+const APP_BUILD = '2026-12-09e';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
