@@ -807,7 +807,6 @@ function renderQuickModeUI(){
       <button type="button" onclick="renderQmReservationList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#8A6D00;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:20px;">⏳ 출고대기 리스트 보기</button>
       <button type="button" onclick="renderQmMaintList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#00796B;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:20px;">🔧 정비관리 (출장용)</button>
       <button type="button" onclick="renderQuickModeTextChoice()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#2C4A66;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">📝 문자 등록하기 (출고/철수)</button>
-      <button type="button" onclick="renderQuickModeReserveUI()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#8A5A00;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">📝 출고예약 등록</button>
       <button type="button" onclick="openSupplyOnlyList(true)" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#1E8E8E;color:#fff;border:none;border-radius:14px;cursor:pointer;">📦 부자재만 출고 / 회수</button>
       <div id="qm-install-status" style="margin-top:10px;"></div>
     </div>
@@ -8628,7 +8627,7 @@ function renderManualTab(){
       ['⏳ 출고대기 리스트 보기', '지금 출고대기 중인 건을 출고일 순서로 보여줍니다. 발전기가 아직 안 정해졌으면 "🔧 발전기 배정"으로 지금 입고 상태인 발전기 중에서 바로 골라 배정할 수 있고, 이미 배정되어 있으면 "🚚 상차완료"로 실제 싣고 나갈 때 사무실 프로그램과 똑같이 처리할 수 있습니다(연료 넣기로 되어 있으면 확인 체크 필요). "내용보기/수정"으로 거래처·주소·전압·연료·부자재 등 등록된 내용을 언제든 고칠 수 있고, "출고취소/예약취소"로 건 자체를 지울 수 있습니다. 여기서 한 처리는 모두 사무실 화면에 실시간으로 반영됩니다.'],
       ['📝 문자 등록하기 (출고/철수)', '위에서 "📤 출고"/"🔻 철수"를 선택한 뒤, 문자 앱에서 오더 내용을 복사해 "📋 복사한 문자 붙여넣기"를 누르면 바로 채워집니다. "등록하기"를 누르면 출고는 사무실 [출고 대기] 화면 상단 "📩 문자오더 원문" 카드로, 철수는 [출고중] 화면 상단 철수요청 카드로 곧바로 올라갑니다.'],
       ['등록 후 문자로도 보내기', '등록하기 버튼 위 체크박스입니다. 체크한 채로 등록하면, 등록이 끝난 뒤 스마트폰 문자 앱이 내용이 채워진 채로 자동으로 열립니다. 받는 사람(또는 단체문자 그룹)은 문자 앱에서 직접 선택해서 보내야 하며, 자동으로 전송되지는 않습니다.'],
-      ['📝 출고예약 등록', '문자 없이 거래처 정보를 직접 입력해서 출고예약을 등록할 수 있는 화면으로 이동합니다.'],
+      ['🚚 배차운임', '첫 화면 위쪽(공지사항·일정표 옆) 버튼입니다. 정사장님(화물배차) 문자로 쌓인 운임을 시·군별로 묶어 건수와 금액 범위를 보여주고, 누르면 날짜·톤수·투입/철수·금액이 나옵니다. 지역 이름으로 검색할 수 있어 견적 낼 때 참고하면 됩니다.'],
       ['📨 최근 내가 등록한 내역', '각 화면 하단에 최근 본인이 등록한 문자오더·철수요청 목록이 표시되어, 방금 등록한 내용이 잘 들어갔는지 바로 확인할 수 있습니다.']
     ])}
 
@@ -17529,7 +17528,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10k';
+const APP_BUILD = '2026-12-10l';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
