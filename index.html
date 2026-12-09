@@ -4532,7 +4532,7 @@ function suppliesListHtml(items, custom, fallbackText){
   if(rows.length===0) return `<div class="muted" style="font-size:13px;">없음</div>`;
   return `<ul style="margin:4px 0 0;padding-left:18px;font-size:13px;">${rows.map(r=>`<li>${r}</li>`).join('')}</ul>`;
 }
-// 출고대기 표: 부자재·비고 내용을 버튼 대신 칸 안에 바로 보여줍니다 (길면 4줄까지, 누르면 전체 보기)
+// 출고대기 표: 부자재·비고 내용을 버튼 대신 칸 안에 바로 보여줍니다 (적은 그대로 줄바꿈 유지, 누르면 팝업)
 function suppliesTextList(items, custom, fallbackText){
   const rows = [];
   (items||[]).forEach(it=>{ if(it && it.name) rows.push(`${it.name} x${it.qty||1}`); });
@@ -4541,11 +4541,13 @@ function suppliesTextList(items, custom, fallbackText){
   return rows;
 }
 function resInfoCellHtml(r){
-  const clamp = 'display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;';
+  const clamp = 'display:block;';
   const box = (label, color, bg, text, onclick)=>`<div onclick="${onclick}" title="누르면 전체 보기" style="cursor:pointer;text-align:left;font-size:11.5px;line-height:1.35;border:1px solid ${color};background:${bg};border-radius:6px;padding:3px 6px;margin-top:3px;"><span style="font-weight:800;color:${color};">${label}</span> <span style="white-space:pre-wrap;word-break:break-all;${clamp}">${escR(text)}</span></div>`;
-  const sup = suppliesTextList(r.suppliesItems, r.suppliesCustom, r.supplies);
+  // 출고할 때 적은 그대로(줄바꿈 포함) 보여줍니다.
+  const supRaw = String(r.supplies||'').trim();
+  const supText = supRaw || suppliesTextList(r.suppliesItems, r.suppliesCustom, '').join('\n');
   const parts = [];
-  if(sup.length) parts.push(box('부자재','var(--danger)','#FFF5F5', sup.join(', '), `showSuppliesModal('${r.id}')`));
+  if(supText) parts.push(box('부자재','var(--danger)','#FFF5F5', supText, `showSuppliesModal('${r.id}')`));
   if(r.note && r.note.trim()) parts.push(box('비고','var(--primary-dark)','var(--primary-tint)', r.note.trim(), `showNoteModal('${r.id}')`));
   return `<div style="min-width:150px;max-width:230px;">${parts.length? parts.join('') : '<span class="muted">부자재없음</span>'}</div>`;
 }
@@ -8558,8 +8560,8 @@ function renderManualTab(){
       ['출고 취소 / 예약 취소', '해당 건을 취소하고 목록에서 제거합니다.'],
       ['입금 확인', '🚨 미입금 출고로 등록된 건에서, 입금이 확인되면 눌러서 표시를 해제합니다.'],
       ['전압변경 표시', '출고 전압이 발전기 기존 셋팅전압과 다르면 빨간 글씨로 뜹니다. 그 아래 "✓ 설정완료" 버튼을 누르면 발전기에서 실제로 전압을 바꾸셨는지 확인한 뒤 셋팅전압이 업데이트되고 정비이력에도 자동으로 기록됩니다.'],
-      ['부자재 · 비고', '출고대기 표의 "부자재·비고" 칸에 출고할 때 적은 부자재와 비고 내용이 바로 보입니다 (길면 4줄까지만 보이고, 누르면 전체 내용이 팝업으로 뜹니다). 비고는 우리끼리 보는 내용이라 인수증·인수증 문자에는 나오지 않습니다. (예전 "메모" 칸은 없앴고, 메모에 적혀 있던 내용은 비고로 옮겼습니다)'],
-      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처·전압·도착일시(오늘/내일/며칠 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다.'],
+      ['부자재 · 비고', '출고대기 표의 "부자재·비고" 칸에 출고할 때 적은 부자재와 비고 내용이 바로 보입니다 (출고할 때 줄을 바꿔 적었으면 그대로 줄이 바뀌어 보이고, 누르면 팝업으로도 볼 수 있습니다). 비고는 우리끼리 보는 내용이라 인수증·인수증 문자에는 나오지 않습니다. (예전 "메모" 칸은 없앴고, 메모에 적혀 있던 내용은 비고로 옮겼습니다)'],
+      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다.'],
       ['📥 상차·입고 예정 안내 팝업', '이름을 선택해 접속(로그인)할 때마다 오늘/내일 상차할 목록과 오늘/내일 입고예정 목록을 함께 팝업으로 보여줍니다 (모든 사용자, 접속할 때마다 매번). 오늘·내일 상차·입고가 전부 없으면 팝업 자체가 뜨지 않습니다. 또한 다른 사람이 출고하기에서 상차대기 건을 새로 등록하면, 약 2분 이내에 등록한 사람을 제외한 나머지 팀원들에게 이 팝업이 자동으로 뜹니다 (등록한 사람 본인에게는 뜨지 않습니다). 팝업 안 상차 내용은 [출고대기] 탭, 입고예정 내용은 [출고중] 탭과 동일하며 누구나 볼 수 있습니다.']
     ])}
 
@@ -12499,8 +12501,11 @@ function parseSmsOrderText(text, baseTs){
   const restore = s=>s.split(DOT).join('.').split(COMMA).join(',');
   const pieces = protectedText.split(/[\n,]+|\.+/).map(l=>restore(l).trim()).filter(Boolean);
 
-  const phoneRe = /01[0-9][-\s]?\d{3,4}[-\s]?\d{4}/;
-  const capacityRe = /\d+(\.\d+)?\s*(키로|kw)/i;
+  // 휴대폰뿐 아니라 070·지역번호(02·031 등)도 인식합니다. "010-253-08898"처럼 하이픈 위치가 틀려도 숫자만 맞으면 잡습니다.
+  const phoneRe = /01[0-9][-\s]?\d{3,4}[-\s]?\d{4}|01[0-9][-\s]?\d{3}[-\s]?\d{5}|0(?:70|2|[3-6][1-5])[-\s]?\d{3,4}[-\s]?\d{4}/;
+  const capacityRe = /\d+(\.\d+)?\s*(\(\s*\d+\s*\))?\s*(키로|kw)/i; // "150(200)키로"도 용량 줄로 인식
+  // "50키로220"처럼 '볼트' 없이 용량 바로 뒤에 붙은 전압
+  const voltageAfterKwRe = /(?:키로|kw)\s*(?:\(\s*[^)]*\))?\s*(220|380|400|420|440|460|480|500)(?!\d)/i;
   const voltageRe = /(\d{2,4})\s*볼트|\b(\d{2,4})\s*v\b/i;
   const addressRe = /(시|도|군|구|읍|면|동|리|로|길)[\s]*\d|산\s*\d|(^|\s)[가-힣]{2,}(시|도|군|구|읍|면|동|리)(\s|$)/;
   const usageDaysRe = /(\d{1,3})\s*일\s*간?\s*사용|사용\s*(\d{1,3})\s*일/;
@@ -12514,20 +12519,28 @@ function parseSmsOrderText(text, baseTs){
   const payRe = /^(착불|선불|현불|현금|계산서|카드)/;
   const requestRe = /(주세요|바랍니다|부탁|해서|같이|요$)/;
   // 날짜/시간이 들어있는 조각 ("27일", "10월 1일(목)", "오후5시투입", "내일 9시 도착")
-  const arrivalRe = /도착|상차|투입|오늘|내일|모레|\d{1,2}\s*월\s*\d{1,2}\s*일|^\d{1,2}\s*일\s*(\([^)]*\))?$|^(오전|오후|아침|저녁)?\s*\d{1,2}\s*시/;
-  const titleAlt = '지점장|본부장|소장|이사|사장|대리|과장|부장|실장|팀장|기사|대표|주임|차장|반장|관리자|계장|국장|원장|매니저|매니져|제작팀|팀';
+  // "12/11(금)", "28일 토요일 1시착", "월요일 오전 9시" 같은 표현도 날짜·시간 조각으로 봅니다.
+  const slashDateRe = /(?:^|[^\d])(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/;
+  const arrivalRe = /도착|상차|투입|오늘|내일|모레|\d\s*시\s*(반|\d{1,2}\s*분)?\s*착|\d{1,2}\s*월\s*\d{1,2}\s*일|^\d{1,2}\s*\/\s*\d{1,2}|^\d{1,2}\s*일\s*(\([^)]*\))?|^[월화수목금토일]요일|^(오전|오후|아침|저녁)?\s*\d{1,2}\s*시/;
+  const titleAlt = '지점장|본부장|소장|이사|사장|대리|과장|부장|실장|팀장|기사|대표|주임|차장|반장|관리자|계장|국장|원장|매니저|매니져|제작팀|선임|책임|수석|상무|전무|감독|총무|담당자|담당|팀';
   // "정현산업종봉섭대표" → 업체 "정현산업" + 담당자 "종봉섭대표", "씨앤오 정윤석부장님" → "씨앤오" + "정윤석부장님"
   const personRe = new RegExp(`^(.*?)([가-힣]{2,3})?\\s*(${titleAlt})\\s*(님)?$`);
+  // 띄어쓰기가 있으면 그 자리를 우선 경계로 봅니다 ("미래수문 소장님" → 업체 "미래수문" + "소장님", 예전엔 "미"+"래수문소장님"으로 잘림)
+  const personSpaceRe = new RegExp(`^(.+?)\\s+([가-힣]{2,3})?\\s*(${titleAlt})\\s*(님)?$`);
   const splitCompanyPerson = s=>{
-    const m = s.match(personRe);
+    const m = s.match(personSpaceRe) || s.match(personRe);
     if(!m) return null;
-    return {company: m[1].trim(), person: `${m[2]||''}${m[3]}${m[4]||''}`};
+    let company = m[1].trim(), name = m[2]||'';
+    // "김희동 이사님", "최준모 매니저님"처럼 앞부분이 사람 이름(한글 2~3자)뿐이면 업체가 아니라 이름입니다.
+    if(!name && /^[가-힣]{2,3}$/.test(company)){ name = company; company = ''; }
+    return {company, person: `${name}${m[3]}${m[4]||''}`};
   };
 
   const leftover = []; // {text, pos}
   const noteParts = [];
   const arrivalParts = [];
-  let managerPos = -1, customerFromManager = '';
+  let managerPos = -1, customerFromManager = '', customerFromManagerPos = -1;
+  const addressPos = [];
   let isLoadDateHint = false; // "상차"라고만 되어 있으면(도착 언급 없이) 그 날짜 자체가 상차일이라 -1일 계산을 안 합니다.
 
   const fillerRe = /\s*(입니다|이에요|예요|이요|요)\s*$/;
@@ -12539,6 +12552,8 @@ function parseSmsOrderText(text, baseTs){
     if(/^제목\s/.test(l)) return; // "제목 100kw 208볼트 3" 같은 제목 줄은 아래 본문과 중복이라 건너뜁니다
     const vm = l.match(voltageRe);
     if(vm && !result.voltage) result.voltage = `${vm[1]||vm[2]}V`;
+    const vk = !vm && l.match(voltageAfterKwRe);
+    if(vk && !result.voltage) result.voltage = `${vk[1]}V`;
     // "*연료 20리터"처럼 별표가 붙어도 연료 줄이면 연료 정보로 인식합니다.
     const fpm0 = l.match(fuelParenRe);
     if(fpm0){ result.fuelRequested = Number(fpm0[1]); result.fuelActual = Number(fpm0[2]); return; }
@@ -12548,6 +12563,9 @@ function parseSmsOrderText(text, baseTs){
     if(capacityRe.test(l)){
       const um0 = l.match(usageDaysRe);
       if(um0) result.usageDays = um0[1] || um0[2];
+      // "120kw 380볼트 *2대* 12/11(금)오후 도착"처럼 용량 줄에 날짜가 같이 있으면 용량·전압·수량을 떼고 나머지를 다시 처리합니다.
+      const restCap = l.replace(capacityRe,' ').replace(voltageRe,' ').replace(/\*?\s*\d+\s*대\s*\*?/g,' ').replace(/\s+/g,' ').trim();
+      if(restCap && arrivalRe.test(restCap)) processPiece(restCap, pos);
       return;
     }
     if(l.startsWith('*')){ noteParts.push(l.slice(1).trim()); return; }
@@ -12563,7 +12581,11 @@ function parseSmsOrderText(text, baseTs){
       if(managerPos<0) managerPos = pos;
       if(rest){
         const sp = splitCompanyPerson(rest);
-        if(sp){ result.manager = sp.person; if(sp.company) customerFromManager = sp.company; }
+        if(sp && sp.company && (arrivalRe.test(sp.company) || addressRe.test(sp.company))){
+          // "7일 11시도착 송도…544(…)김준성차장01058…"처럼 담당자 앞이 업체명이 아니라 날짜·주소면 그 부분은 다시 처리합니다.
+          result.manager = sp.person; processPiece(sp.company, pos);
+        }
+        else if(sp){ result.manager = sp.person; if(sp.company){ customerFromManager = sp.company; customerFromManagerPos = pos; } }
         else if(/^[가-힣]{2,4}$/.test(rest) && !result.manager){ result.manager = rest; } // "이승민01083288104"처럼 직함 없이 이름+번호
         else { managerPos = -1; processPiece(rest, pos); } // 담당자가 아니면(날짜·주소 등) 다시 처리
       }
@@ -12586,7 +12608,24 @@ function parseSmsOrderText(text, baseTs){
     if(qtyOnlyRe.test(l) || (supplyRe.test(l) && l.length<40)){ noteParts.push(l); return; }
     // "2시간대기후철수"처럼 대기시간을 설명하는 조각은 거래처명이 아니라 비고로 보내야 합니다.
     if(/\d+\s*시간.*(대기|후|뒤)/.test(l)){ noteParts.push(l); return; }
-    if(addressRe.test(l)){ l = l.replace(/^(현장\s*)?(주소|위치)\s*[:：]?\s*/, '').trim(); result.address = result.address ? result.address+' '+l : l; return; }
+    // "김희동 이사님"처럼 이름+직급만 있는 줄은 이름 끝 글자(동·리 등) 때문에 주소로 잘못 가지 않게 먼저 담당자 후보로 둡니다.
+    if(!/\d/.test(l) && l.length<=20 && splitCompanyPerson(l)){ leftover.push({text:l.replace(fillerRe,'').trim(), pos}); return; }
+    if(addressRe.test(l)){
+      l = l.replace(/^(현장\s*)?(주소|위치)\s*[:：]?\s*/, '').trim();
+      // "송도국제도시 …신축공사: 인천광역시 연수구 …" → 앞은 현장명, 뒤가 주소
+      const cm = l.match(/^(.+?)\s*[:：]\s*(.+)$/);
+      if(cm && addressRe.test(cm[2]) && /^[가-힣]+(특별시|광역시|특별자치시|특별자치도|도|시|군)\s/.test(cm[2])){ leftover.push({text:cm[1].trim(), pos}); l = cm[2].trim(); }
+      // "옥천군 … 225-2 송암한방병원 임성철소장님" → 주소 + 업체 + 담당자가 한 줄에 붙은 경우
+      const pm2 = l.match(new RegExp(`^(.*\\d[\\d-]*(?:번지)?)\\s+(\\S.*?)\\s*([가-힣]{2,3})(${titleAlt})(님)?$`));
+      if(pm2 && !result.manager){
+        result.manager = `${pm2[3]}${pm2[4]}${pm2[5]||''}`;
+        if(managerPos<0) managerPos = pos;
+        if(pm2[2].trim()){ customerFromManager = customerFromManager || pm2[2].trim(); customerFromManagerPos = pos; }
+        l = pm2[1].trim();
+      }
+      addressPos.push(pos);
+      result.address = result.address ? result.address+' '+l : l; return;
+    }
     if(vm) return; // 전압만 있고 다른 정보가 없는 조각(예: "380볼트")은 업체명 후보에서 제외합니다.
     if(requestRe.test(l) && l.length>=8){ noteParts.push(l); return; } // "군산거하고 같이 한차로 해주세요"
     l = l.replace(fillerRe,'').trim();
@@ -12610,9 +12649,22 @@ function parseSmsOrderText(text, baseTs){
   }
 
   // 업체명: ① 담당자 앞에 붙은 회사명("씨앤오 정윤석부장님"의 "씨앤오") ② 담당자 바로 앞 조각 ③ 첫 번째 남은 조각
+  // "안산.단원구신길동199-7"처럼 주소 바로 앞 조각이 시/군 이름뿐이면 주소 앞에 붙입니다.
+  const REGION_NAMES = '서울|인천|부산|대구|대전|광주|울산|세종|수원|화성|평택|오산|용인|이천|안성|안산|시흥|부천|광명|안양|군포|의왕|과천|성남|하남|여주|김포|파주|고양|일산|의정부|양주|포천|남양주|구리|가평|양평|천안|아산|당진|서산|홍성|예산|공주|논산|보령|청주|충주|진천|음성|증평|괴산|제천|단양|옥천|영동|보은|원주|춘천|강릉|정선|태백|삼척|동해|속초|전주|군산|익산|목포|여수|순천|광양|함평|경산|구미|포항|창원|김해|상주|문경|예천|영주|안동';
+  if(addressPos.length){
+    const firstAddr = Math.min(...addressPos);
+    const ri = leftover.findIndex(x=>x.pos===firstAddr-1 && new RegExp(`^(${REGION_NAMES})(시|군)?$`).test(x.text));
+    if(ri>=0){ const rn = leftover[ri].text; result.address = (/(시|군)$/.test(rn)? rn : rn+'시')+' '+result.address; leftover.splice(ri,1); }
+  }
   let custIdx = -1;
   if(customerFromManager){
-    result.customer = customerFromManager;
+    // "윤익건설 ⏎ 아산배수관문 소장"처럼 담당자 줄 바로 위에 업체명이 따로 있으면 그게 업체이고, 담당자 줄 앞부분은 현장명으로 봅니다.
+    const bi = leftover.findIndex(x=>x.pos===customerFromManagerPos-1);
+    if(bi>=0 && !addressPos.includes(customerFromManagerPos)){
+      custIdx = bi;
+      result.customer = leftover[custIdx].text;
+      leftover.push({text:customerFromManager, pos:customerFromManagerPos});
+    } else result.customer = customerFromManager;
   } else if(leftover.length){
     if(managerPos>=0){
       for(let i=leftover.length-1;i>=0;i--){ if(leftover[i].pos < managerPos){ custIdx = i; break; } }
@@ -12624,6 +12676,11 @@ function parseSmsOrderText(text, baseTs){
   const siteParts = leftover.filter((x,i)=>i!==custIdx).map(x=>x.text);
   if(siteParts.length){
     result.address = result.address ? `${result.address} (${siteParts.join(' ')})` : siteParts.join(' ');
+  }
+  // 업체명을 못 찾았는데 주소 끝에 상호가 붙어 있으면("…28-35 힐티코리아 이노베이션센터") 그 첫 단어를 업체로 씁니다.
+  if(!result.customer && result.address){
+    const tm2 = result.address.match(/\d[\d-]*(?:번지|호)?\s+([^\s()]{2,})/);
+    if(tm2 && !addressRe.test(tm2[1]) && !/^(\d|번길|번지|층|호)/.test(tm2[1])) result.customer = tm2[1];
   }
   result.note = noteParts.join(', ');
 
@@ -12639,22 +12696,29 @@ function parseSmsOrderText(text, baseTs){
         if(!ampm) ampm = (hour>=7 && hour<=12) ? '오전' : '오후';
         const minute = tm[3]==='반' ? 30 : (tm[4]? Number(tm[4]) : 0);
         result.arriveTime = minute>0 ? `${ampm} ${hour}시 ${minute}분` : `${ampm} ${hour}시`;
-      } else if(/오전\s*중/.test(arrivalLine)) result.arriveTime = '오전중';
-      else if(/오후\s*중/.test(arrivalLine)) result.arriveTime = '오후중';
+      } else if(/오전\s*중|오전\s*(도착|투입)|오전$/.test(arrivalLine)) result.arriveTime = '오전중';
+      else if(/오후\s*중|오후\s*(도착|투입)|오후$/.test(arrivalLine)) result.arriveTime = '오후중';
     }
-    const md = arrivalLine.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    const md = arrivalLine.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || arrivalLine.match(slashDateRe); // "12/11(금)"도 월/일로
     // 날짜 숫자("7일", "10월 8일")가 있으면 그게 우선입니다. ("차량인적사항 오늘통보"의 '오늘'을 도착일로 잘못 보던 문제)
-    const hasDayNum = /(\d{1,2})\s*일/.test(arrivalLine);
+    const hasDayNum = /(\d{1,2})\s*일(?!\s*요일)/.test(arrivalLine) || slashDateRe.test(arrivalLine);
+    const wdm = arrivalLine.match(/([월화수목금토일])요일/);
     if(!md && !hasDayNum && (arrivalLine.includes('오늘') || arrivalLine.includes('지금'))) result.outDate = toLocalDateStr(baseDay);
     else if(!md && !hasDayNum && arrivalLine.includes('모레')){ const d = new Date(baseDay); d.setDate(d.getDate()+2); result.outDate = toLocalDateStr(d); }
     else if(!md && !hasDayNum && arrivalLine.includes('내일')){ const d = new Date(baseDay); d.setDate(d.getDate()+1); result.outDate = toLocalDateStr(d); }
+    else if(!md && !hasDayNum && wdm){
+      // 날짜 없이 "월요일"만 있으면 문자 온 날 이후 처음 오는 그 요일 (오늘과 같은 요일이면 다음 주)
+      const want = '일월화수목금토'.indexOf(wdm[1]); const d = new Date(baseDay);
+      do{ d.setDate(d.getDate()+1); }while(d.getDay()!==want);
+      result.outDate = toLocalDateStr(d);
+    }
     else if(md){
       // "9월28일", "10월 1일(목)"처럼 월이 있으면 그 월을 그대로 씁니다. 두 달 넘게 지난 날짜면 내년으로 봅니다.
       let d = new Date(baseDay.getFullYear(), Number(md[1])-1, Number(md[2]));
       if(d < new Date(baseDay.getFullYear(), baseDay.getMonth()-2, baseDay.getDate())) d = new Date(baseDay.getFullYear()+1, Number(md[1])-1, Number(md[2]));
       result.outDate = toLocalDateStr(d);
     } else {
-      const dm = arrivalLine.match(/(\d{1,2})\s*일/);
+      const dm = arrivalLine.match(/(\d{1,2})\s*일(?!\s*요일)/);
       if(dm){
         const day = Number(dm[1]);
         let d = new Date(baseDay.getFullYear(), baseDay.getMonth(), day);
@@ -17083,7 +17147,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09l';
+const APP_BUILD = '2026-12-09m';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
