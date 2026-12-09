@@ -4532,7 +4532,7 @@ function suppliesListHtml(items, custom, fallbackText){
   if(rows.length===0) return `<div class="muted" style="font-size:13px;">없음</div>`;
   return `<ul style="margin:4px 0 0;padding-left:18px;font-size:13px;">${rows.map(r=>`<li>${r}</li>`).join('')}</ul>`;
 }
-// 출고대기 표: 부자재·비고·메모 내용을 버튼 대신 칸 안에 바로 보여줍니다 (길면 4줄까지, 누르면 전체 보기)
+// 출고대기 표: 부자재·비고 내용을 버튼 대신 칸 안에 바로 보여줍니다 (길면 4줄까지, 누르면 전체 보기)
 function suppliesTextList(items, custom, fallbackText){
   const rows = [];
   (items||[]).forEach(it=>{ if(it && it.name) rows.push(`${it.name} x${it.qty||1}`); });
@@ -4547,7 +4547,6 @@ function resInfoCellHtml(r){
   const parts = [];
   if(sup.length) parts.push(box('부자재','var(--danger)','#FFF5F5', sup.join(', '), `showSuppliesModal('${r.id}')`));
   if(r.note && r.note.trim()) parts.push(box('비고','var(--primary-dark)','var(--primary-tint)', r.note.trim(), `showNoteModal('${r.id}')`));
-  if(r.paymentNote && String(r.paymentNote).trim()) parts.push(box('메모','#6A3FA0','#F4EEFB', String(r.paymentNote).trim(), `showMemoModal('${r.id}')`));
   return `<div style="min-width:150px;max-width:230px;">${parts.length? parts.join('') : '<span class="muted">부자재없음</span>'}</div>`;
 }
 function getSupplySelections(prefix){
@@ -5782,7 +5781,6 @@ function renderOutList(){
         ${rt.freightBearer? `<div class="muted" style="font-size:11px;">배차: ${rt.freightBearer}</div>`:''}
         ${rt.note? `<div class="muted" style="font-size:11px;">비고: ${rt.note}</div>`:''}
         ${rt.smsOrder? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;margin-top:4px;" onclick="showSmsOrderForGen('${g.id}')">📩 출고오더확인</button>`:''}
-        ${(rt.paymentNote && String(rt.paymentNote).trim())? `<button class="btn sm" style="color:#6A3FA0;font-weight:700;border-color:#6A3FA0;background:#F4EEFB;margin-top:4px;margin-left:4px;" onclick="showMemoForGen('${g.id}')">메모확인</button>`:''}
         ${matchedReq? `<button class="btn sm" style="color:#B23A34;font-weight:700;border-color:#B23A34;background:#FBEAEA;margin-top:4px;margin-left:4px;" onclick="viewMatchedReturnRequest('${g.id}','${matchedReq.id}')">🔻 철수오더확인${returnReqNumMap[matchedReq.id]? ` #${returnReqNumMap[matchedReq.id]}`:''}</button>`:''}
       </td>
       <td class="muted">${dow(rt.outDate)||'-'}</td>
@@ -8560,8 +8558,7 @@ function renderManualTab(){
       ['출고 취소 / 예약 취소', '해당 건을 취소하고 목록에서 제거합니다.'],
       ['입금 확인', '🚨 미입금 출고로 등록된 건에서, 입금이 확인되면 눌러서 표시를 해제합니다.'],
       ['전압변경 표시', '출고 전압이 발전기 기존 셋팅전압과 다르면 빨간 글씨로 뜹니다. 그 아래 "✓ 설정완료" 버튼을 누르면 발전기에서 실제로 전압을 바꾸셨는지 확인한 뒤 셋팅전압이 업데이트되고 정비이력에도 자동으로 기록됩니다.'],
-      ['부자재확인', '출고시 선택한 부자재 목록만 간단히 팝업으로 보여줍니다 (비고확인과 같은 형식 — 내용만 표시, 닫기 버튼만 있음). 부자재가 없으면 "부자재없음"으로 표시됩니다.'],
-      ['비고확인', '출고하기에서 비고란에 내용을 적어두면 부자재확인 버튼 바로 아래에 파란색 버튼으로 "비고확인"이 뜹니다 (부자재확인과 같은 크기·모양). 클릭하면 비고 내용만 바로 보여줍니다. 비고가 없으면 표시되지 않습니다.'],
+      ['부자재 · 비고', '출고대기 표의 "부자재·비고" 칸에 출고할 때 적은 부자재와 비고 내용이 바로 보입니다 (길면 4줄까지만 보이고, 누르면 전체 내용이 팝업으로 뜹니다). 비고는 우리끼리 보는 내용이라 인수증·인수증 문자에는 나오지 않습니다. (예전 "메모" 칸은 없앴고, 메모에 적혀 있던 내용은 비고로 옮겼습니다)'],
       ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처·전압·도착일시(오늘/내일/며칠 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다.'],
       ['📥 상차·입고 예정 안내 팝업', '이름을 선택해 접속(로그인)할 때마다 오늘/내일 상차할 목록과 오늘/내일 입고예정 목록을 함께 팝업으로 보여줍니다 (모든 사용자, 접속할 때마다 매번). 오늘·내일 상차·입고가 전부 없으면 팝업 자체가 뜨지 않습니다. 또한 다른 사람이 출고하기에서 상차대기 건을 새로 등록하면, 약 2분 이내에 등록한 사람을 제외한 나머지 팀원들에게 이 팝업이 자동으로 뜹니다 (등록한 사람 본인에게는 뜨지 않습니다). 팝업 안 상차 내용은 [출고대기] 탭, 입고예정 내용은 [출고중] 탭과 동일하며 누구나 볼 수 있습니다.']
     ])}
@@ -11947,7 +11944,7 @@ function renderReserveTab(){
     </div>
     ${list.length===0? `<div class="empty" style="margin-top:12px;">등록된 출고 대기가 없습니다.</div>` : `
     <div class="table-scroll" style="margin-top:12px;"><table>
-      <thead><tr><th>번호</th><th style="min-width:190px;">모델</th><th>출고요청</th><th>거래처/현장</th><th>상차일</th><th>도착일</th><th>도착시간</th><th>배차</th><th>전압</th><th>주입연료</th><th>부자재·비고·메모</th><th>사용일수</th><th></th></tr></thead>
+      <thead><tr><th>번호</th><th style="min-width:190px;">모델</th><th>출고요청</th><th>거래처/현장</th><th>상차일</th><th>도착일</th><th>도착시간</th><th>배차</th><th>전압</th><th>주입연료</th><th>부자재·비고</th><th>사용일수</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`}
   `;
@@ -13109,9 +13106,7 @@ function openReserveNoGenModal(resId, draft){
             </div>
           </div>
         </div>
-        <div class="field" style="flex:3 1 320px;min-width:0;">
-          <textarea id="f-rsv-payment-note" placeholder="📝 메모 (인수증에 안 나옴)" title="메모 - 인수증에는 나오지 않습니다" style="width:100%;height:44px;min-height:44px;box-sizing:border-box;padding:11px 12px;border-radius:8px;resize:vertical;">${escR((pre&&pre.paymentNote)||'')}</textarea>
-        </div>
+        <input type="hidden" id="f-rsv-payment-note" value="">
       </div>
       ${(pre&&pre.smsOrder)? `<div class="out-row">
         <div class="field f-eq" style="flex:1 1 100%;">
@@ -13516,9 +13511,7 @@ function openOutInfoEditModal(id){
             </div>
           </div>
         </div></div>
-        <div class="field" style="flex:3 1 320px;min-width:0;"><div class="out-card">
-          <textarea id="f-oie-payment-note" placeholder="📝 메모 (인수증에 안 나옴)" title="메모 - 인수증에는 나오지 않습니다" style="width:100%;height:44px;min-height:44px;box-sizing:border-box;padding:11px 12px;border-radius:8px;resize:vertical;">${escR(rt.paymentNote||'')}</textarea>
-        </div></div>
+        <input type="hidden" id="f-oie-payment-note" value="">
       </div>
       <div id="f-err" class="err" style="display:none;"></div>
       <div class="modal-actions" style="justify-content:center;">
@@ -13917,9 +13910,7 @@ function openOutModal(id, reservationId){
             </div>
           </div>
         </div>
-        <div class="field" style="flex:3 1 320px;min-width:0;">
-          <textarea id="f-payment-note" placeholder="📝 메모 (인수증에 안 나옴)" title="메모 - 인수증에는 나오지 않습니다" style="width:100%;height:44px;min-height:44px;box-sizing:border-box;padding:11px 12px;border-radius:8px;resize:vertical;">${escR(res&&res.paymentNote||'')}</textarea>
-        </div>
+        <input type="hidden" id="f-payment-note" value="">
       </div>
       <div id="f-err" class="err" style="display:none;"></div>
       <div class="modal-actions" style="justify-content:center;">
@@ -14769,7 +14760,6 @@ function receiptCopyHtml(g, copyLabel, rtIn){
       <div class="r-half">담당자 성명&nbsp;&nbsp;<span class="r-fill" style="font-weight:700;">${escR(rt.manager)}</span></div>
       <div class="r-half">연락처&nbsp;&nbsp;<span class="r-fill" style="font-weight:700;">${escR(formatPhoneNumber(rt.phone))}</span></div>
     </div>
-    ${rt.note? `<div class="r-row"><div class="r-full">비고&nbsp;&nbsp;<span class="r-fill wide">${escR(rt.note)}</span></div></div>`:''}
     <div class="r-confirm-text">상기 물품을 정히 인수 하였음을 확인 합니다.</div>
     <div class="r-sign-row"><span class="r-sign-label">서명</span></div>
     <div class="r-footer">${(()=>{ const ci=DB.companyInfo||{}; const parts=[ci.name||'해성발전기']; if(ci.address) parts.push(ci.address); if(ci.phone) parts.push(`T. ${ci.phone}`); if(ci.mobile) parts.push(`H.P ${ci.mobile}`); return escR(parts.join(' ｜ ')); })()}</div>
@@ -14811,7 +14801,6 @@ function receiptCopyHtmlBatch(items, copyLabel, rt){
       <div class="r-half">담당자 성명&nbsp;&nbsp;<span class="r-fill" style="font-weight:700;">${escR(rt.manager)}</span></div>
       <div class="r-half">연락처&nbsp;&nbsp;<span class="r-fill" style="font-weight:700;">${escR(formatPhoneNumber(rt.phone))}</span></div>
     </div>
-    ${rt.note? `<div class="r-row"><div class="r-full">비고&nbsp;&nbsp;<span class="r-fill wide">${escR(rt.note)}</span></div></div>`:''}
     <div class="r-confirm-text">상기 물품(총 ${items.length}대)을 정히 인수 하였음을 확인 합니다.</div>
     <div class="r-sign-row"><span class="r-sign-label">서명</span></div>
     <div class="r-footer">${(()=>{ const ci=DB.companyInfo||{}; const parts=[ci.name||'해성발전기']; if(ci.address) parts.push(ci.address); if(ci.phone) parts.push(`T. ${ci.phone}`); if(ci.mobile) parts.push(`H.P ${ci.mobile}`); return escR(parts.join(' ｜ ')); })()}</div>
@@ -15135,8 +15124,7 @@ function receiptTextSummary(g, rtIn){
     `현장주소: ${addrFull||'-'}`,
     `담당자: ${rt.manager||'-'} ${rt.phone? `(${rt.phone})`:''}`,
     (rt.fuelRequested!=null || rt.fuelActual!=null) ? `연료: 요청 ${rt.fuelRequested!=null?rt.fuelRequested:'-'}L / 주입 ${rt.fuelActual!=null?rt.fuelActual:'-'}L` : null,
-    rt.supplies? `부자재: ${String(rt.supplies).replace(/\s*\n+\s*/g,', ')}` : `부자재: -`,
-    rt.note? `비고: ${rt.note}` : null
+    rt.supplies? `부자재: ${String(rt.supplies).replace(/\s*\n+\s*/g,', ')}` : `부자재: -`
   ].filter(Boolean).join('\n');
 }
 function openShareModal(id){
@@ -17095,7 +17083,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09i';
+const APP_BUILD = '2026-12-09k';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
