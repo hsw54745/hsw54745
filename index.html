@@ -7682,7 +7682,7 @@ async function buildFullBackupObject(){
     data: {
       gens: DB.gens, rentals: DB.rentals, maint: DB.maint, reservations: DB.reservations,
       materials: DB.materials, voltagePhotos, voltagePhotosAll, maintPhotos, technicians: DB.technicians, teamMembers: DB.teamMembers, warnThreshold: DB.warnThreshold,
-      partsStock: DB.partsStock, partsSpecs: DB.partsSpecs, partsUnit: DB.partsUnit, partsCategory: DB.partsCategory, partsSupplier: DB.partsSupplier, partsMinStock: DB.partsMinStock, partsPurchaseLog: DB.partsPurchaseLog, consumableOrders: DB.consumableOrders, orderMarks: DB.orderMarks, improvements: DB.improvements, suppliesCatalog: DB.suppliesCatalog, suppliesStock: DB.suppliesStock, modelColors: DB.modelColors, notices: DB.notices, returnRequests: DB.returnRequests, incomingSmsOrders: DB.incomingSmsOrders, calendarEvents: DB.calendarEvents, genColorOverrides: DB.genColorOverrides, cancelOutHistory: DB.cancelOutHistory, suppliesSizes: DB.suppliesSizes, suppliesSpecs: DB.suppliesSpecs, suppliesCategories: DB.suppliesCategories, customerNotes: DB.customerNotes, readMarkers: DB.readMarkers, companyInfo: DB.companyInfo, cableStock: DB.cableStock, supplyOuts: DB.supplyOuts, partStock: DB.partStock||[]
+      partsStock: DB.partsStock, partsSpecs: DB.partsSpecs, partsUnit: DB.partsUnit, partsCategory: DB.partsCategory, partsSupplier: DB.partsSupplier, partsMinStock: DB.partsMinStock, partsPurchaseLog: DB.partsPurchaseLog, consumableOrders: DB.consumableOrders, orderMarks: DB.orderMarks, improvements: DB.improvements, suppliesCatalog: DB.suppliesCatalog, suppliesStock: DB.suppliesStock, modelColors: DB.modelColors, notices: DB.notices, returnRequests: DB.returnRequests, incomingSmsOrders: DB.incomingSmsOrders, freightLog: DB.freightLog||[], calendarEvents: DB.calendarEvents, genColorOverrides: DB.genColorOverrides, cancelOutHistory: DB.cancelOutHistory, suppliesSizes: DB.suppliesSizes, suppliesSpecs: DB.suppliesSpecs, suppliesCategories: DB.suppliesCategories, customerNotes: DB.customerNotes, readMarkers: DB.readMarkers, companyInfo: DB.companyInfo, cableStock: DB.cableStock, supplyOuts: DB.supplyOuts, partStock: DB.partStock||[]
     }
   };
 }
@@ -7897,6 +7897,7 @@ function handleRestoreFile(input){
       DB.notices = d.notices || [];
       DB.returnRequests = d.returnRequests || [];
       DB.incomingSmsOrders = d.incomingSmsOrders || [];
+      if(Array.isArray(d.freightLog)){ DB.freightLog = d.freightLog; try{ storageSetChecked('gen-freight-log-v1', JSON.stringify(d.freightLog), true); }catch(e){} }
       DB.calendarEvents = d.calendarEvents || [];
       DB.genColorOverrides = d.genColorOverrides || {};
       DB.cancelOutHistory = d.cancelOutHistory || [];
@@ -8565,7 +8566,7 @@ function renderManualTab(){
       ['입금 확인', '🚨 미입금 출고로 등록된 건에서, 입금이 확인되면 눌러서 표시를 해제합니다.'],
       ['전압변경 표시', '출고 전압이 발전기 기존 셋팅전압과 다르면 빨간 글씨로 뜹니다. 그 아래 "✓ 설정완료" 버튼을 누르면 발전기에서 실제로 전압을 바꾸셨는지 확인한 뒤 셋팅전압이 업데이트되고 정비이력에도 자동으로 기록됩니다.'],
       ['부자재 · 비고', '출고대기 표의 "부자재·비고" 칸에 출고할 때 적은 부자재와 비고 내용이 바로 보입니다 (출고할 때 줄을 바꿔 적었으면 그대로 줄이 바뀌어 보이고, 누르면 팝업으로도 볼 수 있습니다). 비고는 우리끼리 보는 내용이라 인수증·인수증 문자에는 나오지 않습니다. (예전 "메모" 칸은 없앴고, 메모에 적혀 있던 내용은 비고로 옮겼습니다)'],
-      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 문자에 적힌 날짜와 요일이 실제 달력과 다르면(예: 12/8은 화요일인데 "12/8(월)") 카드와 원문 보기 창 아래에 빨간 글씨로 "⚠️ 날짜와 요일이 다름"이 뜨니, 거래처에 날짜를 한 번 더 확인하세요. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다. 사모님·이성웅 대표님이 퀵메뉴를 안 거치고 홍부장 폰으로 바로 보낸 문자도, 폰의 MacroDroid가 넘겨주면 사무실 화면이 1분마다 받아서 자동으로 등록합니다 — 용량(키로·kw)이 적힌 문자는 출고대기 문자오더 카드로, "철수·회수" 문자는 출고중 철수요청 카드로 들어가고, 용량 없는 짧은 연락("6시반도착" 등)은 등록하지 않습니다. 자동 등록된 카드는 등록자에 "(문자 자동등록)"이 붙습니다. 퀵메뉴로 이미 등록된 오더(같은 내용)는 다시 넣지 않습니다. 문자 안에 변경·연기·취소 같은 말이 있거나, 2주 안에 같은 연락처·업체로 온 이전 문자(출고대기·출고중 모두)와 날짜·도착시간·주소·전압·용량(발전기)이 다르면 카드와 새 문자오더 팝업 맨 위에 빨간 "⚠️ 변경" 표시가 붙고, 음성으로도 "변경 문자가 왔습니다"라고 알려줍니다.'],
+      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 문자에 적힌 날짜와 요일이 실제 달력과 다르면(예: 12/8은 화요일인데 "12/8(월)") 카드와 원문 보기 창 아래에 빨간 글씨로 "⚠️ 날짜와 요일이 다름"이 뜨니, 거래처에 날짜를 한 번 더 확인하세요. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다. 사모님·이성웅 대표님이 퀵메뉴를 안 거치고 홍부장 폰으로 바로 보낸 문자도, 폰의 MacroDroid가 넘겨주면 사무실 화면이 1분마다 받아서 자동으로 등록합니다 — 용량(키로·kw)이 적힌 문자는 출고대기 문자오더 카드로, "철수·회수" 문자는 출고중 철수요청 카드로 들어가고, 용량 없는 짧은 연락("6시반도착" 등)은 등록하지 않습니다. 자동 등록된 카드는 등록자에 "(문자 자동등록)"이 붙습니다. 퀵메뉴로 이미 등록된 오더(같은 내용)는 다시 넣지 않습니다. 정사장님(화물배차) 문자는 오더가 아니라 배차 운임 기록(톤수·지역·투입/철수·금액)으로 저장되고, [출고대기] 제목 옆 "🚚 배차운임" 버튼에서 지역 이름으로 찾아 최근 금액·평균을 볼 수 있습니다. 문자 안에 변경·연기·취소 같은 말이 있거나, 2주 안에 같은 연락처·업체로 온 이전 문자(출고대기·출고중 모두)와 날짜·도착시간·주소·전압·용량(발전기)이 다르면 카드와 새 문자오더 팝업 맨 위에 빨간 "⚠️ 변경" 표시가 붙고, 음성으로도 "변경 문자가 왔습니다"라고 알려줍니다.'],
       ['📥 상차·입고 예정 안내 팝업', '이름을 선택해 접속(로그인)할 때마다 오늘/내일 상차할 목록과 오늘/내일 입고예정 목록을 함께 팝업으로 보여줍니다 (모든 사용자, 접속할 때마다 매번). 오늘·내일 상차·입고가 전부 없으면 팝업 자체가 뜨지 않습니다. 또한 다른 사람이 출고하기에서 상차대기 건을 새로 등록하면, 약 2분 이내에 등록한 사람을 제외한 나머지 팀원들에게 이 팝업이 자동으로 뜹니다 (등록한 사람 본인에게는 뜨지 않습니다). 팝업 안 상차 내용은 [출고대기] 탭, 입고예정 내용은 [출고중] 탭과 동일하며 누구나 볼 수 있습니다.']
     ])}
 
@@ -11942,7 +11943,7 @@ function renderReserveTab(){
       </details>`}
     </div>`;
   return `
-    <div class="section-title">⏳ 출고 대기 <span class="cnt">${list.length}건</span>${pendingCount>0? `<span class="cnt" style="background:var(--warn-tint);color:var(--warn);border-color:var(--warn);">상차대기 ${pendingCount}건</span>`:''}${delayedCount>0? `<span class="cnt" style="background:var(--danger-tint);color:var(--danger);border-color:var(--danger);">지연 ${delayedCount}건</span>`:''}</div>
+    <div class="section-title">⏳ 출고 대기 <span class="cnt">${list.length}건</span> <button type="button" class="btn sm" style="font-size:11px;padding:2px 8px;" onclick="openFreightLogModal('')">🚚 배차운임</button>${pendingCount>0? `<span class="cnt" style="background:var(--warn-tint);color:var(--warn);border-color:var(--warn);">상차대기 ${pendingCount}건</span>`:''}${delayedCount>0? `<span class="cnt" style="background:var(--danger-tint);color:var(--danger);border-color:var(--danger);">지연 ${delayedCount}건</span>`:''}</div>
     <details class="info-toggle"><summary></summary><p class="muted">이 탭에서는 세 가지를 확인할 수 있습니다. ① 문자로 들어온 출고 오더 원문(위 노란 카드) — "확인완료"를 누르면 숨김 목록으로 넘어갑니다. ② "+ 출고예약 등록"으로 발전기 배정 전에 거래처 정보를 미리 등록해둔 건. ③ 발전기가 배정되어 아래 표에 나오는 출고 대기 목록 — "출고하기"를 하면 여기 "상차대기"로 표시되고, 상차 담당자가 실제 싣고 나갈 때 "상차완료"를 누르면 그때 출고(출고중)로 처리됩니다. 연료는 고객요청량이 있으면 요청량 기준으로, 없으면 실제주입량 기준으로 표시됩니다.</p></details>
     ${smsOrderHtml}
     <div class="detail-card" style="margin:10px 0 14px;display:flex;align-items:center;justify-content:flex-start;gap:16px;flex-wrap:wrap;background:var(--primary-tint);border:1px solid var(--primary);">
@@ -16484,6 +16485,7 @@ async function init(){
     ['notices', 'gen-notices-v1', [], true],
     ['returnRequests', 'gen-return-requests-v1', [], true],
     ['incomingSmsOrders', 'gen-incoming-sms-v1', [], true],
+    ['freightLog', 'gen-freight-log-v1', [], true],
     ['calendarEvents', 'gen-calendar-events-v1', [], true],
     ['genColorOverrides', 'gen-gen-color-overrides-v1', {'S-14':'#808080'}, true],
     ['cancelOutHistory', 'gen-cancel-out-history-v1', [], true],
@@ -16543,6 +16545,7 @@ async function init(){
   DB.notices = results.notices;
   DB.returnRequests = results.returnRequests || [];
   DB.incomingSmsOrders = results.incomingSmsOrders || [];
+  DB.freightLog = Array.isArray(results.freightLog) ? results.freightLog : [];
   DB.calendarEvents = results.calendarEvents;
   DB.genColorOverrides = results.genColorOverrides;
   DB.cancelOutHistory = results.cancelOutHistory || [];
@@ -16798,7 +16801,76 @@ if(!isQuickMode()){
 // (외부 서버를 거치지 않습니다. sms_inbox는 비밀 키가 맞을 때 '넣기'만 되고, 읽기·지우기는 로그인한 이 프로그램만 됩니다)
 // (PC가 잠겨 있어도 크롬 안에서 돌아가므로 됩니다)
 const SMS_INBOX_SENDERS = {'01056443732':'사모님', '01024483732':'이성웅'};
+const SMS_FREIGHT_SENDERS = {'01053087265':'정사장(배차)'}; // 화물배차 정상철 사장님 — 오더가 아니라 배차 운임 기록으로 저장
 let smsInboxBusy = false;
+// 배차 문자 예: "1.4경북예천낙상리  투19", "5당진우강면 철16", "1.4동두천 미군부대 철13 인적사항", "2.5용인포곡읍 철수내일하차13",
+// "1.4김포통진마송 낼10시하차10", "용인모현오시는분 해성경유 김포통진 내일10시하차190000으로변경"
+// → 톤수 / 지역 / 투입·철수 / 금액(원). 금액이 "19"처럼 작으면 만원 단위로 봅니다.
+function parseFreightSms(text){
+  let t = String(text||'').replace(/\s+/g,' ').trim();
+  if(!t) return null;
+  let ton = '';
+  const tm = t.match(/^(\d{1,2}(?:\.\d)?)\s*(?:톤|t)?\s*(?=[가-힣])/i);
+  if(tm){ let v = tm[1]; if(/^(14|25|35)$/.test(v)) v = v[0]+'.'+v[1]; ton = v+'톤'; t = t.slice(tm[0].length); }
+  const kind = /철수|철\s*\d/.test(t) ? '철수' : (/투입|투\s*\d|하차/.test(t) ? '투입' : ''); // 앞 숫자는 차량 톤수(1·1.4·2.5·5톤), 14→1.4톤·25→2.5톤
+  // 금액: 시간(10시)·날짜(8일)·톤이 아닌 숫자 중 마지막
+  const nums = [...t.matchAll(/(\d{1,3}(?:,\d{3})+|\d+)(?!\s*(?:시|분|일|월|톤|번|호|동|리|길|로|\.\d|-\d))/g)].map(m=>parseInt(m[1].replace(/,/g,''),10)).filter(n=>n>0);
+  if(!nums.length) return null;
+  let price = nums[nums.length-1];
+  if(price < 1000) price = price*10000;
+  if(price < 30000 || price > 3000000) return null;
+  // 지역: 첫 단어부터 "투/철/낼/내일/당착/숫자"가 나오기 전까지
+  const toks = t.split(' ');
+  const reg = [];
+  for(const tk of toks){
+    if(/^(투|철|낼|내일|당착|오늘|하차|상차)|^\d/.test(tk)) break;
+    const cut = tk.split(/(?=투\d|철\d|철수|투입|낼|내일|하차|\d)/)[0];
+    if(cut) reg.push(cut);
+    if(cut !== tk) break;
+    if(reg.length>=3) break;
+  }
+  const region = reg.join(' ').replace(/오시는분$/,'').trim();
+  return { ton, region, kind, price };
+}
+function openFreightLogModal(q){
+  const all = (DB.freightLog||[]).filter(Boolean).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const query = String(q||'').trim();
+  const list = query ? all.filter(x=>(x.region||'').includes(query) || (x.text||'').includes(query)) : all;
+  const won = n=> (n||0).toLocaleString('ko-KR')+'원';
+  const byKind = k=> list.filter(x=>x.kind===k);
+  const avg = arr=> arr.length? Math.round(arr.reduce((s,x)=>s+(x.price||0),0)/arr.length/1000)*1000 : 0;
+  const sum = query && list.length ? `<div style="background:var(--primary-tint);border:1px solid var(--primary);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px;">
+      <b>"${escR(query)}"</b> ${list.length}건 · 최근 ${won(list[0].price)} (${escR(list[0].ton||'')} ${escR(list[0].kind||'')})
+      ${byKind('투입').length? ` · 투입 평균 ${won(avg(byKind('투입')))}`:''}${byKind('철수').length? ` · 철수 평균 ${won(avg(byKind('철수')))}`:''}</div>` : '';
+  const rows = list.slice(0,300).map(x=>`<tr>
+      <td class="muted" style="white-space:nowrap;">${x.ts? toLocalDateStr(new Date(x.ts)).slice(2):''}</td>
+      <td style="white-space:nowrap;">${escR(x.ton||'-')}</td>
+      <td style="font-weight:700;">${escR(x.region||'-')}</td>
+      <td>${x.kind? `<span class="pill" style="${x.kind==='철수'?'color:#B23A34;border-color:#B23A34;':'color:var(--primary-dark);border-color:var(--primary);'}">${x.kind}</span>`:'-'}</td>
+      <td style="font-weight:800;white-space:nowrap;text-align:right;">${won(x.price)}</td>
+      <td class="muted" style="font-size:11px;">${escR(x.text||'')}</td>
+      <td><button class="btn sm danger" style="font-size:10px;padding:1px 5px;" onclick="deleteFreightLog('${x.id}')">삭제</button></td></tr>`).join('');
+  document.getElementById('modal-root').innerHTML = `
+  <div class="overlay" onclick="backdropClick(this,event,closeModal)">
+    <div class="modal" style="max-width:900px;text-align:left;">
+      <h3>🚚 배차 운임 기록</h3>
+      <div class="modal-sub">정사장님(화물배차) 문자가 오면 자동으로 쌓입니다. 지역 이름으로 찾아서 견적 낼 때 참고하세요.</div>
+      <div style="display:flex;gap:6px;margin:8px 0;"><input id="fr-q" value="${escR(query)}" placeholder="지역 검색 (예: 천안, 예천, 김포)" style="flex:1;" onkeydown="if(event.key==='Enter')openFreightLogModal(this.value)"><button class="btn primary" onclick="openFreightLogModal(document.getElementById('fr-q').value)">찾기</button>${query? `<button class="btn" onclick="openFreightLogModal('')">전체</button>`:''}</div>
+      ${sum}
+      ${list.length? `<div style="max-height:60vh;overflow:auto;"><table class="tbl" style="font-size:13px;"><thead><tr><th>날짜</th><th>톤</th><th>지역</th><th>구분</th><th>금액</th><th>원문</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${query? '검색된 기록이 없습니다.':'아직 기록이 없습니다.'}</div>`}
+      <div class="modal-actions"><button class="btn primary" onclick="closeModal()">닫기</button></div>
+    </div>
+  </div>`;
+  setTimeout(()=>{ const el=document.getElementById('fr-q'); if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 50);
+}
+async function deleteFreightLog(id){
+  openConfirmModal('이 배차 운임 기록을 삭제할까요?', async function(){
+    let fl = []; try{ const cur = await window.storage.get('gen-freight-log-v1', true); fl = JSON.parse(cur.value)||[]; }catch(e){ fl = DB.freightLog||[]; }
+    fl = (Array.isArray(fl)?fl:[]).filter(x=>x && x.id!==id);
+    await storageSetChecked('gen-freight-log-v1', JSON.stringify(fl), true); DB.freightLog = fl;
+    openFreightLogModal(document.getElementById('fr-q')? document.getElementById('fr-q').value : '');
+  }, '삭제', '취소');
+}
 function smsInboxNum(n){ return String(n||'').replace(/[^0-9]/g,'').replace(/^82(?=1)/,'0'); }
 function smsInboxKind(text){
   const hasOut = /도착|투입|상차/.test(text);
@@ -16833,12 +16905,17 @@ async function pollSmsInbox(){
       addAll(DB.rentals, x=>x.smsOrder);
       addAll((DB.gens||[]).map(g=>g.rental).filter(Boolean), x=>x.smsOrder);
     }catch(e){}
-    const newRes = [], newRet = [], tests = [];
+    const newRes = [], newRet = [], tests = [], newFreight = [];
     for(const [key, v] of entries){
       const text = String(v.t||'').replace(/\r/g,'').trim();
       const num = smsInboxNum(v.n);
       const ts = (typeof v.ts==='number' && v.ts>0) ? v.ts : Date.now();
       if(/^#\s*테스트/.test(text)){ tests.push(text); continue; }
+      if(SMS_FREIGHT_SENDERS[num]){
+        const f = parseFreightSms(text);
+        if(f) newFreight.push({ id:'fr'+key.replace(/[^A-Za-z0-9]/g,''), ts, ...f, text, from: SMS_FREIGHT_SENDERS[num] });
+        continue;
+      }
       const who = SMS_INBOX_SENDERS[num];
       if(!who || !text) continue; // 등록된 두 분 번호가 아니면 무시하고 지웁니다
       if(known.has(normT(text))) continue; // 퀵메뉴로 이미 들어온 오더 — 중복 등록 안 함
@@ -16883,6 +16960,13 @@ async function pollSmsInbox(){
       const ids = new Set(rr.map(x=>x&&x.id));
       const add = newRet.filter(x=>!ids.has(x.id));
       if(add.length){ rr.push(...add); await storageSetChecked('gen-return-requests-v1', JSON.stringify(rr), true); DB.returnRequests = rr; }
+    }
+    if(newFreight.length){
+      let fl = []; try{ const cur = await window.storage.get('gen-freight-log-v1', true); fl = JSON.parse(cur.value)||[]; }catch(e){ fl = []; }
+      if(!Array.isArray(fl)) fl = [];
+      const ids = new Set(fl.map(x=>x&&x.id));
+      const add = newFreight.filter(x=>!ids.has(x.id));
+      if(add.length){ fl.push(...add); await storageSetChecked('gen-freight-log-v1', JSON.stringify(fl), true); DB.freightLog = fl; }
     }
     // 처리가 끝난 문자는 받은 칸에서 지웁니다 (위 저장이 실패하면 여기까지 안 와서 다음 주기에 다시 처리)
     for(const [key] of entries){
@@ -17324,7 +17408,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10f';
+const APP_BUILD = '2026-12-10h';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
