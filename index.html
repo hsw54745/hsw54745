@@ -16942,9 +16942,9 @@ function freightLineHtml(genId, outDate){
   if(!genId || !outDate) return '';
   const f = freightLinkIndex()[freightRentalKey(genId, outDate)];
   if(!f || (!f.in.length && !f.out.length)) return '';
-  const one = (lab, arr)=> arr.map(o=>`${lab} <b>${freightWonShort(o.x.price)}</b>${o.x.ton? ' '+escR(o.x.ton):''}${o.share>1? ` (${o.share}대 합차)`:''}`).join(' · ');
+  const one = (lab, arr, col)=> arr.map(o=>`<span style="color:${col};">${lab} <b>${freightWonShort(o.x.price)}</b></span>${o.x.ton? ' '+escR(o.x.ton):''}${o.share>1? ` (${o.share}대 합차)`:''}`).join(' · ');
   const tip = [...f.out, ...f.in].map(o=>`${freightMsgDate(o.x)} ${o.x.text||''}${o.x.memo? ' / '+o.x.memo:''}${o.auto? ' (자동연결)':''}`).join('\n');
-  return `<div class="muted" style="font-size:11px;" title="${escR(tip)}">🚚 운임: ${[one('투입', f.out), one('철수', f.in)].filter(Boolean).join(' · ')}</div>`;
+  return `<div style="font-size:11px;color:var(--ink-soft);" title="${escR(tip)}">🚚 운임: ${[one('투입', f.out, '#1565C0'), one('철수', f.in, '#B23A34')].filter(Boolean).join(' · ')}</div>`;
 }
 function freightLinkLabel(x){
   const links = freightLinksOf(x);
@@ -17528,7 +17528,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10l';
+const APP_BUILD = '2026-12-10m';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
