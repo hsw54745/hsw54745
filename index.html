@@ -16764,6 +16764,95 @@ if(!isQuickMode()){
   setInterval(syncFromStorage, 300000);
 }
 
+// ===== 휴대폰 문자 자동 등록 (홍부장 폰 MacroDroid → 우리 Firebase "sms_inbox" → 이 프로그램) =====
+// 사모님·이성웅 대표님이 퀵메뉴를 안 거치고 홍부장 폰으로 바로 보낸 오더 문자를 폰의 MacroDroid가 우리 데이터베이스로 넘겨줍니다.
+// 사무실 화면이 1분마다 확인해서 출고 오더는 [출고대기] 문자오더 카드로, 철수 문자는 [출고중] 철수요청 카드로 넣고, 받은 문자는 지웁니다.
+// (외부 서버를 거치지 않습니다. sms_inbox는 비밀 키가 맞을 때 '넣기'만 되고, 읽기·지우기는 로그인한 이 프로그램만 됩니다)
+// (PC가 잠겨 있어도 크롬 안에서 돌아가므로 됩니다)
+const SMS_INBOX_SENDERS = {'01056443732':'사모님', '01024483732':'이성웅'};
+let smsInboxBusy = false;
+function smsInboxNum(n){ return String(n||'').replace(/[^0-9]/g,'').replace(/^82(?=1)/,'0'); }
+function smsInboxKind(text){
+  const hasOut = /도착|투입|상차/.test(text);
+  if(/철수|회수/.test(text) && !hasOut) return 'return';
+  if(/\d+(\.\d+)?\s*(\(\s*\d+\s*\))?\s*(키로|kw)/i.test(text)) return 'order';
+  return 'skip'; // "6시반도착"처럼 용량 없는 짧은 연락은 오더로 보지 않습니다
+}
+async function pollSmsInbox(){
+  if(smsInboxBusy || !navigator.onLine) return;
+  smsInboxBusy = true;
+  try{
+    const authQ = await getAuthQuery();
+    if(!authQ) return;
+    const res = await fetch(`${FIREBASE_DB_URL}/sms_inbox.json?${authQ}`, {cache:'no-store'});
+    if(!res.ok) return;
+    const box = await res.json();
+    if(!box) return;
+    const entries = Object.entries(box).filter(([k,v])=>v && typeof v.t==='string');
+    if(!entries.length) return;
+    const newRes = [], newRet = [], tests = [];
+    for(const [key, v] of entries){
+      const text = String(v.t||'').replace(/\r/g,'').trim();
+      const num = smsInboxNum(v.n);
+      const ts = (typeof v.ts==='number' && v.ts>0) ? v.ts : Date.now();
+      if(/^#\s*테스트/.test(text)){ tests.push(text); continue; }
+      const who = SMS_INBOX_SENDERS[num];
+      if(!who || !text) continue; // 등록된 두 분 번호가 아니면 무시하고 지웁니다
+      const kind = smsInboxKind(text);
+      const day = toLocalDateStr(new Date(ts));
+      const by = `${who}(문자 자동등록)`;
+      const baseId = 'sms' + key.replace(/[^A-Za-z0-9]/g,'');
+      if(kind==='return'){
+        newRet.push({ id: baseId, text, authorBy: by, createdAt: day, createdAtTs: ts });
+      } else if(kind==='order'){
+        const qty = detectSmsQty(text);
+        for(let i=0;i<qty;i++){
+          newRes.push({
+            id: baseId+(qty>1? '-'+(i+1):''), genId: UNASSIGNED_GEN_ID, pendingLoad:false,
+            plannedOutDate: day, batchId:null, customer:'', site:'', manager:'', phone:'', address:'',
+            supplies:'', suppliesItems:[], suppliesCustom:'', voltage:'', qty:1,
+            fuelRequested:null, fuelActual:null, usageDays:null, loadDate:null, arriveTime:null,
+            freightBearer:'우리배차', paymentNote:'', note:'', smsOrder: text, smsOrderAt: ts,
+            smsQtyIndex: qty>1? i+1 : null, smsQtyTotal: qty>1? qty : null,
+            outProcessedBy: by, createdAt: day, createdAtTs: ts
+          });
+        }
+      }
+    }
+    // 출고 오더: 서버 최신 목록에 없는 id만 추가 (여러 화면이 동시에 받아도 id가 같아 한 번만 들어감)
+    if(newRes.length){
+      const cur = await window.storage.get('gen-reservations-v1', true);
+      let list = []; try{ list = JSON.parse(cur.value)||[]; }catch(e){ list = []; }
+      if(!Array.isArray(list)) list = [];
+      const ids = new Set(list.map(x=>x&&x.id));
+      const add = newRes.filter(x=>!ids.has(x.id));
+      if(add.length){
+        list.push(...add);
+        await storageSetChecked('gen-reservations-v1', JSON.stringify(list), true);
+        DB.reservations = list; lastSyncedReservationsSnapshot = snapshotById(list);
+      }
+    }
+    if(newRet.length){
+      let rr = []; try{ const cur = await window.storage.get('gen-return-requests-v1', true); rr = JSON.parse(cur.value)||[]; }catch(e){ rr = []; }
+      if(!Array.isArray(rr)) rr = [];
+      const ids = new Set(rr.map(x=>x&&x.id));
+      const add = newRet.filter(x=>!ids.has(x.id));
+      if(add.length){ rr.push(...add); await storageSetChecked('gen-return-requests-v1', JSON.stringify(rr), true); DB.returnRequests = rr; }
+    }
+    // 처리가 끝난 문자는 받은 칸에서 지웁니다 (위 저장이 실패하면 여기까지 안 와서 다음 주기에 다시 처리)
+    for(const [key] of entries){
+      try{ await fetch(`${FIREBASE_DB_URL}/sms_inbox/${encodeURIComponent(key)}.json?${authQ}`, {method:'DELETE'}); }catch(e){}
+    }
+    if(tests.length) showToast(`📱 폰 문자 연결 테스트 성공 (${tests.length}건 받음)`);
+    if(newRes.length || newRet.length){
+      renderTabbar(); renderContent();
+      if(newRes.length) showLoadingListPopup(true, newRes);
+    }
+  }catch(e){ /* 연결 실패 — 다음 주기에 다시 */ }
+  finally{ smsInboxBusy = false; }
+}
+if(!isQuickMode()){ setTimeout(pollSmsInbox, 8000); setInterval(pollSmsInbox, 60000); }
+
 // ===== 음성 알림 (오늘 상차 미완료 안내) =====
 function isVoiceAlertsEnabled(){ return localStorage.getItem('voiceAlertsEnabled') !== '0'; }
 function getVoiceAlertVoiceName(){ return localStorage.getItem('voiceAlertVoiceName') || ''; }
@@ -17190,7 +17279,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09q';
+const APP_BUILD = '2026-12-10a';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
