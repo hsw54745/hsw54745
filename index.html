@@ -16902,7 +16902,7 @@ function freightCandidates(x){
     const r = g && g.rental; if(!r || !r.outDate) return;
     const sc = freightRegionScore(x.region, addrOf(r)); if(sc<0.5) return;
     if(x.kind==='투입'){ const dd = freightDayDiff(r.outDate, d); if(dd>=-1 && dd<=3) list.push({key:freightRentalKey(g.id,r.outDate), side:'out', sc:sc-Math.abs(dd)*0.01}); }
-    else if(x.kind==='철수' && r.outDate<=d) list.push({key:freightRentalKey(g.id,r.outDate), side:'in', sc:sc-0.2}); // 아직 입고 전(철수 차가 가는 중)
+    else if(x.kind==='철수' && r.outDate<d) list.push({key:freightRentalKey(g.id,r.outDate), side:'in', sc:sc-0.2}); // 아직 입고 전(철수 차가 가는 중)
   });
   return list.sort((a,b)=>b.sc-a.sc);
 }
@@ -17517,7 +17517,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10i';
+const APP_BUILD = '2026-12-10j';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
