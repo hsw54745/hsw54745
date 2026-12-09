@@ -8565,7 +8565,7 @@ function renderManualTab(){
       ['입금 확인', '🚨 미입금 출고로 등록된 건에서, 입금이 확인되면 눌러서 표시를 해제합니다.'],
       ['전압변경 표시', '출고 전압이 발전기 기존 셋팅전압과 다르면 빨간 글씨로 뜹니다. 그 아래 "✓ 설정완료" 버튼을 누르면 발전기에서 실제로 전압을 바꾸셨는지 확인한 뒤 셋팅전압이 업데이트되고 정비이력에도 자동으로 기록됩니다.'],
       ['부자재 · 비고', '출고대기 표의 "부자재·비고" 칸에 출고할 때 적은 부자재와 비고 내용이 바로 보입니다 (출고할 때 줄을 바꿔 적었으면 그대로 줄이 바뀌어 보이고, 누르면 팝업으로도 볼 수 있습니다). 비고는 우리끼리 보는 내용이라 인수증·인수증 문자에는 나오지 않습니다. (예전 "메모" 칸은 없앴고, 메모에 적혀 있던 내용은 비고로 옮겼습니다)'],
-      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 문자에 적힌 날짜와 요일이 실제 달력과 다르면(예: 12/8은 화요일인데 "12/8(월)") 카드와 원문 보기 창 아래에 빨간 글씨로 "⚠️ 날짜와 요일이 다름"이 뜨니, 거래처에 날짜를 한 번 더 확인하세요. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다. 사모님·이성웅 대표님이 퀵메뉴를 안 거치고 홍부장 폰으로 바로 보낸 문자도, 폰의 MacroDroid가 넘겨주면 사무실 화면이 1분마다 받아서 자동으로 등록합니다 — 용량(키로·kw)이 적힌 문자는 출고대기 문자오더 카드로, "철수·회수" 문자는 출고중 철수요청 카드로 들어가고, 용량 없는 짧은 연락("6시반도착" 등)은 등록하지 않습니다. 자동 등록된 카드는 등록자에 "(문자 자동등록)"이 붙습니다. 퀵메뉴로 이미 등록된 오더(같은 내용)는 다시 넣지 않습니다.'],
+      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 문자에 적힌 날짜와 요일이 실제 달력과 다르면(예: 12/8은 화요일인데 "12/8(월)") 카드와 원문 보기 창 아래에 빨간 글씨로 "⚠️ 날짜와 요일이 다름"이 뜨니, 거래처에 날짜를 한 번 더 확인하세요. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다. 사모님·이성웅 대표님이 퀵메뉴를 안 거치고 홍부장 폰으로 바로 보낸 문자도, 폰의 MacroDroid가 넘겨주면 사무실 화면이 1분마다 받아서 자동으로 등록합니다 — 용량(키로·kw)이 적힌 문자는 출고대기 문자오더 카드로, "철수·회수" 문자는 출고중 철수요청 카드로 들어가고, 용량 없는 짧은 연락("6시반도착" 등)은 등록하지 않습니다. 자동 등록된 카드는 등록자에 "(문자 자동등록)"이 붙습니다. 퀵메뉴로 이미 등록된 오더(같은 내용)는 다시 넣지 않습니다. 문자 안에 변경·연기·취소 같은 말이 있거나, 2주 안에 같은 연락처·업체로 온 이전 문자(출고대기·출고중 모두)와 날짜·도착시간·주소·전압·용량(발전기)이 다르면 카드와 새 문자오더 팝업 맨 위에 빨간 "⚠️ 변경" 표시가 붙고, 음성으로도 "변경 문자가 왔습니다"라고 알려줍니다.'],
       ['📥 상차·입고 예정 안내 팝업', '이름을 선택해 접속(로그인)할 때마다 오늘/내일 상차할 목록과 오늘/내일 입고예정 목록을 함께 팝업으로 보여줍니다 (모든 사용자, 접속할 때마다 매번). 오늘·내일 상차·입고가 전부 없으면 팝업 자체가 뜨지 않습니다. 또한 다른 사람이 출고하기에서 상차대기 건을 새로 등록하면, 약 2분 이내에 등록한 사람을 제외한 나머지 팀원들에게 이 팝업이 자동으로 뜹니다 (등록한 사람 본인에게는 뜨지 않습니다). 팝업 안 상차 내용은 [출고대기] 탭, 입고예정 내용은 [출고중] 탭과 동일하며 누구나 볼 수 있습니다.']
     ])}
 
@@ -9314,7 +9314,9 @@ function showLoadingListPopup(isNewNotice, newItems){
   if(isNewNotice && isWithinVoiceAlertHours()){
     const smsItems = (newItems||[]).filter(r=>r && r.smsOrder && !r.arriveTime);
     if(smsItems.length>0){
-      speakText(smsItems.length>1 ? `문자오더가 등록되었습니다. ${koNativeCount(smsItems.length)}건입니다.` : `문자오더가 등록되었습니다. ${smsItems[0].customer||'거래처 미기재'}`);
+      const cmpV = smsChangeCompareList((DB.reservations||[]).filter(x=>x && x.smsOrder));
+      const anyChange = smsItems.some(r=>detectSmsOrderChange(r, cmpV));
+      speakText((anyChange? '변경 문자가 왔습니다. 기존 오더를 확인하세요. ' : '') + (smsItems.length>1 ? `문자오더가 등록되었습니다. ${koNativeCount(smsItems.length)}건입니다.` : `문자오더가 등록되었습니다. ${smsItems[0].customer||'거래처 미기재'}`));
       showNewSmsOrderPopup(smsItems);
       return; // 문자오더 새 등록은 원문 팝업만 띄우고, 상차·입고 예정 팝업(관계없는 내용)은 띄우지 않습니다
     } else if(data.todayLoad.length>0){
@@ -9337,7 +9339,8 @@ function showLoadingListPopup(isNewNotice, newItems){
   </div>`;
 }
 function showNewSmsOrderPopup(items){
-  const cards = items.map(r=>`<div style="background:#FFF8E1;border:2px solid #E8B923;border-radius:12px;padding:14px 16px;margin-bottom:10px;text-align:left;white-space:pre-wrap;font-size:15px;line-height:1.6;color:#333;">${escR(r.smsOrder||'')}</div>`).join('');
+  const cmp = smsChangeCompareList((DB.reservations||[]).filter(x=>x && x.smsOrder));
+  const cards = items.map(r=>`${smsChangeBannerHtml(detectSmsOrderChange(r, cmp), true)}<div style="background:#FFF8E1;border:2px solid #E8B923;border-radius:12px;padding:14px 16px;margin-bottom:10px;text-align:left;white-space:pre-wrap;font-size:15px;line-height:1.6;color:#333;">${escR(r.smsOrder||'')}</div>`).join('');
   document.getElementById('modal-root').innerHTML = `
   <div class="overlay" onclick="backdropClick(this,event,closeModal)">
     <div class="modal" style="max-width:640px;">
@@ -11907,11 +11910,11 @@ function renderReserveTab(){
       ${smsOrderCards.length===0 ? `<div class="empty" style="margin-top:4px;">확인할 문자오더가 없습니다.</div>` : `
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
         ${smsOrderCards.map(r=>{
-          const change = detectSmsOrderChange(r, smsOrderAll);
+          const change = detectSmsOrderChange(r, smsChangeCompareList(smsOrderAll));
           const cardStyle = change ? 'border:2px solid var(--danger);box-shadow:0 0 0 2px var(--danger-tint);' : 'border:1px solid var(--border);';
           return `
         <div style="width:195px;height:260px;flex-shrink:0;background:#fff;${cardStyle}border-radius:10px;padding:10px;box-sizing:border-box;display:flex;flex-direction:column;">
-          ${change? `<div style="background:var(--danger);color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:3px 5px;margin-bottom:4px;line-height:1.3;">⚠️ ${change.diffs.join('·')} 변경됨!<br>(${fmtCardDateTime(change.priorAt)} 문자와 다름)</div>` : ''}
+          ${smsChangeBannerHtml(change)}
           ${smsGroupCount[smsGroupKey(r)]>1? `<div style="background:#1565C0;color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:3px 5px;margin-bottom:4px;">📦 ${smsGroupCount[smsGroupKey(r)]}대 오더 (아래 표에 ${smsGroupCount[smsGroupKey(r)]}건)</div>` : ''}
           <div class="muted" style="font-size:11px;margin-bottom:2px;">${fmtCardDateTime(r.createdAtTs)}${r.outProcessedBy? ` · ${escR(r.outProcessedBy)}` : ''}</div>
           ${smsOrderNumMap[r.id]? `<div style="font-size:10px;color:#8A6D00;font-weight:800;margin-bottom:2px;">#${smsOrderNumMap[r.id]}</div>`:''}
@@ -12848,11 +12851,22 @@ function parseReturnRequestText(text, baseTs){
 }
 // 같은 연락처(우선)·업체명으로 24시간 이내에 먼저 등록된 문자오더가 있는데, 주소·도착시간·전압·상차일이 달라졌으면
 // "내용이 바뀐 문자"로 판단해서 알려줍니다 (오타 등으로 뒤늦게 정정 문자가 오는 경우가 있어서, 놓치지 않게 하기 위함입니다).
-const SMS_CHANGE_WINDOW_MS = 24*60*60*1000;
+const SMS_CHANGE_WINDOW_MS = 14*24*60*60*1000; // 연기·변경 문자는 며칠 뒤에도 오므로 2주 안의 이전 문자와 비교
+// 문자 안에 "변경·연기·취소" 같은 말이 있으면 이전 문자를 못 찾아도 '변경 문자'로 알려줍니다.
+const SMS_CHANGE_WORD_RE = /변경|바뀜|바뀌|바꿔|바꾸|수정|연기|미뤄|미룸|당겨|앞당|변동|취소|@@@/;
+function smsCapacityOf(text){ const m = String(text||'').match(/(\d+(?:\.\d+)?)\s*(?:\(\s*\d+\s*\))?\s*(?:키로|kw)/i); return m? m[1]+'kW' : ''; }
+// 비교 대상: 출고대기 문자오더 + 이미 출고된(출고중) 발전기의 출고 문자
+function smsChangeCompareList(list){
+  const out = (DB.gens||[]).filter(g=>g.status==='out' && g.rental && g.rental.smsOrder)
+    .map(g=>({id:'out-'+g.id, smsOrder:g.rental.smsOrder, smsOrderAt:g.rental.smsOrderAt, createdAtTs:g.rental.smsOrderAt||g.rental.createdAtTs, _genId:g.id}));
+  return (list||[]).concat(out.filter(o=>o.createdAtTs));
+}
 function detectSmsOrderChange(item, allItems){
   if(!item || !item.smsOrder || !item.createdAtTs) return null;
   const cur = parseSmsOrderText(item.smsOrder, item.smsOrderAt||item.createdAtTs);
-  if(!cur.phone && !cur.customer) return null;
+  const keyword = SMS_CHANGE_WORD_RE.test(item.smsOrder);
+  if(!cur.phone && !cur.customer) return keyword? {priorAt:null, diffs:[], keyword:true} : null;
+  cur.capacity = smsCapacityOf(item.smsOrder);
   let prior = null, priorParsed = null;
   (allItems||[]).forEach(o=>{
     if(!o || o.id===item.id || !o.smsOrder || !o.createdAtTs) return;
@@ -12862,13 +12876,21 @@ function detectSmsOrderChange(item, allItems){
     const samePhone = cur.phone && op.phone && cur.phone===op.phone;
     const sameCustomer = !samePhone && cur.customer && op.customer && cur.customer===op.customer;
     if(!samePhone && !sameCustomer) return;
-    if(!prior || o.createdAtTs > prior.createdAtTs){ prior = o; priorParsed = op; }
+    if(!prior || o.createdAtTs > prior.createdAtTs){ prior = o; priorParsed = op; priorParsed.capacity = smsCapacityOf(o.smsOrder); }
   });
-  if(!prior) return null;
-  const fields = [['address','주소'],['arriveTime','도착시간'],['outDate','출고예정일'],['voltage','전압'],['loadDate','상차일']];
+  if(!prior) return keyword? {priorAt:null, diffs:[], keyword:true} : null;
+  const fields = [['address','주소'],['arriveTime','도착시간'],['outDate','날짜'],['voltage','전압'],['loadDate','상차일'],['capacity','용량(발전기)']];
   const diffs = fields.filter(([k])=> cur[k] && priorParsed[k] && cur[k]!==priorParsed[k]).map(([,label])=>label);
-  if(diffs.length===0) return null;
-  return { priorAt: prior.createdAtTs, diffs };
+  if(diffs.length===0 && !keyword) return null;
+  return { priorAt: prior.createdAtTs, diffs, keyword, priorGenId: prior._genId||null };
+}
+function smsChangeBannerHtml(change, big){
+  if(!change) return '';
+  const what = change.diffs.length? `${change.diffs.join('·')} 변경됨!` : '변경 문자!';
+  const from = change.priorAt? `(${fmtCardDateTime(change.priorAt)} 문자와 다름${change.priorGenId? ` · 출고중 ${escR(change.priorGenId)}`:''})` : '(기존 오더를 찾아 확인하세요)';
+  return big
+    ? `<div style="background:var(--danger);color:#fff;font-size:15px;font-weight:800;border-radius:8px;padding:8px 12px;margin-bottom:6px;text-align:left;">⚠️ ${what} ${from}</div>`
+    : `<div style="background:var(--danger);color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:3px 5px;margin-bottom:4px;line-height:1.3;">⚠️ ${what}<br>${from}</div>`;
 }
 // 철수요청 문자도 같은 방식으로: 연락처/업체명이 같은데 24시간 이내 먼저 온 철수문자와 주소·회수예정일이 달라졌으면 알려줍니다.
 function detectReturnRequestChange(item, allItems){
@@ -17296,7 +17318,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10c';
+const APP_BUILD = '2026-12-10d';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
