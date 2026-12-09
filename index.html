@@ -12883,7 +12883,10 @@ function detectSmsOrderChange(item, allItems){
   });
   if(!prior) return keyword? {priorAt:null, diffs:[], keyword:true} : null;
   const fields = [['address','주소'],['arriveTime','도착시간'],['outDate','날짜'],['voltage','전압'],['loadDate','상차일'],['capacity','용량(발전기)']];
-  const diffs = fields.filter(([k])=> cur[k] && priorParsed[k] && cur[k]!==priorParsed[k]).map(([,label])=>label);
+  // 주소는 괄호 속 메모·띄어쓰기 차이는 같은 주소로 봅니다 (한쪽이 다른 쪽을 포함해도 같은 주소)
+  const addrN = a=>String(a||'').replace(/\([^)]*\)/g,'').replace(/\s+/g,'');
+  const same = (k,a,b)=> k==='address' ? (addrN(a)===addrN(b) || addrN(a).includes(addrN(b)) || addrN(b).includes(addrN(a))) : a===b;
+  const diffs = fields.filter(([k])=> cur[k] && priorParsed[k] && !same(k, cur[k], priorParsed[k])).map(([,label])=>label);
   if(diffs.length===0 && !keyword) return null;
   return { priorAt: tsOf(prior), diffs, keyword, priorGenId: prior._genId||null };
 }
@@ -17321,7 +17324,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10e';
+const APP_BUILD = '2026-12-10f';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
