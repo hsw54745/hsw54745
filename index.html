@@ -8565,7 +8565,7 @@ function renderManualTab(){
       ['입금 확인', '🚨 미입금 출고로 등록된 건에서, 입금이 확인되면 눌러서 표시를 해제합니다.'],
       ['전압변경 표시', '출고 전압이 발전기 기존 셋팅전압과 다르면 빨간 글씨로 뜹니다. 그 아래 "✓ 설정완료" 버튼을 누르면 발전기에서 실제로 전압을 바꾸셨는지 확인한 뒤 셋팅전압이 업데이트되고 정비이력에도 자동으로 기록됩니다.'],
       ['부자재 · 비고', '출고대기 표의 "부자재·비고" 칸에 출고할 때 적은 부자재와 비고 내용이 바로 보입니다 (출고할 때 줄을 바꿔 적었으면 그대로 줄이 바뀌어 보이고, 누르면 팝업으로도 볼 수 있습니다). 비고는 우리끼리 보는 내용이라 인수증·인수증 문자에는 나오지 않습니다. (예전 "메모" 칸은 없앴고, 메모에 적혀 있던 내용은 비고로 옮겼습니다)'],
-      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다.'],
+      ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 문자에 적힌 날짜와 요일이 실제 달력과 다르면(예: 12/8은 화요일인데 "12/8(월)") 카드와 원문 보기 창 아래에 빨간 글씨로 "⚠️ 날짜와 요일이 다름"이 뜨니, 거래처에 날짜를 한 번 더 확인하세요. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다.'],
       ['📥 상차·입고 예정 안내 팝업', '이름을 선택해 접속(로그인)할 때마다 오늘/내일 상차할 목록과 오늘/내일 입고예정 목록을 함께 팝업으로 보여줍니다 (모든 사용자, 접속할 때마다 매번). 오늘·내일 상차·입고가 전부 없으면 팝업 자체가 뜨지 않습니다. 또한 다른 사람이 출고하기에서 상차대기 건을 새로 등록하면, 약 2분 이내에 등록한 사람을 제외한 나머지 팀원들에게 이 팝업이 자동으로 뜹니다 (등록한 사람 본인에게는 뜨지 않습니다). 팝업 안 상차 내용은 [출고대기] 탭, 입고예정 내용은 [출고중] 탭과 동일하며 누구나 볼 수 있습니다.']
     ])}
 
@@ -11917,6 +11917,7 @@ function renderReserveTab(){
           ${smsOrderNumMap[r.id]? `<div style="font-size:10px;color:#8A6D00;font-weight:800;margin-bottom:2px;">#${smsOrderNumMap[r.id]}</div>`:''}
           <div style="font-size:14px;font-weight:700;color:var(--primary-dark);margin-bottom:4px;">${escR(r.customer||r.site||'거래처 미기재')}</div>
           <div style="font-size:12px;line-height:1.4;white-space:pre-wrap;cursor:pointer;flex:1;overflow:hidden;" onclick="showSmsOrderModal('${r.id}')">${escR(r.smsOrder||'')}</div>
+          ${smsDateWeekdayWarnHtml(r.smsOrder, r.smsOrderAt||r.createdAtTs, true)}
           <div style="display:flex;gap:4px;margin-top:6px;">
             <button class="btn sm primary" style="flex:1;font-size:10px;padding:2px 4px;" onclick="markSmsOrderChecked('${r.id}')">✅ 확인완료</button>
             <button class="btn sm danger" style="flex:1;font-size:10px;padding:2px 4px;" onclick="deleteSmsOrderCard('${r.id}')">🗑 삭제</button>
@@ -12048,6 +12049,43 @@ function deleteSmsOrderCard(resId){
     flash('삭제되었습니다');
   });
 }
+// 문자에 적힌 날짜와 요일이 실제 달력과 다르면 찾아냅니다. ("12/8(월)"인데 12/8이 화요일인 경우 등)
+// 연도는 문자 온 날 기준(두 달 넘게 지난 날짜면 내년), 월이 없으면 문자 온 달(지난 날이면 다음 달)로 봅니다.
+function smsDateWeekdayMismatches(text, baseTs){
+  if(!text) return [];
+  const base = baseTs ? new Date(baseTs) : new Date();
+  const baseDay = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  const W = '일월화수목금토';
+  const out = [], seen = new Set();
+  const check = (raw, m, d, w)=>{
+    if(!(m>=1&&m<=12&&d>=1&&d<=31)) return;
+    let dt = new Date(baseDay.getFullYear(), m-1, d);
+    if(dt.getMonth()!==m-1) return; // 없는 날짜(2/30 등)
+    if(dt < new Date(baseDay.getFullYear(), baseDay.getMonth()-2, baseDay.getDate())) dt = new Date(baseDay.getFullYear()+1, m-1, d);
+    const actual = W[dt.getDay()];
+    const key = `${m}/${d}/${w}`;
+    if(actual!==w && !seen.has(key)){ seen.add(key); out.push({raw: raw.trim(), written: w, actual, date: `${m}월 ${d}일`}); }
+  };
+  const wd = '\\(?\\s*([월화수목금토일])(?:요일)?\\s*\\)?';
+  let re = new RegExp(`(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일\\s*${wd}`, 'g'), x;
+  while((x = re.exec(text))) check(x[0], +x[1], +x[2], x[3]);
+  re = new RegExp(`(?:^|[^\\d])((\\d{1,2})\\s*\\/\\s*(\\d{1,2})\\s*${wd})`, 'g');
+  while((x = re.exec(text))) check(x[1], +x[2], +x[3], x[4]);
+  // 월 없이 "28일 토요일" / "28일(토)"
+  re = new RegExp(`(?:^|[^\\d월/])((\\d{1,2})\\s*일\\s*${wd})`, 'g');
+  while((x = re.exec(text))){
+    const day = +x[2]; if(day<1||day>31) continue;
+    let dt = new Date(baseDay.getFullYear(), baseDay.getMonth(), day);
+    if(dt < baseDay) dt = new Date(baseDay.getFullYear(), baseDay.getMonth()+1, day);
+    check(x[1], dt.getMonth()+1, dt.getDate(), x[3]);
+  }
+  return out;
+}
+function smsDateWeekdayWarnHtml(text, baseTs, small){
+  const ms = smsDateWeekdayMismatches(text, baseTs);
+  if(!ms.length) return '';
+  return `<div style="margin-top:${small?4:8}px;background:#FBEAEA;border:1px solid var(--danger);color:var(--danger);border-radius:6px;padding:${small?'2px 5px':'6px 10px'};font-size:${small?10.5:13}px;font-weight:800;line-height:1.35;">⚠️ 날짜와 요일이 다름 — ${ms.map(m=>`${escR(m.date)}은 ${m.actual}요일인데 문자엔 "${m.written}"`).join(', ')}</div>`;
+}
 function showSmsOrderModal(resId){
   const r = DB.reservations.find(x=>x.id===resId);
   if(!r) return;
@@ -12066,6 +12104,7 @@ function showSmsOrderText(text, subtitle, sentAtTs){
       ${subtitle? `<div class="modal-sub">${subtitle}</div>` : ''}
       ${sentAtTs? `<div class="muted" style="font-size:12px;margin-top:-6px;margin-bottom:10px;">🕐 문자 보낸(등록된) 시각: ${fmtCardDateTime(sentAtTs)}</div>` : ''}
       <div style="font-size:14.5px;white-space:pre-wrap;line-height:1.6;background:#FFF8E1;border:2px solid #E8B923;border-radius:12px;padding:14px 16px;text-align:left;">${escR(text||'')}</div>
+      ${smsDateWeekdayWarnHtml(text, sentAtTs)}
       <div class="modal-actions">
         <button class="btn primary" onclick="closeModal()">닫기</button>
       </div>
@@ -17151,7 +17190,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09p';
+const APP_BUILD = '2026-12-09q';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
