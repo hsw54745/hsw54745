@@ -11868,7 +11868,7 @@ function renderReserveTab(){
     const smsMarker = (r.smsOrder && r.smsOrder.trim()) ? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;text-align:center;margin-top:4px;" onclick="showSmsOrderModal('${r.id}')">📩 출고오더확인${smsOrderNumMap[r.id]? ` #${smsOrderNumMap[r.id]}`:''}</button>` : '';
     return `<tr${isDelayed? ` style="background:var(--danger-tint);"`:''}>
       <td class="gid">${r.genId===UNASSIGNED_GEN_ID? '🅾 미지정' : escR(r.genId)}</td>
-      <td class="wrap-ok" style="min-width:150px;max-width:190px;word-break:keep-all;">${g? displayModel(g)+genLengthHtml(g): '-'}</td>
+      <td class="wrap-ok" style="min-width:190px;max-width:215px;word-break:keep-all;">${g? displayModel(g)+genLengthHtml(g): '-'}</td>
       <td class="muted" style="font-size:11px;">${r.outProcessedBy? escR(r.outProcessedBy) : '-'}</td>
       <td class="wrap-ok" style="font-size:12px;">
         ${r.customer||r.site||'<span class="muted">미기재</span>'}
@@ -11947,7 +11947,7 @@ function renderReserveTab(){
     </div>
     ${list.length===0? `<div class="empty" style="margin-top:12px;">등록된 출고 대기가 없습니다.</div>` : `
     <div class="table-scroll" style="margin-top:12px;"><table>
-      <thead><tr><th>번호</th><th style="max-width:190px;">모델</th><th>출고요청</th><th>거래처/현장</th><th>상차일</th><th>도착일</th><th>도착시간</th><th>배차</th><th>전압</th><th>주입연료</th><th>부자재·비고·메모</th><th>사용일수</th><th></th></tr></thead>
+      <thead><tr><th>번호</th><th style="min-width:190px;">모델</th><th>출고요청</th><th>거래처/현장</th><th>상차일</th><th>도착일</th><th>도착시간</th><th>배차</th><th>전압</th><th>주입연료</th><th>부자재·비고·메모</th><th>사용일수</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`}
   `;
@@ -17095,7 +17095,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09h';
+const APP_BUILD = '2026-12-09i';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
