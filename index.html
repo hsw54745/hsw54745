@@ -12862,27 +12862,30 @@ function smsChangeCompareList(list){
   return (list||[]).concat(out.filter(o=>o.createdAtTs));
 }
 function detectSmsOrderChange(item, allItems){
-  if(!item || !item.smsOrder || !item.createdAtTs) return null;
+  const tsOf = x=> (x && (x.createdAtTs || x.smsOrderAt)) || 0; // 예전 건 중 등록시각 없이 문자시각만 있는 것도 비교
+  const itemTs = tsOf(item);
+  if(!item || !item.smsOrder || !itemTs) return null;
   const cur = parseSmsOrderText(item.smsOrder, item.smsOrderAt||item.createdAtTs);
   const keyword = SMS_CHANGE_WORD_RE.test(item.smsOrder);
   if(!cur.phone && !cur.customer) return keyword? {priorAt:null, diffs:[], keyword:true} : null;
   cur.capacity = smsCapacityOf(item.smsOrder);
   let prior = null, priorParsed = null;
   (allItems||[]).forEach(o=>{
-    if(!o || o.id===item.id || !o.smsOrder || !o.createdAtTs) return;
-    if(o.createdAtTs >= item.createdAtTs) return; // 이 문자보다 먼저 온 것만 비교
-    if(item.createdAtTs - o.createdAtTs > SMS_CHANGE_WINDOW_MS) return;
+    const ots = tsOf(o);
+    if(!o || o.id===item.id || !o.smsOrder || !ots) return;
+    if(ots >= itemTs) return; // 이 문자보다 먼저 온 것만 비교
+    if(itemTs - ots > SMS_CHANGE_WINDOW_MS) return;
     const op = parseSmsOrderText(o.smsOrder, o.smsOrderAt||o.createdAtTs);
     const samePhone = cur.phone && op.phone && cur.phone===op.phone;
     const sameCustomer = !samePhone && cur.customer && op.customer && cur.customer===op.customer;
     if(!samePhone && !sameCustomer) return;
-    if(!prior || o.createdAtTs > prior.createdAtTs){ prior = o; priorParsed = op; priorParsed.capacity = smsCapacityOf(o.smsOrder); }
+    if(!prior || ots > tsOf(prior)){ prior = o; priorParsed = op; priorParsed.capacity = smsCapacityOf(o.smsOrder); }
   });
   if(!prior) return keyword? {priorAt:null, diffs:[], keyword:true} : null;
   const fields = [['address','주소'],['arriveTime','도착시간'],['outDate','날짜'],['voltage','전압'],['loadDate','상차일'],['capacity','용량(발전기)']];
   const diffs = fields.filter(([k])=> cur[k] && priorParsed[k] && cur[k]!==priorParsed[k]).map(([,label])=>label);
   if(diffs.length===0 && !keyword) return null;
-  return { priorAt: prior.createdAtTs, diffs, keyword, priorGenId: prior._genId||null };
+  return { priorAt: tsOf(prior), diffs, keyword, priorGenId: prior._genId||null };
 }
 function smsChangeBannerHtml(change, big){
   if(!change) return '';
@@ -17318,7 +17321,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10d';
+const APP_BUILD = '2026-12-10e';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
