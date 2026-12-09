@@ -4540,9 +4540,11 @@ function suppliesTextList(items, custom, fallbackText){
   if(rows.length===0 && fallbackText) fallbackText.split(/[,\n]/).map(s=>s.trim()).filter(Boolean).forEach(c=>rows.push(c));
   return rows;
 }
+function infoBoxHtml(label, color, bg, text, onclick, extraStyle){
+  return `<div ${onclick? `onclick="${onclick}" title="누르면 팝업으로 보기"`:''} style="${onclick?'cursor:pointer;':''}text-align:left;font-size:11.5px;line-height:1.35;border:1px solid ${color};background:${bg};border-radius:6px;padding:3px 6px;margin-top:3px;${extraStyle||''}"><span style="font-weight:800;color:${color};">${label}</span> <span style="display:block;white-space:pre-wrap;word-break:break-all;">${escR(text)}</span></div>`;
+}
 function resInfoCellHtml(r){
-  const clamp = 'display:block;';
-  const box = (label, color, bg, text, onclick)=>`<div onclick="${onclick}" title="누르면 전체 보기" style="cursor:pointer;text-align:left;font-size:11.5px;line-height:1.35;border:1px solid ${color};background:${bg};border-radius:6px;padding:3px 6px;margin-top:3px;"><span style="font-weight:800;color:${color};">${label}</span> <span style="white-space:pre-wrap;word-break:break-all;${clamp}">${escR(text)}</span></div>`;
+  const box = infoBoxHtml;
   // 출고할 때 적은 그대로(줄바꿈 포함) 보여줍니다.
   const supRaw = String(r.supplies||'').trim();
   const supText = supRaw || suppliesTextList(r.suppliesItems, r.suppliesCustom, '').join('\n');
@@ -5777,13 +5779,15 @@ function renderOutList(){
         ${rt.customer||'<span class="muted">미기재</span>'}
         ${(rt.manager||rt.phone)? `<div class="muted" style="font-size:11px;">${[rt.manager,rt.phone].filter(Boolean).join(' · ')}</div>`:''}
         <div class="muted" style="font-size:11px;">${[rt.site,rt.address].filter(Boolean).join(' · ')}${rt.siteLoc? ` <a href="https://map.kakao.com/link/map/${encodeURIComponent(g.id+' '+(rt.customer||''))},${rt.siteLoc.lat},${rt.siteLoc.lng}" target="_blank" rel="noopener" style="color:#1565C0;font-weight:700;" title="현장에서 저장한 위치 (${escR(rt.siteLoc.at||'')} · ${escR(rt.siteLoc.by||'')})">📍 현장위치</a>`:''}</div>
-        <div class="muted" style="font-size:11px;">부자재: ${rt.supplies? escR(String(rt.supplies).replace(/\s*\n+\s*/g,', ')) : '없음'}</div>
         ${rt.fuelRequested? `<div class="muted" style="font-size:11px;">연료: 요청 ${rt.fuelRequested}L${rt.fuelActual && rt.fuelActual!==rt.fuelRequested? ` (실제주입 ${rt.fuelActual}L)`:''}</div>`:''}
         ${(rt.loadDate||rt.arriveTime)? `<div class="muted" style="font-size:11px;">상차/도착: ${[dow(rt.loadDate),rt.arriveTime].filter(Boolean).join(' · ')}</div>`:''}
         ${rt.freightBearer? `<div class="muted" style="font-size:11px;">배차: ${rt.freightBearer}</div>`:''}
-        ${rt.note? `<div class="muted" style="font-size:11px;">비고: ${rt.note}</div>`:''}
-        ${rt.smsOrder? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;margin-top:4px;" onclick="showSmsOrderForGen('${g.id}')">📩 출고오더확인</button>`:''}
+        <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start;margin-top:4px;">
+        ${rt.smsOrder? `<button class="btn sm" style="color:#8A6D00;font-weight:700;border-color:#E8B923;background:#FFF8E1;margin-top:3px;" onclick="showSmsOrderForGen('${g.id}')">📩 출고오더확인</button>`:''}
         ${matchedReq? `<button class="btn sm" style="color:#B23A34;font-weight:700;border-color:#B23A34;background:#FBEAEA;margin-top:4px;margin-left:4px;" onclick="viewMatchedReturnRequest('${g.id}','${matchedReq.id}')">🔻 철수오더확인${returnReqNumMap[matchedReq.id]? ` #${returnReqNumMap[matchedReq.id]}`:''}</button>`:''}
+        ${String(rt.supplies||'').trim()? infoBoxHtml('부자재','var(--danger)','#FFF5F5', String(rt.supplies).trim(), '', 'margin-top:3px;max-width:240px;') : ''}
+        ${String(rt.note||'').trim()? infoBoxHtml('비고','var(--primary-dark)','var(--primary-tint)', String(rt.note).trim(), '', 'margin-top:3px;max-width:240px;') : ''}
+        </div>
       </td>
       <td class="muted">${dow(rt.outDate)||'-'}</td>
       <td class="muted">${rt.outDate? `${daysSinceDate(rt.outDate)+1}일 사용중` : '-'}</td>
@@ -17147,7 +17151,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-09m';
+const APP_BUILD = '2026-12-09n';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
