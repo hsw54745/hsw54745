@@ -3445,11 +3445,67 @@ function proceedWithDupCheck(text){
     }
   }catch(e0){}
   qmCheckAlreadyRegistered(text).then(hit=>{
+    if(hit && typeof hit==='object' && hit.kind==='added'){ qmOpenSmsUpdateChoice(text, hit); return; }
     if(!hit){ proceedSubmitQuickOrder(text); return; }
     openConfirmModal(`⚠️ 이미 등록된 오더와 문자 내용이 똑같습니다.\n\n${hit}\n\n그래도 다시(중복으로) 등록하시겠습니까?`, function(){
       proceedSubmitQuickOrder(text);
     }, '그래도 등록', '취소');
   });
+}
+// 두 문자의 줄 단위 차이 (띄어쓰기 무시) — 추가된 줄 / 빠진 줄
+function smsLineDiff(oldText, newText){
+  const lines = t=> String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const n = x=> x.replace(/\s+/g,'');
+  const a = lines(oldText), b = lines(newText);
+  const aSet = new Set(a.map(n)), bSet = new Set(b.map(n));
+  return { added: b.filter(x=>!aSet.has(n(x))), removed: a.filter(x=>!bSet.has(n(x))), common: a.filter(x=>bSet.has(n(x))).length, oldCount: a.length };
+}
+// 이전 오더 문자에 내용을 덧붙이거나 고쳐서 다시 보낸 경우: 차이점을 보여주고 "기존 카드 바꾸기 / 새 오더로 따로 등록" 중 고르게 합니다.
+function qmOpenSmsUpdateChoice(text, hit){
+  const li = arr=> arr.map(x=>`<div style="padding:2px 0;">${escR(x)}</div>`).join('');
+  document.getElementById('modal-root').innerHTML = `
+  <div class="overlay">
+    <div class="modal" style="text-align:left;">
+      <h3 style="text-align:center;">✏️ 이전 오더를 고친 문자 같아요</h3>
+      <div class="modal-sub" style="text-align:center;">${escR(hit.label)}</div>
+      ${hit.diff.added.length? `<div style="margin-top:8px;font-size:13px;font-weight:800;color:#1E7B45;">➕ 새로 들어간 내용</div><div style="background:#E7F5EC;border:1px solid #1E7B45;border-radius:8px;padding:6px 10px;font-size:14px;">${li(hit.diff.added)}</div>`:''}
+      ${hit.diff.removed.length? `<div style="margin-top:8px;font-size:13px;font-weight:800;color:#B23A34;">➖ 빠진(바뀐) 내용</div><div style="background:#FBEAEA;border:1px solid #B23A34;border-radius:8px;padding:6px 10px;font-size:14px;text-decoration:line-through;">${li(hit.diff.removed)}</div>`:''}
+      <div style="margin-top:10px;font-size:13px;color:#555;">나머지 ${hit.diff.common}줄은 이전 문자와 같습니다.<br>· <b>기존 카드 바꾸기</b>: 이미 등록된 카드의 문자를 이 내용으로 바꿉니다(새 카드 안 생김).<br>· <b>새 오더로 등록</b>: 다른 오더라면 따로 한 장 더 등록합니다.</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+        <button class="btn primary" id="qm-upd-replace" style="padding:12px;font-size:15px;font-weight:800;">✏️ 기존 카드 바꾸기</button>
+        <button class="btn" id="qm-upd-new" style="padding:10px;font-size:14px;">➕ 새 오더로 따로 등록</button>
+        <button class="btn" id="qm-upd-cancel" style="padding:8px;font-size:13px;">취소</button>
+      </div>
+    </div>
+  </div>`;
+  document.getElementById('qm-upd-cancel').addEventListener('click', closeModal);
+  document.getElementById('qm-upd-new').addEventListener('click', ()=>{ closeModal(); proceedSubmitQuickOrder(text); });
+  document.getElementById('qm-upd-replace').addEventListener('click', ()=>{ closeModal(); qmReplaceSmsOrder(hit.ids, hit.oldText, text); });
+}
+async function qmReplaceSmsOrder(ids, oldText, newText){
+  if(!qmCurrentUserName){ openQmUserGate(); return; }
+  const box = document.getElementById('qm-status');
+  const textEl = document.getElementById('qm-text');
+  try{
+    const cur = await window.storage.get('gen-reservations-v1', true);
+    let list = []; try{ list = JSON.parse(cur.value)||[]; }catch(e){ list = []; }
+    if(!Array.isArray(list)) list = [];
+    const now = Date.now(); let n = 0;
+    list.forEach(r=>{
+      if(r && ids.includes(r.id)){
+        r.smsPrevOrder = r.smsOrder; r.smsOrder = newText;
+        r.smsUpdatedAt = now; r.smsUpdatedBy = qmLabel(); n++;
+      }
+    });
+    if(!n) throw new Error('카드를 찾지 못함');
+    await window.storage.set('gen-reservations-v1', JSON.stringify(list), true);
+    try{ localStorage.setItem('qmLastSmsSubmit', JSON.stringify({text:newText, ts: now})); }catch(e1){}
+    if(box){ box.style.display='block'; box.style.background='#E7F5EC'; box.style.color='#1E7B45'; box.textContent = '✅ 기존 오더 카드의 문자를 바꿨습니다!\n사무실 화면에 "✏️ 문자 수정됨"으로 표시됩니다.'; }
+    if(textEl) textEl.value = '';
+    try{ loadQuickRecentList(); }catch(e2){}
+  }catch(e){
+    if(box){ box.style.display='block'; box.style.background='#FBEAEA'; box.style.color='#B23A34'; box.textContent = '바꾸기에 실패했습니다. 인터넷 연결을 확인하고 다시 눌러주세요.'; }
+  }
 }
 // 퀵메뉴 출고 문자: 출고대기·출고중에 같은 문자(띄어쓰기·줄바꿈 무시)가 이미 있으면 알려줍니다. 시간이 지나서 다시 보내도 걸러짐.
 async function qmCheckAlreadyRegistered(text){
@@ -3468,6 +3524,22 @@ async function qmCheckAlreadyRegistered(text){
     if(r) return `출고대기: ${r.customer||'거래처 미입력'} (${when(r)} 등록${r.genId && r.genId!=='__UNASSIGNED__'? ', 발전기 '+r.genId+' 배정':''})`;
     const g = (Array.isArray(gens)?gens:[]).find(x=>x && x.rental && norm(x.rental.smsOrder)===key);
     if(g) return `출고중: ${g.id} ${g.rental.customer||''} (출고일 ${g.rental.outDate||'-'})`;
+    // 똑같진 않지만 이전 오더 문자를 거의 그대로 다시 보낸 경우(줄 추가·수정) — 최근 3일 안에 등록된 출고대기 카드만
+    const since = Date.now() - 3*86400000;
+    let best = null;
+    (Array.isArray(res)?res:[]).forEach(x=>{
+      if(!x || !x.smsOrder) return;
+      if((x.smsOrderAt || x.createdAtTs || 0) < since) return;
+      const d = smsLineDiff(x.smsOrder, text);
+      if(d.oldCount < 3 || d.common < 3) return;
+      if(d.common / d.oldCount < 0.7) return;
+      if(!best || d.common > best.diff.common) best = {x, diff:d};
+    });
+    if(best){
+      const ids = res.filter(y=>y && y.smsOrder===best.x.smsOrder).map(y=>y.id);
+      return { kind:'added', ids, oldText: best.x.smsOrder, diff: best.diff,
+        label: `출고대기: ${best.x.customer||'거래처 미입력'} (${when(best.x)} 등록${best.x.genId && best.x.genId!=='__UNASSIGNED__'? ', 발전기 '+best.x.genId+' 배정':''}${ids.length>1? `, 카드 ${ids.length}장`:''})` };
+    }
   }catch(e){}
   return '';
 }
@@ -8696,6 +8768,7 @@ function renderManualTab(){
       ['📝 문자 등록하기 (출고/철수)', '위에서 "📤 출고"/"🔻 철수"를 선택한 뒤, 문자 앱에서 오더 내용을 복사해 "📋 복사한 문자 붙여넣기"를 누르면 바로 채워집니다. "등록하기"를 누르면 출고는 사무실 [출고 대기] 화면 상단 "📩 문자오더 원문" 카드로, 철수는 [출고중] 화면 상단 철수요청 카드로 곧바로 올라갑니다.'],
       ['등록 후 문자로도 보내기', '등록하기 버튼 위 체크박스입니다. 체크한 채로 등록하면, 등록이 끝난 뒤 스마트폰 문자 앱이 내용이 채워진 채로 자동으로 열립니다. 받는 사람(또는 단체문자 그룹)은 문자 앱에서 직접 선택해서 보내야 하며, 자동으로 전송되지는 않습니다.'],
       ['🚚 배차운임', '첫 화면 위쪽(공지사항·일정표 옆) 버튼입니다. 정사장님(화물배차) 문자로 쌓인 운임을 시·군별로 묶어 건수와 금액 범위를 보여주고, 누르면 날짜·톤수·투입/철수·금액이 나옵니다. 지역 이름으로 검색할 수 있어 견적 낼 때 참고하면 됩니다.'],
+      ['고친 문자 다시 보낼 때', '최근 3일 안에 등록한 출고 문자를 조금 고치거나 줄을 덧붙여(예: 맨 끝에 "4일간사용") 다시 보내면, "✏️ 이전 오더를 고친 문자 같아요" 창에 새로 들어간 줄(초록)과 빠진 줄(빨강)을 보여줍니다. "기존 카드 바꾸기"를 누르면 새 카드를 만들지 않고 이미 있는 카드의 문자만 바꾸고, 사무실 문자오더 카드에 "✏️ 문자 수정됨"과 바뀐 내용이 표시됩니다. 다른 오더라면 "새 오더로 따로 등록"을 누르세요.'],
       ['중복 오더 경고', '출고 문자를 등록할 때 출고대기·출고중에 이미 똑같은 문자(띄어쓰기·줄바꿈 차이는 무시)가 있으면, 몇 시간이 지났어도 "이미 등록된 오더와 문자 내용이 똑같습니다" 경고와 함께 어느 건인지(거래처·등록시각·배정 발전기) 보여줍니다. "그래도 등록"을 눌러야만 다시 들어갑니다.'],
       ['📨 최근 내가 등록한 내역', '각 화면 하단에 최근 본인이 등록한 문자오더·철수요청 목록이 표시되어, 방금 등록한 내용이 잘 들어갔는지 바로 확인할 수 있습니다.']
     ])}
@@ -12041,6 +12114,7 @@ function renderReserveTab(){
           <div style="font-size:14px;font-weight:700;color:var(--primary-dark);margin-bottom:4px;">${escR(r.customer||r.site||'거래처 미기재')}</div>
           <div style="font-size:12px;line-height:1.4;white-space:pre-wrap;cursor:pointer;flex:1;overflow:hidden;" onclick="showSmsOrderModal('${r.id}')">${escR(r.smsOrder||'')}</div>
           ${smsDateWeekdayWarnHtml(r.smsOrder, r.smsOrderAt||r.createdAtTs, true)}
+          ${smsUpdatedNoteHtml(r, true)}
           <div style="display:flex;gap:4px;margin-top:6px;">
             <button class="btn sm primary" style="flex:1;font-size:10px;padding:2px 4px;" onclick="markSmsOrderChecked('${r.id}')">✅ 확인완료</button>
             <button class="btn sm danger" style="flex:1;font-size:10px;padding:2px 4px;" onclick="deleteSmsOrderCard('${r.id}')">🗑 삭제</button>
@@ -12204,6 +12278,13 @@ function smsDateWeekdayMismatches(text, baseTs){
   }
   return out;
 }
+// 퀵메뉴에서 "기존 카드 바꾸기"로 문자가 고쳐진 오더 표시 (무엇이 추가·빠졌는지)
+function smsUpdatedNoteHtml(r, small){
+  if(!r || !r.smsUpdatedAt) return '';
+  const d = smsLineDiff(r.smsPrevOrder||'', r.smsOrder||'');
+  const parts = [d.added.length? '추가: '+d.added.join(' / ') : '', d.removed.length? '빠짐: '+d.removed.join(' / ') : ''].filter(Boolean).join(' · ');
+  return `<div title="${escR(parts)}" style="margin-top:${small?4:8}px;background:#FFF3E0;border:1px solid #E67E22;color:#B35400;border-radius:6px;padding:${small?'2px 5px':'6px 10px'};font-size:${small?10.5:13}px;font-weight:700;line-height:1.35;${small?'max-height:44px;overflow:hidden;':''}">✏️ 문자 수정됨 ${escR(fmtCardDateTime(r.smsUpdatedAt))}${r.smsUpdatedBy? ' · '+escR(String(r.smsUpdatedBy).replace(/\(.*\)$/,'')):''}${parts? `<div style="font-weight:600;">${escR(parts)}</div>`:''}</div>`;
+}
 function smsDateWeekdayWarnHtml(text, baseTs, small){
   const ms = smsDateWeekdayMismatches(text, baseTs);
   if(!ms.length) return '';
@@ -12213,6 +12294,8 @@ function showSmsOrderModal(resId){
   const r = DB.reservations.find(x=>x.id===resId);
   if(!r) return;
   showSmsOrderText(r.smsOrder, `${r.genId===UNASSIGNED_GEN_ID? '🅾 미지정' : escR(r.genId)} · ${escR(r.customer||r.site||'')}`, r.smsOrderAt||r.createdAtTs);
+  const note = smsUpdatedNoteHtml(r, false);
+  if(note){ const acts = document.querySelector('#modal-root .modal-actions'); if(acts) acts.insertAdjacentHTML('beforebegin', note); }
 }
 function showSmsOrderForGen(gid){
   const g = findGen(gid);
@@ -17619,7 +17702,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2def';
+const APP_BUILD = '2026-12-10u2defg';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
