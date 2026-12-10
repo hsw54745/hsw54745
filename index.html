@@ -14902,18 +14902,34 @@ async function applyBatchReceiptKw(batchId){
   flash(changed? '손님용 용량 표기를 저장했습니다' : '바뀐 내용이 없습니다');
 }
 // 인수증 상단 "도착일 / 거래처명" 줄은 항상 한 줄에 같이 나와야 해서, 글자수가 많아지면 글씨 크기를 줄여서 맞춥니다 (너무 작아지지는 않게 하한선을 둡니다).
+// 인수증 맨 위 "도착일 · 거래처명" 줄: 눈에 잘 띄게 크게, 길면 한 줄에 들어갈 만큼만 자동으로 줄입니다.
+function receiptTopDateText(rt){
+  const s = rt.outDate || '';
+  const p = s.split('-');
+  let d = '　　.　　.　　';
+  if(p.length===3){
+    const dt = new Date(s+'T00:00:00');
+    const wk = isNaN(dt.getTime()) ? '' : `(${['일','월','화','수','목','금','토'][dt.getDay()]})`;
+    d = `${p[0]}.${p[1]}.${p[2]}${wk}`;
+  } else if(s) d = s;
+  return d + (rt.arriveTime ? ` ${rt.arriveTime}` : '');
+}
 function receiptTopRowFontSize(dateStr, timeStr, customer){
-  const weightedLen = (s) => {
-    let n = 0;
-    for(const ch of String(s||'')){ n += /[\u3131-\uD79D]/.test(ch) ? 1.7 : 1; }
-    return n;
-  };
-  const total = weightedLen(`도착일  ${dateStr}${timeStr? ` (${timeStr})`:''}   거래처명  ${customer||''}`);
-  if(total <= 46) return 15.5;
-  if(total <= 54) return 14;
-  if(total <= 62) return 12.5;
-  if(total <= 72) return 11.5;
-  return 10.5; // 하한선
+  const left = `도착일  ${dateStr}${timeStr? ` ${timeStr}`:''}`;
+  const right = `거래처명  ${customer||''}`;
+  // 실제 글꼴로 글자 폭을 재서, 두 글자 묶음이 한 줄(약 500px, 사이 여백·글꼴 차이 여유 제외)에 들어가는 가장 큰 크기를 씁니다.
+  let w100 = 0;
+  try{
+    const cv = receiptTopRowFontSize._cv || (receiptTopRowFontSize._cv = document.createElement('canvas'));
+    const ctx = cv.getContext('2d');
+    ctx.font = "900 100px 'Malgun Gothic','Noto Sans KR',sans-serif";
+    w100 = ctx.measureText(left).width + ctx.measureText(right).width;
+  }catch(e){}
+  if(!w100){ // 측정이 안 되면 대략 계산
+    let n = 0; for(const ch of left+right){ n += /[\u3131-\uD79D]/.test(ch) ? 1 : 0.58; }
+    w100 = n * 100;
+  }
+  return Math.max(12, Math.min(20, Math.floor(500 / (w100/100) * 10) / 10));
 }
 function receiptCopyHtml(g, copyLabel, rtIn){
   const rt = rtIn || g.rental || {};
@@ -14928,12 +14944,12 @@ function receiptCopyHtml(g, copyLabel, rtIn){
     <div class="r-watermark">${escR(isSupplier ? '해성보관용' : '공급받는자용')}</div>
     <div class="r-title">인&nbsp;&nbsp;&nbsp;수&nbsp;&nbsp;&nbsp;증<span class="r-copy-tag">(${escR(isSupplier ? '해성 보관용' : '공급받는자용')})</span></div>
     <div class="r-row r-top" style="align-items:baseline;">
-      <div style="font-size:${receiptTopRowFontSize(fmtDateKR(rt.outDate), rt.arriveTime, rt.customer)}px;font-weight:800;white-space:nowrap;">도착일&nbsp;&nbsp;${fmtDateKR(rt.outDate)}${rt.arriveTime? ` (${escR(rt.arriveTime)})` : ''}</div>
-      <div style="font-size:${receiptTopRowFontSize(fmtDateKR(rt.outDate), rt.arriveTime, rt.customer)}px;font-weight:800;white-space:nowrap;">거래처명&nbsp;&nbsp;<span class="r-fill" style="font-weight:800;">${escR(rt.customer)}</span></div>
+      <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">도착일&nbsp;&nbsp;${escR(receiptTopDateText(rt))}</div>
+      <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">거래처명&nbsp;&nbsp;<span class="r-fill" style="font-weight:900;">${escR(rt.customer)}</span></div>
     </div>
     <table class="r-table">
       <thead><tr><th>품목 및 용량</th><th>전압</th><th>수량</th><th>${fuelFieldLabel}</th></tr></thead>
-      <tbody><tr style="font-weight:700;font-size:18px;">
+      <tbody><tr style="font-weight:700;font-size:16px;">
         <td>${escR(receiptItemLabel(g, rt, !isSupplier))} (${escR(g.id)})${isSupplier? receiptKwNoteHtml(g, rt) : ''}</td>
         <td>${escR(rt.voltage)}</td>
         <td>${escR(rt.qty||1)}</td>
@@ -14975,8 +14991,8 @@ function receiptCopyHtmlBatch(items, copyLabel, rt){
     <div class="r-watermark">${escR(isSupplier ? '해성보관용' : '공급받는자용')}</div>
     <div class="r-title">인&nbsp;&nbsp;&nbsp;수&nbsp;&nbsp;&nbsp;증<span class="r-copy-tag">(${escR(isSupplier ? '해성 보관용' : '공급받는자용')})</span></div>
     <div class="r-row r-top" style="align-items:baseline;">
-      <div style="font-size:${receiptTopRowFontSize(fmtDateKR(rt.outDate), rt.arriveTime, rt.customer)}px;font-weight:800;white-space:nowrap;">도착일&nbsp;&nbsp;${fmtDateKR(rt.outDate)}${rt.arriveTime? ` (${escR(rt.arriveTime)})` : ''}</div>
-      <div style="font-size:${receiptTopRowFontSize(fmtDateKR(rt.outDate), rt.arriveTime, rt.customer)}px;font-weight:800;white-space:nowrap;">거래처명&nbsp;&nbsp;<span class="r-fill" style="font-weight:800;">${escR(rt.customer)}</span></div>
+      <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">도착일&nbsp;&nbsp;${escR(receiptTopDateText(rt))}</div>
+      <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">거래처명&nbsp;&nbsp;<span class="r-fill" style="font-weight:900;">${escR(rt.customer)}</span></div>
     </div>
     <table class="r-table" style="table-layout:fixed;">
       <thead><tr><th style="width:34%;text-align:left;">품목 및 용량 (총 ${items.length}대)</th><th style="width:18%;">전압</th><th style="width:14%;">수량</th><th>${fuelFieldLabel}</th></tr></thead>
@@ -15190,9 +15206,9 @@ function receiptPrintCss(){
     .print-page{display:flex;flex-direction:column;gap:8mm;height:265mm;max-width:170mm;margin:0 auto;padding:0;}
     .print-page-auto{height:auto;min-height:265mm;page-break-after:always;}
     .print-page-auto .r-copy{flex:none;overflow:visible;}
-    .r-copy{flex:1;display:flex;flex-direction:column;justify-content:space-between;border:2px solid #222;border-radius:4px;padding:5mm 7mm;position:relative;overflow:hidden;}
+    .r-copy{flex:1;display:flex;flex-direction:column;justify-content:space-between;border:2px solid #222;border-radius:4px;padding:5mm 7mm;position:relative;overflow:hidden;line-height:1.3;}
     .r-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-size:78px;font-weight:900;letter-spacing:14px;color:rgba(50,50,50,0.12);white-space:nowrap;pointer-events:none;z-index:5;user-select:none;}
-    .r-title{text-align:center;font-size:32px;font-weight:900;letter-spacing:8px;}
+    .r-title{text-align:center;font-size:28px;font-weight:900;letter-spacing:8px;}
     .r-title .r-copy-tag{display:block;text-align:center;font-size:15.5px;font-weight:500;letter-spacing:2px;color:#999;margin-top:2px;}
     .r-row{display:flex;gap:16px;font-size:16.5px;}
     .r-top{justify-content:space-between;}
@@ -15200,8 +15216,8 @@ function receiptPrintCss(){
     .r-fill{display:inline-block;border-bottom:1px solid #999;min-width:150px;padding:0 4px;}
     .r-fill.wide{min-width:300px;}
     .r-table{width:100%;border-collapse:collapse;font-size:16px;}
-    .r-table th{border:1px solid #333;padding:12px 8px;text-align:center;font-size:16.5px;}
-    .r-table td{border:1px solid #333;padding:12px 8px;text-align:center;}
+    .r-table th{border:1px solid #333;padding:7px 8px;text-align:center;font-size:15px;}
+    .r-table td{border:1px solid #333;padding:8px 8px;text-align:center;}
     .r-table th{background:#f0f0f0;}
     .r-confirm-text{font-size:19.5px;font-weight:800;padding-top:10px;margin-bottom:2px;}
     .r-sign-row{display:flex;justify-content:flex-end;padding-right:22%;margin-top:-12px;margin-bottom:6px;}
@@ -17530,7 +17546,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10n';
+const APP_BUILD = '2026-12-10o';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
