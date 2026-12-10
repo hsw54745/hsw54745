@@ -392,6 +392,7 @@
   .r-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-size:52px;font-weight:900;letter-spacing:10px;color:rgba(120,120,120,0.12);white-space:nowrap;pointer-events:none;z-index:5;user-select:none;}
   .r-title{text-align:center;font-size:24px;font-weight:900;letter-spacing:4px;margin-bottom:12px;}
   .r-title .r-copy-tag{position:absolute;top:8px;right:12px;font-size:13px;font-weight:600;letter-spacing:1px;color:var(--ink-soft);}
+  .r-title .r-print-time{position:absolute;top:10px;left:12px;font-size:11px;font-weight:500;letter-spacing:0;color:var(--ink-soft);}
   .r-row{display:flex;gap:16px;font-size:14.5px;margin-bottom:9px;}
   .r-top{justify-content:space-between;}
   .r-half{flex:1;} .r-full{flex:1;}
@@ -15106,7 +15107,7 @@ function receiptCopyHtml(g, copyLabel, rtIn){
   return `
   <div class="r-copy">
     ${isSupplier ? '<div class="r-watermark">해성보관용</div>' : ''}
-    <div class="r-title">인&nbsp;&nbsp;&nbsp;수&nbsp;&nbsp;&nbsp;증<span class="r-copy-tag">(${escR(isSupplier ? '해성 보관용' : '공급받는자용')})</span></div>
+    <div class="r-title">인&nbsp;&nbsp;&nbsp;수&nbsp;&nbsp;&nbsp;증<span class="r-copy-tag">(${escR(isSupplier ? '해성 보관용' : '공급받는자용')})</span><span class="r-print-time">${receiptPrintStamp()}</span></div>
     <div class="r-row r-top" style="align-items:baseline;">
       <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">도착일&nbsp;&nbsp;${escR(receiptTopDateText(rt))}</div>
       <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">거래처명&nbsp;&nbsp;<span class="r-fill" style="font-weight:900;">${escR(rt.customer)}</span></div>
@@ -15153,7 +15154,7 @@ function receiptCopyHtmlBatch(items, copyLabel, rt){
   return `
   <div class="r-copy">
     ${isSupplier ? '<div class="r-watermark">해성보관용</div>' : ''}
-    <div class="r-title">인&nbsp;&nbsp;&nbsp;수&nbsp;&nbsp;&nbsp;증<span class="r-copy-tag">(${escR(isSupplier ? '해성 보관용' : '공급받는자용')})</span></div>
+    <div class="r-title">인&nbsp;&nbsp;&nbsp;수&nbsp;&nbsp;&nbsp;증<span class="r-copy-tag">(${escR(isSupplier ? '해성 보관용' : '공급받는자용')})</span><span class="r-print-time">${receiptPrintStamp()}</span></div>
     <div class="r-row r-top" style="align-items:baseline;">
       <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">도착일&nbsp;&nbsp;${escR(receiptTopDateText(rt))}</div>
       <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">거래처명&nbsp;&nbsp;<span class="r-fill" style="font-weight:900;">${escR(rt.customer)}</span></div>
@@ -15359,6 +15360,11 @@ function downloadOutPrepFile(){
   };
   win.onafterprint = function(){ win.close(); };
 }
+// 인수증 맨 위 왼쪽에 찍는 출력(뽑은) 날짜·시간 — 반으로 잘라도 보관용·공급받는자용 둘 다 남게 각 장마다 넣습니다.
+function receiptPrintStamp(){
+  const d = new Date(), p = n=> String(n).padStart(2,'0');
+  return `출력 ${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 function receiptPrintCss(){
   return `
     @page{ size:A4 portrait; margin:16mm 14mm; }
@@ -15374,6 +15380,7 @@ function receiptPrintCss(){
     .r-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-size:78px;font-weight:900;letter-spacing:14px;color:rgba(50,50,50,0.12);white-space:nowrap;pointer-events:none;z-index:5;user-select:none;}
     .r-title{text-align:center;font-size:28px;font-weight:900;letter-spacing:8px;}
     .r-title .r-copy-tag{position:absolute;top:3mm;right:5mm;font-size:14px;font-weight:600;letter-spacing:1px;color:#777;}
+    .r-title .r-print-time{position:absolute;top:3.5mm;left:5mm;font-size:11px;font-weight:500;letter-spacing:0;color:#777;}
     .r-row{display:flex;gap:16px;font-size:16.5px;}
     .r-top{justify-content:space-between;}
     .r-half{flex:1;} .r-full{flex:1;}
@@ -17714,7 +17721,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defgh';
+const APP_BUILD = '2026-12-10u2defghi';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
