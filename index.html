@@ -12034,6 +12034,7 @@ function renderReserveTab(){
         <td class="wrap-ok" style="font-size:12px;">
           ${r.customer||r.site||'<span class="muted">미기재</span>'}
           ${r.address? `<div class="muted" style="font-size:11px;">${escR(r.address)}</div>`:''}
+          ${freightLineHtml('', '', r.id)}
         </td>
         <td class="muted">${dow(r.loadDate)||'-'}</td>
         <td class="muted">${isRaw? `<span class="muted">확인 전</span>` : `${dow(d2)||'-'}${d2? arriveCountdownHtml(d2, r.loadDate):''}<div><span class="pill">출고예약</span>${isDelayed2? ' <span class="pill danger">지연</span>':''}</div>`}</td>
@@ -12073,6 +12074,7 @@ function renderReserveTab(){
       <td class="wrap-ok" style="font-size:12px;">
         ${r.customer||r.site||'<span class="muted">미기재</span>'}
         ${r.address? `<div class="muted" style="font-size:11px;">${escR(r.address)}</div>`:''}
+        ${freightLineHtml(r.genId, r.outDate, r.id)}
         ${r.forcedOut? `<div><span class="pill danger">🚨 미입금</span></div><div class="muted" style="font-size:11px;color:var(--danger);">사유: ${escR(r.forceReason||'-')}${r.forcedBy? ` (${escR(r.forcedBy)})`:''}</div>`:''}
       </td>
       <td class="muted">${dow(r.loadDate||d)||'-'}</td>
@@ -17111,6 +17113,18 @@ function freightCandidates(x){
     if(x.kind==='투입'){ const dd = freightDayDiff(r.outDate, d); if(dd>=-1 && dd<=3) list.push({key:freightRentalKey(g.id,r.outDate), side:'out', sc:sc-Math.abs(dd)*0.01}); }
     else if(x.kind==='철수' && r.outDate<d) list.push({key:freightRentalKey(g.id,r.outDate), side:'in', sc:sc-0.2}); // 아직 입고 전(철수 차가 가는 중)
   });
+  // 배차 문자는 보통 상차 직전(차량 잡히면) 오므로, 아직 [출고대기]에 있는 건도 비교합니다(상차일 기준).
+  // 발전기가 배정돼 있으면 "발전기|출고일"로 연결 → 상차완료 후 출고중으로 넘어가도 그대로 이어짐. 미배정이면 출고대기 건 자체에 연결.
+  if(x.kind==='투입') (DB.reservations||[]).forEach(r=>{
+    if(!r) return;
+    const base = r.loadDate || r.outDate || r.plannedOutDate; if(!base) return;
+    const sc = freightRegionScore(x.region, addrOf(r)); if(sc<0.5) return;
+    const dd = freightDayDiff(base, d); if(dd<-1 || dd>3) return;
+    const assigned = r.genId && r.genId!==UNASSIGNED_GEN_ID && r.outDate;
+    const key = assigned ? freightRentalKey(r.genId, r.outDate) : 'res:'+r.id;
+    if(list.some(c=>c.key===key)) return;
+    list.push({key, side:'out', sc:sc-Math.abs(dd)*0.01});
+  });
   return list.sort((a,b)=>b.sc-a.sc);
 }
 let freightLinkCache = null, freightLinkCacheSrc = null;
@@ -17134,9 +17148,9 @@ function freightLinkIndex(){
   return idx;
 }
 function freightWonShort(n){ if(!n) return '금액없음'; const m = n/10000; return (Number.isInteger(m)? m : m.toFixed(1)) + '만원'; }
-function freightLineHtml(genId, outDate){
-  if(!genId || !outDate) return '';
-  const f = freightLinkIndex()[freightRentalKey(genId, outDate)];
+function freightLineHtml(genId, outDate, resId){
+  const idx = freightLinkIndex();
+  const f = (genId && outDate && idx[freightRentalKey(genId, outDate)]) || (resId && idx['res:'+resId]);
   if(!f || (!f.in.length && !f.out.length)) return '';
   const one = (lab, arr, col)=> arr.map(o=>`<span style="color:${col};">${lab} <b>${freightWonShort(o.x.price)}</b></span>${o.x.ton? ' '+escR(o.x.ton):''}${o.share>1? ` (${o.share}대 합차)`:''}`).join(' · ');
   const tip = [...f.out, ...f.in].map(o=>`${freightMsgDate(o.x)} ${o.x.text||''}${o.x.memo? ' / '+o.x.memo:''}${o.auto? ' (자동연결)':''}`).join('\n');
@@ -17724,7 +17738,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijk';
+const APP_BUILD = '2026-12-10u2defghijkl';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
