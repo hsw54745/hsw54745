@@ -2586,7 +2586,7 @@ async function submitQmEditReservation(resId){
 // ===== 퀵메뉴: 공지사항 =====
 
 // 배차 문자 지역 → 시·군 묶음 (앞에서부터 먼저 나오는 지명 기준, 붙여 쓴 읍·면 이름 보정)
-const FREIGHT_CITY_ALIAS = {'장안':'화성','매송':'화성','향남':'화성','동탄':'화성','송산':'화성','둔포':'아산','음봉':'아산','탕정':'아산','곤지암':'광주','초월':'광주','영종':'인천','부평':'인천','정왕':'시흥','문산':'파주','포곡':'용인','모현':'용인','백암':'용인','남사':'용인','고덕':'평택','통진':'김포'};
+const FREIGHT_CITY_ALIAS = {'장안':'화성','매송':'화성','향남':'화성','동탄':'화성','송산':'화성','둔포':'아산','음봉':'아산','탕정':'아산','곤지암':'광주','초월':'광주','영종':'인천','부평':'인천','정왕':'시흥','문산':'파주','포곡':'용인','모현':'용인','백암':'용인','남사':'용인','고덕':'평택','통진':'김포','안녕동':'화성','동오리':'화성','용포리':'화성','성수동':'서울','잠실':'서울','올림픽공원':'서울','올림픽잔디마당':'서울','강원랜드':'정선','수안보':'충주','수암보':'충주','우정':'화성'};
 function freightCityOf(region){
   const r = String(region||'').replace(/\s+/g,'');
   for(let n=2;n<=r.length;n++){
@@ -2596,6 +2596,25 @@ function freightCityOf(region){
     if(c && c!=='기타' && !/^(경기|경남|경북|전남|전북|충남|충북|강원|제주도)$/.test(c)) return c;
   }
   return cityOf(region) || '기타';
+}
+// 시·군 → 도 (배차 운임 도별 묶음용). 광주는 배차 문자에서 곤지암·초월(경기 광주)이라 경기로 봅니다.
+const FREIGHT_PROVINCE_ORDER = ['서울','인천','경기','강원','충북','충남·대전·세종','전북','전남','경북·대구','경남·부산·울산','제주','기타'];
+function freightProvinceOf(city){
+  const c = String(city||'');
+  const P = {
+    '서울':['서울'], '인천':['인천','강화군','옹진군'],
+    '경기':['고양','파주','의정부','동두천','양주','포천','연천','가평','남양주','구리','김포','양평','수원','성남','용인','안양','부천','안산','평택','화성','시흥','군포','의왕','하남','오산','이천','안성','여주','과천','광명','광주','경기'],
+    '강원':['춘천','원주','강릉','동해','태백','속초','삼척','홍천','횡성','영월','평창','정선','철원','화천','양구','인제','고성','양양','강원'],
+    '충북':['청주','충주','제천','보은','옥천','영동','증평','진천','괴산','음성','단양','충북'],
+    '충남·대전·세종':['천안','아산','서산','당진','논산','공주','보령','계룡','금산','부여','서천','청양','홍성','예산','태안','대전','세종','충남'],
+    '전북':['전주','군산','익산','정읍','남원','김제','완주','진안','무주','장수','임실','순창','고창','부안','전북'],
+    '전남':['목포','여수','순천','나주','광양','담양','곡성','구례','고흥','보성','화순','장흥','강진','해남','영암','무안','함평','영광','장성','완도','진도','신안','전남'],
+    '경북·대구':['포항','경주','김천','안동','구미','영주','영천','상주','문경','경산','군위','의성','청송','영양','영덕','청도','고령','성주','칠곡','예천','봉화','울진','울릉','대구','달성군','경북'],
+    '경남·부산·울산':['창원','진주','통영','사천','김해','밀양','거제','양산','의령','함안','창녕','남해','하동','산청','함양','거창','합천','부산','기장군','울산','울주군','경남'],
+    '제주':['제주','서귀포','제주도']
+  };
+  for(const pv in P){ if(P[pv].includes(c)) return pv; }
+  return '기타';
 }
 // 퀵메뉴: 정사장님 배차 운임을 지역(시·군)별로 묶어서 보기
 let qmFreightCache = null;
@@ -2613,13 +2632,18 @@ async function renderQmFreightList(q){
   if(!Array.isArray(list)) list = [];
   qmFreightCache = list;
   const wrap = document.getElementById('qm-fr-list'); if(!wrap) return;
-  list = list.filter(x=>x && x.price && (!query || (x.region||'').includes(query) || (x.text||'').includes(query) || freightCityOf(x.region||'')===query));
+  list = list.filter(x=>x && x.price && (!query || (x.region||'').includes(query) || (x.text||'').includes(query) || freightCityOf(x.region||'')===query || freightProvinceOf(freightCityOf(x.region||'')).split('·').includes(query)));
   if(!list.length){ wrap.innerHTML = `<div style="text-align:center;color:#999;font-size:14px;padding:24px 0;">${query? '검색된 기록이 없습니다.' : '아직 기록이 없습니다.'}</div>`; return; }
   const groups = {};
   list.forEach(x=>{ const c = freightCityOf(x.region||''); (groups[c] = groups[c] || []).push(x); });
   const keys = Object.keys(groups).sort((a,b)=> groups[b].length-groups[a].length || a.localeCompare(b,'ko'));
   const won = n=> (n/10000).toLocaleString('ko-KR',{maximumFractionDigits:1})+'만';
-  wrap.innerHTML = keys.map(k=>{
+  // 도별로 묶어서 보여줍니다 (도 안에서는 건수 많은 시·군 순)
+  const provKeys = [];
+  const byProv = {};
+  keys.forEach(k=>{ const pv = freightProvinceOf(k); if(!byProv[pv]){ byProv[pv] = []; provKeys.push(pv); } byProv[pv].push(k); });
+  provKeys.sort((a,b)=> FREIGHT_PROVINCE_ORDER.indexOf(a) - FREIGHT_PROVINCE_ORDER.indexOf(b));
+  const cityHtml = k=>{
     const arr = groups[k].sort((a,b)=>freightMsgDate(b).localeCompare(freightMsgDate(a)));
     const prices = arr.map(x=>x.price);
     const lo = Math.min(...prices), hi = Math.max(...prices);
@@ -2631,6 +2655,10 @@ async function renderQmFreightList(q){
         <span style="font-size:12px;font-weight:700;color:${x.kind==='철수'?'#B23A34':'#2C4A66'};white-space:nowrap;">${escR(x.kind||'')}</span>
         <span style="font-weight:800;white-space:nowrap;">${won(x.price)}</span></div>`).join('')}</div>
     </details>`;
+  };
+  wrap.innerHTML = provKeys.map(pv=>{
+    const n = byProv[pv].reduce((t,k)=>t+groups[k].length,0);
+    return `<div style="font-size:13px;font-weight:800;color:#5D4037;margin:12px 4px 6px;">${escR(pv)} <span style="font-size:11.5px;color:#999;font-weight:600;">${n}건</span></div>${byProv[pv].map(cityHtml).join('')}`;
   }).join('');
 }
 async function renderQmNoticeList(){
@@ -17551,7 +17579,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10s';
+const APP_BUILD = '2026-12-10t';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
