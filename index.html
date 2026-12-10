@@ -17084,7 +17084,10 @@ function freightRentalKey(genId, outDate){ return String(genId||'')+'|'+String(o
 function freightMsgDate(x){ return x && x.date ? x.date : (x && x.ts ? toLocalDateStr(new Date(x.ts)) : ''); }
 function freightDayDiff(a,b){ return Math.round((new Date(a+'T00:00:00') - new Date(b+'T00:00:00'))/86400000); }
 function freightRegionScore(region, addr){
-  const r = String(region||'').replace(/[^가-힣]/g,'');
+  let r = String(region||'').replace(/[^가-힣]/g,'');
+  // "충북괴산"처럼 도 이름을 붙여 보내면 주소("괴산군 불정면…")엔 "충북"이 없어서 점수가 깎이므로 앞의 도 이름은 빼고 비교
+  const r2 = r.replace(/^(서울|인천|경기도?|강원도?|충북|충남|충청북도|충청남도|전북|전남|전라북도|전라남도|경북|경남|경상북도|경상남도|제주도?)/,'');
+  if(r2.length >= 2) r = r2;
   const a = String(addr||'').replace(/\s+/g,'');
   if(r.length<2 || !a) return 0;
   const grams = []; for(let i=0;i<r.length-1;i++) grams.push(r.slice(i,i+2));
@@ -17721,7 +17724,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghij';
+const APP_BUILD = '2026-12-10u2defghijk';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
