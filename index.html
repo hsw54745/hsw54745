@@ -402,8 +402,9 @@
   .r-table td{border:1px solid #333;padding:8px 6px;text-align:center;}
   .r-table th{background:#f0f0f0;}
   .r-confirm-text{font-size:17.5px;font-weight:800;padding-top:9px;margin-bottom:2px;}
-  .r-sign-row{display:flex;justify-content:flex-end;padding-right:22%;margin-top:-14px;margin-bottom:6px;}
-  .r-sign-label{font-size:14px;display:inline-block;border:2px solid #333;border-radius:50%;width:44px;height:44px;line-height:40px;text-align:center;}
+  .r-sign-row{display:flex;justify-content:flex-end;align-items:flex-end;padding-right:6%;margin-top:2px;margin-bottom:4px;}
+  .r-sign-label{font-size:15px;font-weight:700;display:inline-block;}
+  .r-sign-blank{display:inline-block;width:150px;height:24px;border-bottom:1.5px solid #333;margin-left:8px;}
   .r-footer{text-align:center;font-size:17.5px;font-weight:700;color:#333;margin-top:6px;}
   .r-notice{text-align:center;font-size:16.5px;color:#666;margin-top:3px;}
   .r-divider{position:relative;border-top:2px dashed #999;margin:14px 0;text-align:center;}
@@ -14964,7 +14965,7 @@ function receiptCopyHtml(g, copyLabel, rtIn){
     </div>
     ${rt.note? `<div class="r-row"><div class="r-full">비고&nbsp;&nbsp;<span class="r-fill wide">${escR(rt.note)}</span></div></div>`:''}
     <div class="r-confirm-text">상기 물품을 정히 인수 하였음을 확인 합니다.</div>
-    <div class="r-sign-row"><span class="r-sign-label">서명</span></div>
+    <div class="r-sign-row"><span class="r-sign-label">서명</span><span class="r-sign-blank"></span></div>
     <div class="r-footer">${(()=>{ const ci=DB.companyInfo||{}; const parts=[ci.name||'해성발전기']; if(ci.address) parts.push(ci.address); if(ci.phone) parts.push(`T. ${ci.phone}`); if(ci.mobile) parts.push(`H.P ${ci.mobile}`); return escR(parts.join(' ｜ ')); })()}</div>
     <div class="r-notice">※ 인수자 서명 후 본 인수증을 사진찍어 문자 전송해 주시기 바랍니다 ※</div>
   </div>`;
@@ -15006,7 +15007,7 @@ function receiptCopyHtmlBatch(items, copyLabel, rt){
     </div>
     ${rt.note? `<div class="r-row"><div class="r-full">비고&nbsp;&nbsp;<span class="r-fill wide">${escR(rt.note)}</span></div></div>`:''}
     <div class="r-confirm-text">상기 물품(총 ${items.length}대)을 정히 인수 하였음을 확인 합니다.</div>
-    <div class="r-sign-row"><span class="r-sign-label">서명</span></div>
+    <div class="r-sign-row"><span class="r-sign-label">서명</span><span class="r-sign-blank"></span></div>
     <div class="r-footer">${(()=>{ const ci=DB.companyInfo||{}; const parts=[ci.name||'해성발전기']; if(ci.address) parts.push(ci.address); if(ci.phone) parts.push(`T. ${ci.phone}`); if(ci.mobile) parts.push(`H.P ${ci.mobile}`); return escR(parts.join(' ｜ ')); })()}</div>
     <div class="r-notice">※ 인수자 서명 후 본 인수증을 사진찍어 문자 전송해 주시기 바랍니다 ※</div>
   </div>`;
@@ -15220,8 +15221,9 @@ function receiptPrintCss(){
     .r-table td{border:1px solid #333;padding:8px 8px;text-align:center;}
     .r-table th{background:#f0f0f0;}
     .r-confirm-text{font-size:19.5px;font-weight:800;padding-top:10px;margin-bottom:2px;}
-    .r-sign-row{display:flex;justify-content:flex-end;padding-right:22%;margin-top:-12px;margin-bottom:6px;}
-    .r-sign-label{font-size:15.5px;display:inline-block;border:2px solid #333;border-radius:50%;width:50px;height:50px;line-height:46px;text-align:center;}
+    .r-sign-row{display:flex;justify-content:flex-end;align-items:flex-end;padding-right:6%;margin-top:2px;margin-bottom:4px;}
+    .r-sign-label{font-size:16.5px;font-weight:700;display:inline-block;}
+    .r-sign-blank{display:inline-block;width:160px;height:26px;border-bottom:1.5px solid #333;margin-left:8px;}
     .r-footer{text-align:center;font-size:18.5px;font-weight:700;color:#333;}
     .r-notice{text-align:center;font-size:17.5px;color:#666;}
     .r-divider{position:relative;border-top:2px dashed #999;text-align:center;height:0;}
@@ -17546,7 +17548,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10o';
+const APP_BUILD = '2026-12-10p';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
