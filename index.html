@@ -1721,7 +1721,7 @@ async function qmRefreshReservationList(){
         ${r.smsQtyTotal>1? `<div style="font-size:11px;font-weight:800;color:#1565C0;background:#E8F0FE;display:inline-block;padding:2px 8px;border-radius:8px;margin-bottom:4px;margin-left:4px;">📦 ${r.smsQtyTotal}대 중 ${r.smsQtyIndex}번째</div>` : ''}
         <div style="font-size:15px;font-weight:800;color:#2C4A66;">${escR(dCustomer)}</div>
         <div style="font-size:12px;color:#888;margin-top:2px;">도착일: ${(r.outDate||r.plannedOutDate)? fmtDateKR(r.outDate||r.plannedOutDate) : '미정'}${r.arriveTime? ` (${escR(r.arriveTime)})`:''}</div>
-        ${(r.outDate||r.plannedOutDate)? arriveCountdownHtml(r.outDate||r.plannedOutDate) : ''}
+        ${(r.outDate||r.plannedOutDate)? arriveCountdownHtml(r.outDate||r.plannedOutDate, r.loadDate) : ''}
         <div style="font-size:13px;color:#333;margin-top:6px;">
           ${assigned? `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;"><span style="font-weight:800;color:#2C6E49;">${escR(r.genId)}</span> <span style="color:#333;">${escR(modelById[r.genId]||'')}</span> <span style="font-size:11px;font-weight:800;color:#2C6E49;">✅ 상차준비완료</span> <button type="button" onclick="openQmAssignGen('${r.id}')" style="background:#fff;border:2px solid #5B7FA6;color:#5B7FA6;font-size:13px;font-weight:800;border-radius:14px;cursor:pointer;padding:5px 12px;">🔧 발전기 변경</button></div>${specById[r.genId]? `<div style="font-size:11px;color:#5B4A2E;font-weight:700;margin-top:3px;">${specById[r.genId]}</div>`:''}` : `<span style="color:#C97A1E;font-weight:700;">🅾 미지정</span>`}
         </div>
@@ -4389,16 +4389,18 @@ function daysFromToday(dateStr){
 function daysSinceDate(dateStr){
   return -daysFromToday(dateStr);
 }
-function arriveCountdownHtml(dateStr){
+function arriveCountdownHtml(dateStr, loadDate){
   if(!dateStr) return '';
-  // 출고(상차)는 도착일 하루 전날에 나가는 게 기준이라, 도착일에서 하루를 뺀 날짜를 기준으로 계산합니다.
+  // 출고(상차)는 보통 도착일 하루 전날이라, 상차일이 따로 안 적혀 있으면 도착일에서 하루를 뺀 날짜를 기준으로 계산합니다.
+  // 상차일이 적혀 있으면(예: 도착 당일 상차) 그 상차일 기준으로 "오늘 출고 / N일후 출고"를 셉니다.
   // 상차일이 지났으면 도착일 기준으로 표시합니다 (도착일 당일 = 오늘 도착, 도착일이 지나면 도착일부터 N일 지남).
   const arriveDiff = daysFromToday(dateStr);
-  const diff = arriveDiff - 1;
+  const diff = (loadDate && /^\d{4}-\d{2}-\d{2}$/.test(loadDate) && loadDate<=dateStr) ? daysFromToday(loadDate) : arriveDiff - 1;
   let txt, color;
   if(arriveDiff<0){ txt = `${-arriveDiff}일 지남`; color = 'var(--danger)'; }
   else if(arriveDiff===0){ txt = '오늘 도착'; color = 'var(--danger)'; }
   else if(diff===0){ txt = '오늘 출고'; color = 'var(--danger)'; }
+  else if(diff<0){ txt = `${arriveDiff}일후 도착`; color = 'var(--danger)'; }
   else { txt = `${diff}일후 출고`; color = diff<=2? 'var(--danger)' : 'var(--primary-dark)'; }
   return `<div style="font-size:12px;font-weight:800;color:${color};margin-top:2px;">${txt}</div>`;
 }
@@ -11960,7 +11962,7 @@ function renderReserveTab(){
           ${r.address? `<div class="muted" style="font-size:11px;">${escR(r.address)}</div>`:''}
         </td>
         <td class="muted">${dow(r.loadDate)||'-'}</td>
-        <td class="muted">${isRaw? `<span class="muted">확인 전</span>` : `${dow(d2)||'-'}${d2? arriveCountdownHtml(d2):''}<div><span class="pill">출고예약</span>${isDelayed2? ' <span class="pill danger">지연</span>':''}</div>`}</td>
+        <td class="muted">${isRaw? `<span class="muted">확인 전</span>` : `${dow(d2)||'-'}${d2? arriveCountdownHtml(d2, r.loadDate):''}<div><span class="pill">출고예약</span>${isDelayed2? ' <span class="pill danger">지연</span>':''}</div>`}</td>
         <td class="muted">${r.arriveTime||'-'}</td>
         <td class="muted">${r.freightBearer||'-'}</td>
         <td class="muted">${r.voltage||'-'}</td>
@@ -12002,7 +12004,7 @@ function renderReserveTab(){
       <td class="muted">${dow(r.loadDate||d)||'-'}</td>
       <td class="muted">
         ${dow(r.outDate)||'-'}
-        ${r.outDate? arriveCountdownHtml(r.outDate):''}
+        ${r.outDate? arriveCountdownHtml(r.outDate, r.loadDate):''}
         ${r.pendingLoad? `<div><span class="pill warn">상차대기</span>${isDelayed? ' <span class="pill danger">지연</span>':''}</div>` : ''}
       </td>
       <td class="muted">${r.arriveTime||'-'}</td>
@@ -17617,7 +17619,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2d';
+const APP_BUILD = '2026-12-10u2de';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
