@@ -13064,6 +13064,18 @@ function smsChangeCompareList(list){
     .map(g=>({id:'out-'+g.id, smsOrder:g.rental.smsOrder, smsOrderAt:g.rental.smsOrderAt, createdAtTs:g.rental.smsOrderAt||g.rental.createdAtTs, _genId:g.id}));
   return (list||[]).concat(out.filter(o=>o.createdAtTs));
 }
+// 같은 업체라도 담당자 연락처와 주소가 둘 다 다르면 다른 현장의 새 오더로 봅니다(변경 문자 아님).
+// 예: SH산업 괴산 현장(안진형 대표님)이 출고중인데, 노원 현장(이도엽 소장님) 새 오더가 온 경우
+function smsAddrSame(a, b){
+  const n = x=>String(x||'').replace(/\([^)]*\)/g,'').replace(/\s+/g,'');
+  const A = n(a), B = n(b);
+  if(!A || !B) return false;
+  return A===B || A.includes(B) || B.includes(A);
+}
+function smsSameCustomerOtherSite(cur, op){
+  if(!(cur.phone && op.phone && cur.phone!==op.phone)) return false; // 한쪽이라도 번호가 없으면 판단 안 함(예전처럼 같은 업체로 봄)
+  return !smsAddrSame(cur.address, op.address);
+}
 function detectSmsOrderChange(item, allItems){
   const tsOf = x=> (x && (x.createdAtTs || x.smsOrderAt)) || 0; // 예전 건 중 등록시각 없이 문자시각만 있는 것도 비교
   const itemTs = tsOf(item);
@@ -13080,7 +13092,7 @@ function detectSmsOrderChange(item, allItems){
     if(itemTs - ots > SMS_CHANGE_WINDOW_MS) return;
     const op = parseSmsOrderText(o.smsOrder, o.smsOrderAt||o.createdAtTs);
     const samePhone = cur.phone && op.phone && cur.phone===op.phone;
-    const sameCustomer = !samePhone && cur.customer && op.customer && cur.customer===op.customer;
+    const sameCustomer = !samePhone && cur.customer && op.customer && cur.customer===op.customer && !smsSameCustomerOtherSite(cur, op);
     if(!samePhone && !sameCustomer) return;
     if(!prior || ots > tsOf(prior)){ prior = o; priorParsed = op; priorParsed.capacity = smsCapacityOf(o.smsOrder); }
   });
@@ -13113,7 +13125,7 @@ function detectReturnRequestChange(item, allItems){
     if(item.createdAtTs - o.createdAtTs > SMS_CHANGE_WINDOW_MS) return;
     const op = parseReturnRequestText(o.text, o.createdAtTs);
     const samePhone = cur.phone && op.phone && cur.phone===op.phone;
-    const sameCustomer = !samePhone && cur.customer && op.customer && cur.customer===op.customer;
+    const sameCustomer = !samePhone && cur.customer && op.customer && cur.customer===op.customer && !smsSameCustomerOtherSite(cur, op);
     if(!samePhone && !sameCustomer) return;
     if(!prior || o.createdAtTs > prior.createdAtTs){ prior = o; priorParsed = op; }
   });
@@ -17702,7 +17714,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defg';
+const APP_BUILD = '2026-12-10u2defgh';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
