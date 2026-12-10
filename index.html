@@ -3444,7 +3444,32 @@ function proceedWithDupCheck(text){
       }
     }
   }catch(e0){}
-  proceedSubmitQuickOrder(text);
+  qmCheckAlreadyRegistered(text).then(hit=>{
+    if(!hit){ proceedSubmitQuickOrder(text); return; }
+    openConfirmModal(`⚠️ 이미 등록된 오더와 문자 내용이 똑같습니다.\n\n${hit}\n\n그래도 다시(중복으로) 등록하시겠습니까?`, function(){
+      proceedSubmitQuickOrder(text);
+    }, '그래도 등록', '취소');
+  });
+}
+// 퀵메뉴 출고 문자: 출고대기·출고중에 같은 문자(띄어쓰기·줄바꿈 무시)가 이미 있으면 알려줍니다. 시간이 지나서 다시 보내도 걸러짐.
+async function qmCheckAlreadyRegistered(text){
+  const norm = t=> String(t||'').replace(/\s+/g,'');
+  const key = norm(text);
+  if(key.length < 15) return '';
+  try{
+    const [rc, gc] = await Promise.all([
+      window.storage.get('gen-reservations-v1', true).catch(()=>null),
+      window.storage.get('gen-fleet-v2', true).catch(()=>null)
+    ]);
+    let res = []; try{ res = rc? JSON.parse(rc.value)||[] : []; }catch(e){}
+    let gens = []; try{ gens = gc? JSON.parse(gc.value)||[] : []; }catch(e){}
+    const when = r=>{ const ts = r.smsOrderAt || r.createdAtTs; return ts? new Date(ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}) : (r.createdAt||''); };
+    const r = (Array.isArray(res)?res:[]).find(x=>x && norm(x.smsOrder)===key);
+    if(r) return `출고대기: ${r.customer||'거래처 미입력'} (${when(r)} 등록${r.genId && r.genId!=='__UNASSIGNED__'? ', 발전기 '+r.genId+' 배정':''})`;
+    const g = (Array.isArray(gens)?gens:[]).find(x=>x && x.rental && norm(x.rental.smsOrder)===key);
+    if(g) return `출고중: ${g.id} ${g.rental.customer||''} (출고일 ${g.rental.outDate||'-'})`;
+  }catch(e){}
+  return '';
 }
 async function proceedSubmitQuickOrder(text){
   if(!qmCurrentUserName){ openQmUserGate(); return; } // 이름을 안 고르면 등록되지 않게 막습니다
@@ -8669,6 +8694,7 @@ function renderManualTab(){
       ['📝 문자 등록하기 (출고/철수)', '위에서 "📤 출고"/"🔻 철수"를 선택한 뒤, 문자 앱에서 오더 내용을 복사해 "📋 복사한 문자 붙여넣기"를 누르면 바로 채워집니다. "등록하기"를 누르면 출고는 사무실 [출고 대기] 화면 상단 "📩 문자오더 원문" 카드로, 철수는 [출고중] 화면 상단 철수요청 카드로 곧바로 올라갑니다.'],
       ['등록 후 문자로도 보내기', '등록하기 버튼 위 체크박스입니다. 체크한 채로 등록하면, 등록이 끝난 뒤 스마트폰 문자 앱이 내용이 채워진 채로 자동으로 열립니다. 받는 사람(또는 단체문자 그룹)은 문자 앱에서 직접 선택해서 보내야 하며, 자동으로 전송되지는 않습니다.'],
       ['🚚 배차운임', '첫 화면 위쪽(공지사항·일정표 옆) 버튼입니다. 정사장님(화물배차) 문자로 쌓인 운임을 시·군별로 묶어 건수와 금액 범위를 보여주고, 누르면 날짜·톤수·투입/철수·금액이 나옵니다. 지역 이름으로 검색할 수 있어 견적 낼 때 참고하면 됩니다.'],
+      ['중복 오더 경고', '출고 문자를 등록할 때 출고대기·출고중에 이미 똑같은 문자(띄어쓰기·줄바꿈 차이는 무시)가 있으면, 몇 시간이 지났어도 "이미 등록된 오더와 문자 내용이 똑같습니다" 경고와 함께 어느 건인지(거래처·등록시각·배정 발전기) 보여줍니다. "그래도 등록"을 눌러야만 다시 들어갑니다.'],
       ['📨 최근 내가 등록한 내역', '각 화면 하단에 최근 본인이 등록한 문자오더·철수요청 목록이 표시되어, 방금 등록한 내용이 잘 들어갔는지 바로 확인할 수 있습니다.']
     ])}
 
@@ -17591,7 +17617,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2';
+const APP_BUILD = '2026-12-10u2d';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
