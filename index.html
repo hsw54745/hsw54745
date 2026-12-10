@@ -14942,7 +14942,7 @@ function receiptCopyHtml(g, copyLabel, rtIn){
     : (rt.fuelRequested!=null? escR(rt.fuelRequested) : '-');
   return `
   <div class="r-copy">
-    <div class="r-watermark">${escR(isSupplier ? '해성보관용' : '공급받는자용')}</div>
+    ${isSupplier ? '<div class="r-watermark">해성보관용</div>' : ''}
     <div class="r-title">인&nbsp;&nbsp;&nbsp;수&nbsp;&nbsp;&nbsp;증<span class="r-copy-tag">(${escR(isSupplier ? '해성 보관용' : '공급받는자용')})</span></div>
     <div class="r-row r-top" style="align-items:baseline;">
       <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">도착일&nbsp;&nbsp;${escR(receiptTopDateText(rt))}</div>
@@ -14989,7 +14989,7 @@ function receiptCopyHtmlBatch(items, copyLabel, rt){
   }).join('');
   return `
   <div class="r-copy">
-    <div class="r-watermark">${escR(isSupplier ? '해성보관용' : '공급받는자용')}</div>
+    ${isSupplier ? '<div class="r-watermark">해성보관용</div>' : ''}
     <div class="r-title">인&nbsp;&nbsp;&nbsp;수&nbsp;&nbsp;&nbsp;증<span class="r-copy-tag">(${escR(isSupplier ? '해성 보관용' : '공급받는자용')})</span></div>
     <div class="r-row r-top" style="align-items:baseline;">
       <div style="font-size:${receiptTopRowFontSize(receiptTopDateText({outDate:rt.outDate}), rt.arriveTime, rt.customer)}px;font-weight:900;white-space:nowrap;">도착일&nbsp;&nbsp;${escR(receiptTopDateText(rt))}</div>
@@ -17548,7 +17548,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10q';
+const APP_BUILD = '2026-12-10r';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
