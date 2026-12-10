@@ -2656,9 +2656,15 @@ async function renderQmFreightList(q){
         <span style="font-weight:800;white-space:nowrap;">${won(x.price)}</span></div>`).join('')}</div>
     </details>`;
   };
+  // 처음엔 도만 보이고, 도를 누르면 그 안의 시·군이 펼쳐집니다 (검색했을 땐 전부 펼침)
   wrap.innerHTML = provKeys.map(pv=>{
     const n = byProv[pv].reduce((t,k)=>t+groups[k].length,0);
-    return `<div style="font-size:13px;font-weight:800;color:#5D4037;margin:12px 4px 6px;">${escR(pv)} <span style="font-size:11.5px;color:#999;font-weight:600;">${n}건</span></div>${byProv[pv].map(cityHtml).join('')}`;
+    const pr = byProv[pv].flatMap(k=>groups[k].map(x=>x.price));
+    const lo = Math.min(...pr), hi = Math.max(...pr);
+    return `<details style="background:#EFE7E3;border:1.5px solid #5D4037;border-radius:12px;margin-bottom:8px;"${query? ' open':''}>
+      <summary style="padding:13px 14px;font-size:17px;font-weight:800;color:#5D4037;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;"><span>▸ ${escR(pv)} <span style="font-size:12px;color:#8D6E63;font-weight:600;">${byProv[pv].length}곳 · ${n}건</span></span><span style="font-size:13px;color:#5D4037;">${lo===hi? won(lo) : won(lo)+' ~ '+won(hi)}</span></summary>
+      <div style="padding:0 8px 2px;">${byProv[pv].map(cityHtml).join('')}</div>
+    </details>`;
   }).join('');
 }
 async function renderQmNoticeList(){
@@ -17579,7 +17585,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10t';
+const APP_BUILD = '2026-12-10u';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
