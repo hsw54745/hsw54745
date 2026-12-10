@@ -15363,7 +15363,7 @@ function downloadOutPrepFile(){
 // 인수증 맨 위 왼쪽에 찍는 출력(뽑은) 날짜·시간 — 반으로 잘라도 보관용·공급받는자용 둘 다 남게 각 장마다 넣습니다.
 function receiptPrintStamp(){
   const d = new Date(), p = n=> String(n).padStart(2,'0');
-  return `출력 ${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 function receiptPrintCss(){
   return `
@@ -17721,7 +17721,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghi';
+const APP_BUILD = '2026-12-10u2defghij';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
