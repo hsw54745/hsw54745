@@ -8615,7 +8615,7 @@ function renderManualTab(){
       ['출고 취소 / 예약 취소', '해당 건을 취소하고 목록에서 제거합니다.'],
       ['입금 확인', '🚨 미입금 출고로 등록된 건에서, 입금이 확인되면 눌러서 표시를 해제합니다.'],
       ['전압변경 표시', '출고 전압이 발전기 기존 셋팅전압과 다르면 빨간 글씨로 뜹니다. 그 아래 "✓ 설정완료" 버튼을 누르면 발전기에서 실제로 전압을 바꾸셨는지 확인한 뒤 셋팅전압이 업데이트되고 정비이력에도 자동으로 기록됩니다.'],
-      ['부자재 · 비고', '출고대기 표의 "부자재·비고" 칸에 출고할 때 적은 부자재와 비고 내용이 바로 보입니다 (출고할 때 줄을 바꿔 적었으면 그대로 줄이 바뀌어 보이고, 누르면 팝업으로도 볼 수 있습니다). 비고는 우리끼리 보는 내용이라 인수증·인수증 문자에는 나오지 않습니다. (예전 "메모" 칸은 없앴고, 메모에 적혀 있던 내용은 비고로 옮겼습니다)'],
+      ['부자재 · 비고', '출고대기 표의 "부자재·비고" 칸에 출고할 때 적은 부자재와 비고 내용이 바로 보입니다 (출고할 때 줄을 바꿔 적었으면 그대로 줄이 바뀌어 보이고, 누르면 팝업으로도 볼 수 있습니다). 비고는 인수증(해성보관용·공급받는자용 둘 다)에 나옵니다. 인수증 문자에는 나오지 않습니다. (예전 "메모" 칸은 없앴고, 메모에 적혀 있던 내용은 비고로 옮겼습니다)'],
       ['📩 문자오더 원문 확인', '이영숙님 등이 퀵메뉴(문자 간편등록)로 붙여넣어 등록한 출고 문자 원문이 노란 카드로 맨 위에 따로 표시됩니다. 카드 안 거래처명은 진하게 강조되어 보이고, 문자 내용을 다 확인해서 발전기 배정 등 처리를 마쳤으면 "✅ 확인완료"를 눌러 숨김 목록으로 넘길 수 있습니다("▸ 숨김 목록 보기"에서 다시 볼 수 있고 "↩️ 다시 표시"로 되돌릴 수 있습니다). 필요 없는 건은 "🗑 삭제"로 바로 지울 수 있습니다. 문자에 적힌 날짜와 요일이 실제 달력과 다르면(예: 12/8은 화요일인데 "12/8(월)") 카드와 원문 보기 창 아래에 빨간 글씨로 "⚠️ 날짜와 요일이 다름"이 뜨니, 거래처에 날짜를 한 번 더 확인하세요. 아직 거래처 정보를 입력 안 한 문자오더 건을 "내용보기/수정"으로 열면, 문자 원문에서 업체명·주소·담당자·연락처(휴대폰·070·지역번호)·전압·도착일시(오늘/내일/모레, "27일", "12/11", "월요일" 같은 표현 인식)·부자재(비고)를 자동으로 추출해 미리 채워줍니다(상차일자는 도착예정일 하루 전으로 자동 계산됩니다). 100% 정확하진 않으니 빨간 안내문구가 뜨면 채워진 내용을 꼭 확인 후 저장해주세요 — 이미 값이 입력되어 있는 칸은 자동으로 덮어쓰지 않습니다. 사모님·이성웅 대표님이 퀵메뉴를 안 거치고 홍부장 폰으로 바로 보낸 문자도, 폰의 MacroDroid가 넘겨주면 사무실 화면이 1분마다 받아서 자동으로 등록합니다 — 용량(키로·kw)이 적힌 문자는 출고대기 문자오더 카드로, "철수·회수" 문자는 출고중 철수요청 카드로 들어가고, 용량 없는 짧은 연락("6시반도착" 등)은 등록하지 않습니다. 자동 등록된 카드는 등록자에 "(문자 자동등록)"이 붙습니다. 퀵메뉴로 이미 등록된 오더(같은 내용)는 다시 넣지 않습니다. 정사장님(화물배차) 문자는 오더가 아니라 배차 운임 기록(톤수·지역·투입/철수·금액)으로 저장되고, [출고대기] 제목 옆 "🚚 배차운임" 버튼에서 지역 이름으로 찾아 최근 금액·평균을 볼 수 있습니다. 투입(=출고) 금액은 그 발전기의 출고중 화면·임대이력(발전기별 이력)에, 철수(=입고) 금액은 입고 기록에 "🚚 운임"으로 작게 붙어 보입니다(지역 이름과 날짜로 자동 연결, 후보가 여러 개면 연결 안 함). 퀵메뉴 첫 화면 "🚚 배차운임" 버튼에서도 시·군별로 묶어 금액 범위를 볼 수 있습니다. 문자 안에 변경·연기·취소 같은 말이 있거나, 2주 안에 같은 연락처·업체로 온 이전 문자(출고대기·출고중 모두)와 날짜·도착시간·주소·전압·용량(발전기)이 다르면 카드와 새 문자오더 팝업 맨 위에 빨간 "⚠️ 변경" 표시가 붙고, 음성으로도 "변경 문자가 왔습니다"라고 알려줍니다.'],
       ['📥 상차·입고 예정 안내 팝업', '이름을 선택해 접속(로그인)할 때마다 오늘/내일 상차할 목록과 오늘/내일 입고예정 목록을 함께 팝업으로 보여줍니다 (모든 사용자, 접속할 때마다 매번). 오늘·내일 상차·입고가 전부 없으면 팝업 자체가 뜨지 않습니다. 또한 다른 사람이 출고하기에서 상차대기 건을 새로 등록하면, 약 2분 이내에 등록한 사람을 제외한 나머지 팀원들에게 이 팝업이 자동으로 뜹니다 (등록한 사람 본인에게는 뜨지 않습니다). 팝업 안 상차 내용은 [출고대기] 탭, 입고예정 내용은 [출고중] 탭과 동일하며 누구나 볼 수 있습니다.']
     ])}
@@ -14946,6 +14946,7 @@ function receiptCopyHtml(g, copyLabel, rtIn){
       <div class="r-half">담당자 성명&nbsp;&nbsp;<span class="r-fill" style="font-weight:700;">${escR(rt.manager)}</span></div>
       <div class="r-half">연락처&nbsp;&nbsp;<span class="r-fill" style="font-weight:700;">${escR(formatPhoneNumber(rt.phone))}</span></div>
     </div>
+    ${rt.note? `<div class="r-row"><div class="r-full">비고&nbsp;&nbsp;<span class="r-fill wide">${escR(rt.note)}</span></div></div>`:''}
     <div class="r-confirm-text">상기 물품을 정히 인수 하였음을 확인 합니다.</div>
     <div class="r-sign-row"><span class="r-sign-label">서명</span></div>
     <div class="r-footer">${(()=>{ const ci=DB.companyInfo||{}; const parts=[ci.name||'해성발전기']; if(ci.address) parts.push(ci.address); if(ci.phone) parts.push(`T. ${ci.phone}`); if(ci.mobile) parts.push(`H.P ${ci.mobile}`); return escR(parts.join(' ｜ ')); })()}</div>
@@ -14987,6 +14988,7 @@ function receiptCopyHtmlBatch(items, copyLabel, rt){
       <div class="r-half">담당자 성명&nbsp;&nbsp;<span class="r-fill" style="font-weight:700;">${escR(rt.manager)}</span></div>
       <div class="r-half">연락처&nbsp;&nbsp;<span class="r-fill" style="font-weight:700;">${escR(formatPhoneNumber(rt.phone))}</span></div>
     </div>
+    ${rt.note? `<div class="r-row"><div class="r-full">비고&nbsp;&nbsp;<span class="r-fill wide">${escR(rt.note)}</span></div></div>`:''}
     <div class="r-confirm-text">상기 물품(총 ${items.length}대)을 정히 인수 하였음을 확인 합니다.</div>
     <div class="r-sign-row"><span class="r-sign-label">서명</span></div>
     <div class="r-footer">${(()=>{ const ci=DB.companyInfo||{}; const parts=[ci.name||'해성발전기']; if(ci.address) parts.push(ci.address); if(ci.phone) parts.push(`T. ${ci.phone}`); if(ci.mobile) parts.push(`H.P ${ci.mobile}`); return escR(parts.join(' ｜ ')); })()}</div>
@@ -17528,7 +17530,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10m';
+const APP_BUILD = '2026-12-10n';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
