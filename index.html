@@ -1912,7 +1912,7 @@ function qmRenderMaintBody(){
         ${(()=>{ const parts = [];
           const len = genLengthText(g); if(len) parts.push(`📏 ${len}`);
           const eo = genEngineOil(g); if(eo) parts.push(`🛢 오일 ${eo.liters}L${eo.spec? ' ('+escR(eo.spec)+')':''}`);
-          const fph = genFuelPerHour(g); if(fph) parts.push(`🔥 연비 ${fuelRangeText(fph)}L/h`);
+          const fph = genFuelPerHour(g); if(fph) parts.push(`🔥 연비 ${fuelRangeText(fph, genFuelMax(g))}L/h`);
           const cap = tankCapacityL(g); if(cap) parts.push(`⛽ 탱크 ${cap.toLocaleString()}L`);
           const wt = genWeightT(g); if(wt) parts.push(`🏋️ ${wt}t`);
           return parts.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;font-weight:700;color:#5B4A2E;background:#FAF6EE;border-radius:8px;padding:5px 8px;margin-top:6px;">${parts.map(t=>`<span style="white-space:nowrap;">${t}</span>`).join('')}</div>` : ''; })()}
@@ -5513,7 +5513,7 @@ function genSpecText(g){
   const parts = [];
   const t = genLengthText(g); if(t) parts.push(`📏 길이 ${t}`);
   const cap = tankCapacityL(g); if(cap) parts.push(`⛽ 탱크 ${cap.toLocaleString()}L`);
-  const fph = genFuelPerHour(g); if(fph) parts.push(`🔥 연비 ${fuelRangeText(fph)}L/h`);
+  const fph = genFuelPerHour(g); if(fph) parts.push(`🔥 연비 ${fuelRangeText(fph, genFuelMax(g))}L/h`);
   return parts.join(' · ');
 }
 function genLengthHtml(g){
@@ -5633,10 +5633,15 @@ function engineOilCellHtml(g){
   return o ? `<span style="font-weight:700;white-space:nowrap;">${o.liters.toLocaleString()}L</span>${o.spec? `<div class="muted" style="font-size:10.5px;white-space:nowrap;">${escR(o.spec)}</div>`:''}`
     : '<span class="muted" style="font-size:11.5px;white-space:nowrap;">미입력</span>';
 }
-// 연비 표시: 등록값은 부하 50% 기준, 화면에는 70% 부하까지의 범위로 보여줍니다 (예: 20 → 20~28).
-function fuelRangeText(v){
+// 연비 표시: [설정 → 모델별 제원]의 "연비 최소~최대"(부하 50%~70% 기준)를 그대로 보여줍니다. 최대를 비워두면 최소×1.4로 계산.
+function fuelRangeText(v, max){
   if(!(v>0)) return '';
-  return `${v}~${Math.round(v*1.4)}`;
+  const hi = max>0 ? max : Math.round(v*1.4);
+  return hi>v ? `${v}~${hi}` : `${v}`;
+}
+function genFuelMax(g){
+  const m = (g && DB.materials[g.model]) || {};
+  return m.fuelPerHourMax>0 ? m.fuelPerHourMax : null;
 }
 function genFuelPerHour(g){
   const m = (g && DB.materials[g.model]) || {};
@@ -5723,7 +5728,7 @@ function tankCleanCellHtml(g){
 function fuelPerHourCellHtml(g){
   const v = genFuelPerHour(g);
   return v!=null
-    ? `<span style="font-weight:700;white-space:nowrap;" title="부하 50~70% 기준">${fuelRangeText(v)}L/h</span>`
+    ? `<span style="font-weight:700;white-space:nowrap;" title="부하 50~70% 기준">${fuelRangeText(v, genFuelMax(g))}L/h</span>`
     : '<span class="muted" style="font-size:11.5px;white-space:nowrap;">미입력</span>';
 }
 function tankCapacityCellHtml(g){
@@ -7139,7 +7144,7 @@ function renderMaintList(){
     ${sortBarHtml}
     ${sorted.length===0 ? `<div class="empty">${maintCapacityFilter!=null? `${maintCapacityFilter}kW 용량의 발전기가 없습니다.` : '검색 결과가 없습니다.'}</div>` : `
     <div class="table-scroll"><table>
-      <thead><tr><th>번호</th><th>모델</th><th title="체크한 출고중 발전기만 아래 출장 동선에 들어갑니다">🚐 출장</th><th>거래처 · 담당자 · 주소</th><th>출고지역</th><th title="출고일 · 출고일 포함 사용일수">출고일</th><th>순회점검</th><th>탱크청소</th><th>엔진오일양</th><th>연료소모량(h)</th><th>탱크용량</th><th>총중량</th><th>현황</th><th>정비 주기</th><th>상태</th><th></th></tr></thead>
+      <thead><tr><th>번호</th><th>모델</th><th title="체크한 출고중 발전기만 아래 출장 동선에 들어갑니다">🚐 출장</th><th>거래처 · 담당자 · 주소</th><th>출고지역</th><th title="출고일 · 출고일 포함 사용일수">출고일</th><th>순회점검</th><th>탱크청소</th><th>엔진오일양</th><th title="부하 50%~70% 기준 시간당 연료">연비(L/h)</th><th>탱크용량</th><th>총중량</th><th>현황</th><th>정비 주기</th><th>상태</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`}`;
 }
@@ -8918,7 +8923,7 @@ function renderManualTab(){
       ['발전기 모델 설정', '번호별 모델(용량), 년식, 정격대비사용을 입력합니다. "관리" 버튼으로 번호(ID) 수정, 매각/폐기 처리, 완전 삭제(등록을 잘못했을 때만)까지 한 곳에서 할 수 있습니다. 폐기 처리시 폐기일자·폐기업체명·전화번호·처리방법·폐기사유·폐차수익을 함께 기록할 수 있습니다.'],
       ['모델별 색상 설정', '모델마다 색상을 지정하면 발전기 목록(입고/출고중/출고대기 등)에서 모델명 옆에 색상 점으로 표시되어 구분하기 쉽습니다. 용량대별로 묶어서 모델명과 함께 보여줍니다.'],
       ['발전기별 색상 고정', '특정 발전기 번호에 색을 고정하면, 모델명이 바뀌거나 그 모델의 색상이 바뀌어도 그 발전기만은 항상 지정한 색으로 표시됩니다. 모델별 색상보다 우선 적용됩니다. 번호·색상을 등록하는 카드와, 지금 색상이 지정된 발전기 목록을 보여주는 카드가 나란히 있습니다.'],
-      ['모델별 제원 (탱크 · 총중량 · 연료소모량)', '모델별 탱크 크기(자동 연료환산용), 총중량, 시간당 연료소모량(L/h)을 등록합니다.'],
+      ['모델별 제원 (탱크 · 총중량 · 연료소모량)', '모델별 탱크 크기(자동 연료환산용), 총중량, 시간당 연비(L/h, 부하 50%~70% 기준 최소~최대)를 등록합니다. 여기 넣은 연비 범위가 입고·출고중·출고대기·퀵메뉴 목록에 그대로 표시됩니다.'],
       ['⚡ 전압 설정 사진', '설정 맨 아래에서 220V/380V/380V 이상/기타참고1/기타참고2 5종류로 셋팅법 사진을 등록·삭제합니다. 사진은 ⚡전압설정 폰 페이지에서만 보기 전용으로 나타나고, 다른 탭에서는 전압 값만 바꿉니다.'],
       ['발전기별 탱크 규격 · 기준높이 (개별 설정)', '같은 모델이라도 실제 탱크 크기가 다른 발전기가 있으면, 왼쪽 카드에서 번호로 찾아 그 발전기만 가로×세로×높이와 바닥 기준높이(모델 기본값과 다른 경우)를 한 번에 입력할 수 있습니다. 비워두면 위 "모델별 제원 (탱크 · 총중량 · 연료소모량)"에서 등록한 모델 기본값이 그대로 적용됩니다. 계산되는 "남은 연료량"은 이 기준높이만큼(항상 남아있어 실제로 쓸 수 없는 양)을 자동으로 빼고 계산됩니다. 개별 설정된 발전기는 오른쪽 카드 목록에 바로 표시되고, "삭제" 버튼으로 지울 수 있습니다. 높이가 세로(깊이)에 비해 유난히 낮게 입력된 경우(세로·높이를 바꿔 입력하는 실수가 흔함) 그 항목이 빨간색으로 표시되어 바로 눈에 띕니다.'],
       ['폐기된/매각된 발전기', '처리된 발전기 목록입니다. "복원" 버튼으로 다시 살릴 수 있습니다.']
@@ -9946,9 +9951,11 @@ function renderSettingsTab(){
               <span style="font-weight:700;color:var(--ink);white-space:nowrap;">🏋️ 총중량</span>
               <input type="number" min="0" step="0.1" value="${m.weightT||''}" placeholder="예: 2.5" style="width:64px;padding:6px 6px;text-align:center;flex:none;border:1px solid ${weightEmpty?'var(--warn)':'var(--border-strong)'};border-radius:6px;font-size:14px;font-family:var(--sans);background:${weightEmpty?'var(--warn-tint)':'#fff'};color:var(--ink);" onchange="updateModelTankDim('${escM}','weightT', this.value)">
               <span class="muted">t (톤)</span>
-              <span style="font-weight:700;color:var(--ink);white-space:nowrap;margin-left:14px;">⛽ 연료소모량</span>
-              <input type="number" min="0" step="0.1" value="${m.fuelPerHour||''}" placeholder="예: 12" style="width:64px;padding:6px 6px;text-align:center;flex:none;border:1px solid ${!(m.fuelPerHour>0)?'var(--warn)':'var(--border-strong)'};border-radius:6px;font-size:14px;font-family:var(--sans);background:${!(m.fuelPerHour>0)?'var(--warn-tint)':'#fff'};color:var(--ink);" onchange="updateModelTankDim('${escM}','fuelPerHour', this.value)">
-              <span class="muted">L/h (시간당 · 부하 50% 기준, 화면엔 70%까지 범위로 표시)</span>
+              <span style="font-weight:700;color:var(--ink);white-space:nowrap;margin-left:14px;">🔥 연비</span>
+              <input type="number" min="0" step="0.1" value="${m.fuelPerHour||''}" placeholder="최소" style="width:64px;padding:6px 6px;text-align:center;flex:none;border:1px solid ${!(m.fuelPerHour>0)?'var(--warn)':'var(--border-strong)'};border-radius:6px;font-size:14px;font-family:var(--sans);background:${!(m.fuelPerHour>0)?'var(--warn-tint)':'#fff'};color:var(--ink);" onchange="updateModelTankDim('${escM}','fuelPerHour', this.value)">
+              <span class="muted">~</span>
+              <input type="number" min="0" step="0.1" value="${m.fuelPerHourMax||(m.fuelPerHour>0? Math.round(m.fuelPerHour*1.4):'')}" placeholder="최대" style="width:64px;padding:6px 6px;text-align:center;flex:none;border:1px solid var(--border-strong);border-radius:6px;font-size:14px;font-family:var(--sans);background:#fff;color:var(--ink);" onchange="updateModelTankDim('${escM}','fuelPerHourMax', this.value)">
+              <span class="muted">L/h (시간당 · 부하 50%~70%)</span>
             </div>`;
           return `<div class="material-card" style="background:var(--surface-2);">
             <div class="m-title"><span>${model} <span class="muted" style="font-size:11px;font-weight:400;">(${genIds.length}대)</span></span></div>
@@ -17817,7 +17824,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijklmnopqr';
+const APP_BUILD = '2026-12-10u2defghijklmnopqrs';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
