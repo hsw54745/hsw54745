@@ -19,6 +19,7 @@
 <title>해성발전기 · 입출고 관리</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1B3247">
+<meta name="color-scheme" content="only light">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -40,6 +41,8 @@
     position:fixed; left:0; right:0; top:calc(42% + 56px); z-index:10000;
     text-align:center; color:#2C4A66; font-size:15px; font-weight:700; font-family:'Noto Sans KR',sans-serif;
   }
+  :root{color-scheme:only light;}
+  html,body{color-scheme:only light;}
   :root{
     --bg:#F3F1EA;
     --surface:#FFFFFF;
@@ -17845,7 +17848,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijklmnopqrstuv';
+const APP_BUILD = '2026-12-10u2defghijklmnopqrstuvw';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
