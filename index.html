@@ -1912,7 +1912,7 @@ function qmRenderMaintBody(){
         ${(()=>{ const parts = [];
           const len = genLengthText(g); if(len) parts.push(`📏 ${len}`);
           const eo = genEngineOil(g); if(eo) parts.push(`🛢 오일 ${eo.liters}L${eo.spec? ' ('+escR(eo.spec)+')':''}`);
-          const fph = genFuelPerHour(g); if(fph) parts.push(`🔥 ${fph}L/h`);
+          const fph = genFuelPerHour(g); if(fph) parts.push(`🔥 연비 ${fuelRangeText(fph)}L/h`);
           const cap = tankCapacityL(g); if(cap) parts.push(`⛽ 탱크 ${cap.toLocaleString()}L`);
           const wt = genWeightT(g); if(wt) parts.push(`🏋️ ${wt}t`);
           return parts.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;font-weight:700;color:#5B4A2E;background:#FAF6EE;border-radius:8px;padding:5px 8px;margin-top:6px;">${parts.map(t=>`<span style="white-space:nowrap;">${t}</span>`).join('')}</div>` : ''; })()}
@@ -5521,7 +5521,7 @@ function genLengthHtml(g){
 }
 function qmGenSpecHtml(g){
   const fph = genFuelPerHour(g);
-  const t = [genSpecText(g), fph? `🔥 연비 ${fph}L/h` : ''].filter(Boolean).join(' · ');
+  const t = [genSpecText(g), fph? `🔥 연비 ${fuelRangeText(fph)}L/h` : ''].filter(Boolean).join(' · ');
   return t ? `<div style="font-size:11px;color:#5B4A2E;font-weight:700;margin-top:3px;">${t}</div>` : '';
 }
 // 퀵메뉴는 사무실 데이터 전체를 불러오지 않으므로, 탱크 규격(모델별 제원)만 따로 받아둡니다(5분 캐시, 용량 작음).
@@ -5633,6 +5633,11 @@ function engineOilCellHtml(g){
   return o ? `<span style="font-weight:700;white-space:nowrap;">${o.liters.toLocaleString()}L</span>${o.spec? `<div class="muted" style="font-size:10.5px;white-space:nowrap;">${escR(o.spec)}</div>`:''}`
     : '<span class="muted" style="font-size:11.5px;white-space:nowrap;">미입력</span>';
 }
+// 연비 표시: 등록값은 부하 50% 기준, 화면에는 70% 부하까지의 범위로 보여줍니다 (예: 20 → 20~28).
+function fuelRangeText(v){
+  if(!(v>0)) return '';
+  return `${v}~${Math.round(v*1.4)}`;
+}
 function genFuelPerHour(g){
   const m = (g && DB.materials[g.model]) || {};
   return m.fuelPerHour>0 ? m.fuelPerHour : null;
@@ -5718,7 +5723,7 @@ function tankCleanCellHtml(g){
 function fuelPerHourCellHtml(g){
   const v = genFuelPerHour(g);
   return v!=null
-    ? `<span style="font-weight:700;white-space:nowrap;">${v.toLocaleString()}L/h</span>`
+    ? `<span style="font-weight:700;white-space:nowrap;" title="부하 50~70% 기준">${fuelRangeText(v)}L/h</span>`
     : '<span class="muted" style="font-size:11.5px;white-space:nowrap;">미입력</span>';
 }
 function tankCapacityCellHtml(g){
@@ -9943,7 +9948,7 @@ function renderSettingsTab(){
               <span class="muted">t (톤)</span>
               <span style="font-weight:700;color:var(--ink);white-space:nowrap;margin-left:14px;">⛽ 연료소모량</span>
               <input type="number" min="0" step="0.1" value="${m.fuelPerHour||''}" placeholder="예: 12" style="width:64px;padding:6px 6px;text-align:center;flex:none;border:1px solid ${!(m.fuelPerHour>0)?'var(--warn)':'var(--border-strong)'};border-radius:6px;font-size:14px;font-family:var(--sans);background:${!(m.fuelPerHour>0)?'var(--warn-tint)':'#fff'};color:var(--ink);" onchange="updateModelTankDim('${escM}','fuelPerHour', this.value)">
-              <span class="muted">L/h (시간당)</span>
+              <span class="muted">L/h (시간당 · 부하 50% 기준, 화면엔 70%까지 범위로 표시)</span>
             </div>`;
           return `<div class="material-card" style="background:var(--surface-2);">
             <div class="m-title"><span>${model} <span class="muted" style="font-size:11px;font-weight:400;">(${genIds.length}대)</span></span></div>
@@ -17812,7 +17817,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijklmnop';
+const APP_BUILD = '2026-12-10u2defghijklmnopq';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
