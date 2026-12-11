@@ -5508,11 +5508,12 @@ function fmtGenLength(cm){
 }
 function genLengthText(g){ const v = genLengthCm(g); return v ? fmtGenLength(v) : ''; }
 function genLengthMeterValue(g){ const v = genLengthCm(g); return v ? String(Math.round(v)/100) : ''; }
-// 길이 · 탱크용량 한 줄 (값 있는 것만)
+// 길이 · 탱크용량 · 연비 한 줄 (값 있는 것만) — 사무실 입고·출고중·출고대기 표, 퀵메뉴 목록 공통
 function genSpecText(g){
   const parts = [];
   const t = genLengthText(g); if(t) parts.push(`📏 길이 ${t}`);
   const cap = tankCapacityL(g); if(cap) parts.push(`⛽ 탱크 ${cap.toLocaleString()}L`);
+  const fph = genFuelPerHour(g); if(fph) parts.push(`🔥 연비 ${fuelRangeText(fph)}L/h`);
   return parts.join(' · ');
 }
 function genLengthHtml(g){
@@ -5520,8 +5521,7 @@ function genLengthHtml(g){
   return t ? `<div style="font-size:11px;color:#5B4A2E;font-weight:700;">${t}</div>` : '';
 }
 function qmGenSpecHtml(g){
-  const fph = genFuelPerHour(g);
-  const t = [genSpecText(g), fph? `🔥 연비 ${fuelRangeText(fph)}L/h` : ''].filter(Boolean).join(' · ');
+  const t = genSpecText(g);
   return t ? `<div style="font-size:11px;color:#5B4A2E;font-weight:700;margin-top:3px;">${t}</div>` : '';
 }
 // 퀵메뉴는 사무실 데이터 전체를 불러오지 않으므로, 탱크 규격(모델별 제원)만 따로 받아둡니다(5분 캐시, 용량 작음).
@@ -17817,7 +17817,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijklmnopq';
+const APP_BUILD = '2026-12-10u2defghijklmnopqr';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
