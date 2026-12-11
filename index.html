@@ -2103,7 +2103,7 @@ function openQmMaintForm(id){
       </div>
       <div style="background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;margin-bottom:10px;display:flex;gap:10px;flex-wrap:wrap;">
         <div style="flex:1;min-width:140px;"><div style="font-size:15px;font-weight:800;margin-bottom:4px;">정비일</div><input type="date" id="qmm-date" value="${todayStr()}" style="width:100%;font-size:15px;padding:9px;border-radius:10px;border:2px solid #ccc;box-sizing:border-box;"></div>
-        ${g.hoursKnown? `<div style="flex:1;min-width:140px;"><div style="font-size:15px;font-weight:800;margin-bottom:4px;">계기 누적시간(h) <span style="color:#C23B3B;">*필수</span></div><input type="number" id="qmm-hours" inputmode="decimal" placeholder="계기 보고 입력" style="width:100%;font-size:15px;padding:9px;border-radius:10px;border:2px solid #E68A00;box-sizing:border-box;"><div style="font-size:13px;color:#888;margin-top:2px;">마지막 기록 ${(g.hours||0).toLocaleString()}h</div><label style="display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;color:#555;margin-top:6px;"><input type="checkbox" id="qmm-hours-unknown" onchange="const h=document.getElementById('qmm-hours'); h.disabled=this.checked; if(this.checked) h.value=''; h.style.opacity=this.checked?'.4':'1';" style="width:20px;height:20px;"> 모름 (날짜만 기록)</label></div>` : `<div style="flex:1;min-width:140px;font-size:14px;color:#888;padding-top:22px;">누적시간 확인불가 발전기</div>`}
+        ${g.hoursKnown? `<div style="flex:1;min-width:140px;"><div style="font-size:15px;font-weight:800;margin-bottom:4px;">계기 누적시간(h) <span style="color:#C23B3B;">*필수</span></div><input type="number" id="qmm-hours" inputmode="decimal" placeholder="계기 보고 입력" style="width:100%;font-size:15px;padding:9px;border-radius:10px;border:2px solid #E68A00;box-sizing:border-box;"><div style="font-size:13px;color:#888;margin-top:2px;">마지막 기록 ${(g.hours||0).toLocaleString()}h</div><label style="display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;color:#555;margin-top:6px;"><input type="checkbox" id="qmm-hours-unknown" onchange="const h=document.getElementById('qmm-hours'); h.disabled=this.checked; if(this.checked) h.value=''; h.style.opacity=this.checked?'.4':'1';" style="width:20px;height:20px;"> 모름</label></div>` : `<div style="flex:1;min-width:140px;font-size:14px;color:#888;padding-top:22px;">누적시간 확인불가 발전기</div>`}
       </div>
       <div style="background:#FFF3E0;border:2px solid #E68A00;border-radius:12px;padding:14px;margin-bottom:10px;">
         <div style="font-size:15px;font-weight:800;color:#B35F00;">🔌 현재 전압 확인 <span style="color:#C23B3B;">*필수</span></div>
@@ -17906,7 +17906,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-11k';
+const APP_BUILD = '2026-12-11l';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
