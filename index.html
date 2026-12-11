@@ -1736,7 +1736,7 @@ async function renderQmReservationList(){
       <button type="button" onclick="renderQuickModeUI()" style="display:inline-block;background:#fff;border:2px solid #2C4A66;color:#2C4A66;font-size:15px;font-weight:700;cursor:pointer;padding:8px 16px;border-radius:10px;margin-bottom:14px;">← 뒤로가기</button>
       <div style="text-align:center;margin-bottom:14px;">
         <div style="font-size:24px;font-weight:800;color:#8A6D00;">⏳ 출고대기</div>
-        <div style="font-size:14px;color:#555;margin-top:6px;">출고일 순서대로 보여드려요</div>
+        <div style="font-size:14px;color:#555;margin-top:6px;">가장 빨리 보낼 것부터 보여드려요</div>
       </div>
       <div id="qm-res-list"><div style="text-align:center;color:#999;font-size:13px;padding:20px 0;">불러오는 중...</div></div>
     </div>
@@ -17844,7 +17844,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijklmnopqrst';
+const APP_BUILD = '2026-12-10u2defghijklmnopqrstu';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
