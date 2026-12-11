@@ -1328,7 +1328,7 @@ async function openQmReceipt(id){
       return;
     }
     const doc = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><style>${receiptPrintCss()}
-      body{background:#fff;} .print-page{height:auto;min-height:0;} .r-copy{flex:none;min-height:120mm;}
+      html,body{height:auto!important;} body{background:#fff;padding:6px 0;} .print-page{height:auto;min-height:0;} .r-copy{flex:none;min-height:120mm;}
       @media print{ body{zoom:1!important;} .print-page{height:265mm;} .r-copy{flex:1;} }</style></head><body>
       <div class="print-page">${receiptCopyHtml(g,'공급자용',g.rental)}<div class="r-divider"><span>✂ - - - - - 절취선 - - - - - ✂</span></div>${receiptCopyHtml(g,'공급받는자용',g.rental)}</div></body></html>`;
     body.innerHTML = `<iframe id="qm-rc-frame" style="width:100%;border:1px solid #ddd;border-radius:8px;background:#fff;display:block;" scrolling="no"></iframe>`;
@@ -1338,7 +1338,9 @@ async function openQmReceipt(id){
         const d = fr.contentDocument;
         const z = Math.min(1, (fr.clientWidth - 4) / 660);
         d.body.style.zoom = z;
-        fr.style.height = (d.documentElement.scrollHeight + 4) + 'px';
+        const pg = d.querySelector('.print-page');
+        const h = pg ? pg.getBoundingClientRect().height : 0;
+        fr.style.height = Math.ceil((h>0 ? h : d.body.scrollHeight) + 16) + 'px';
         const pb = document.getElementById('qm-rc-print'); if(pb) pb.style.display = '';
       }catch(e){}
     };
@@ -17810,7 +17812,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijklmno';
+const APP_BUILD = '2026-12-10u2defghijklmnop';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
