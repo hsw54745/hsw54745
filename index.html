@@ -365,6 +365,8 @@
   #pw-gate{display:none;}
   #pw-gate.show{display:flex;position:fixed;inset:0;background:#E4EAEF;z-index:999;align-items:center;justify-content:center;padding:20px;}
   #pw-gate.show > div{box-shadow:0 2px 14px rgba(27,50,71,.12);}
+  /* 폰에서는 바깥 여백·판 안쪽 여백을 줄여서 글씨·카드가 넓게 보이게 */
+  @media (max-width:520px){ #pw-gate.show{padding:8px;} #pw-gate.show > div{padding:16px 12px!important;max-height:96vh!important;} }
   .pw-card{background:#fff;border-radius:16px;padding:28px 24px;width:100%;max-width:340px;box-shadow:0 10px 40px rgba(0,0,0,.35);}
   .pw-title{font-size:19px;font-weight:800;margin-bottom:6px;text-align:center;}
   .pw-sub{font-size:12.5px;color:var(--ink-soft);text-align:center;margin-bottom:18px;line-height:1.5;}
@@ -1201,8 +1203,10 @@ async function renderQmOutListInner(){
         <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;">
           <span class="pill" style="background:#EAF2E9;color:#2C6E49;border:1px solid #2C6E49;font-size:12.5px;white-space:nowrap;">${escR(g.voltage)||'전압 미설정'}</span>
           <span class="pill" style="background:#E8EEF4;color:#5B7FA6;border:1px solid #5B7FA6;font-size:12.5px;">${escR(city)}</span>
-          <button type="button" onclick="openQmReceipt('${g.id}')" style="margin-left:8px;background:#fff;border:1.5px solid #2C4A66;color:#2C4A66;font-weight:800;font-size:13.5px;padding:5px 10px;border-radius:16px;cursor:pointer;white-space:nowrap;">🧾 인수증</button>
-          <button type="button" onclick="openQmInProcess('${g.id}')" style="margin-left:8px;background:#2C6E49;border:none;color:#fff;font-weight:800;font-size:13.5px;padding:6px 10px;border-radius:16px;cursor:pointer;white-space:nowrap;">📥 입고처리</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button type="button" onclick="openQmReceipt('${g.id}')" style="flex:1;background:#fff;border:1.5px solid #2C4A66;color:#2C4A66;font-weight:800;font-size:15px;padding:9px 6px;border-radius:10px;cursor:pointer;white-space:nowrap;">🧾 인수증</button>
+          <button type="button" onclick="openQmInProcess('${g.id}')" style="flex:1;background:#2C6E49;border:1.5px solid #2C6E49;color:#fff;font-weight:800;font-size:15px;padding:9px 6px;border-radius:10px;cursor:pointer;white-space:nowrap;">📥 입고처리</button>
         </div>
       </div>`;
     }).join('');
@@ -5546,7 +5550,8 @@ function genLengthHtml(g){
 }
 function qmGenSpecHtml(g){
   const t = genSpecText(g);
-  return t ? `<div style="font-size:13px;color:#5B4A2E;font-weight:700;margin-top:3px;">${t}</div>` : '';
+  // 항목(길이·탱크·연비)이 중간에서 잘리지 않고 통째로 다음 줄로 넘어가게 묶어서 보여줍니다.
+  return t ? `<div style="display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13.5px;color:#5B4A2E;font-weight:700;margin-top:4px;">${t.split(' · ').map(x=>`<span style="white-space:nowrap;">${x}</span>`).join('')}</div>` : '';
 }
 // 퀵메뉴는 사무실 데이터 전체를 불러오지 않으므로, 탱크 규격(모델별 제원)만 따로 받아둡니다(5분 캐시, 용량 작음).
 let qmMaterialsLoadedAt = 0;
@@ -17848,7 +17853,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijklmnopqrstuvwx';
+const APP_BUILD = '2026-12-10u2defghijklmnopqrstuvwxy';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
