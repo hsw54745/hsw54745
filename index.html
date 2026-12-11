@@ -1756,7 +1756,27 @@ async function qmRefreshReservationList(){
     let gens = []; try{ gens = curFleet ? JSON.parse(curFleet.value) : []; }catch(e){ gens = []; }
     if(!Array.isArray(gens)) gens = [];
     const modelById = {}, specById = {}; gens.forEach(g=>{ if(g){ modelById[g.id] = g.model; specById[g.id] = genSpecText(g); } });
-    list.sort((a,b)=>(a.outDate||'').localeCompare(b.outDate||''));
+    // 가장 빨리 보내야 하는 것부터: 상차일(없으면 도착일) → 같은 날은 도착시간 순. 날짜 없는 건·사무실 확인 전 문자오더는 맨 아래.
+    const qmSendDateOf = r => r.loadDate || r.outDate || r.plannedOutDate || '';
+    const qmHourOf = r => {
+      const t = String(r.arriveTime||'');
+      if(t.includes('지금')) return 0;
+      const m = t.match(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/);
+      if(m){ let h = Number(m[1]); if(t.includes('오후') && h<12) h += 12; return h + (m[2]? Number(m[2])/60 : 0); }
+      if(t.includes('오전')) return 10;
+      if(t.includes('오후')) return 15;
+      return 99;
+    };
+    const qmIsRaw = r => !!(r.smsOrder && !r.arriveTime);
+    list.sort((a,b)=>{
+      const ar = qmIsRaw(a), br = qmIsRaw(b);
+      if(ar !== br) return ar ? 1 : -1;
+      const da = qmSendDateOf(a), db = qmSendDateOf(b);
+      if(!da !== !db) return da ? -1 : 1;
+      if(da !== db) return da.localeCompare(db);
+      if((a.outDate||'') !== (b.outDate||'')) return (a.outDate||'').localeCompare(b.outDate||'');
+      return qmHourOf(a) - qmHourOf(b);
+    });
     if(!document.getElementById('qm-res-list')) return; // 화면이 이미 닫혔으면 무시
     if(list.length===0){
       wrap.innerHTML = '<div style="text-align:center;color:#999;font-size:14px;padding:20px 0;">지금 출고대기 중인 건이 없습니다.</div>';
@@ -1775,9 +1795,8 @@ async function qmRefreshReservationList(){
         ['주소', r.address || r.site || (auto&&auto.address)],
         ['전압', r.voltage || (auto&&auto.voltage)],
         ['연료', (r.fuelRequested!=null||r.fuelActual!=null) ? `요청 ${r.fuelRequested!=null?r.fuelRequested:'-'}L / 실제 ${r.fuelActual!=null?r.fuelActual:'-'}L` : ((auto&&(auto.fuelRequested!=null||auto.fuelActual!=null)) ? `요청 ${auto.fuelRequested!=null?auto.fuelRequested:'-'}L / 실제 ${auto.fuelActual!=null?auto.fuelActual:'-'}L` : null)],
-        ['부자재', r.supplies],
-        ['비고', r.note || (auto&&auto.note)]
       ].filter(([k,v])=>v);
+      const supNoteHtml = qmOutSupNoteHtml({supplies: r.supplies, suppliesItems: r.suppliesItems, suppliesCustom: r.suppliesCustom, note: r.note || (auto&&auto.note) || ''});
       return `
       <div style="background:${assigned?'#EAF5EC':'#fff'};border:1px solid ${assigned?'#2C6E49':'#ddd'};border-radius:10px;padding:12px 14px;margin-bottom:8px;">
         ${auto? `<div style="font-size:11px;font-weight:800;color:#8A6D00;background:#FFF8E1;display:inline-block;padding:2px 8px;border-radius:8px;margin-bottom:4px;">🤖 문자 자동인식 (사무실 확인 전)</div>` : ''}
@@ -1785,6 +1804,7 @@ async function qmRefreshReservationList(){
         <div style="font-size:15px;font-weight:800;color:#2C4A66;">${escR(dCustomer)}</div>
         <div style="font-size:12px;color:#888;margin-top:2px;">도착일: ${(r.outDate||r.plannedOutDate)? fmtDateKR(r.outDate||r.plannedOutDate) : '미정'}${r.arriveTime? ` (${escR(r.arriveTime)})`:''}</div>
         ${(r.outDate||r.plannedOutDate)? arriveCountdownHtml(r.outDate||r.plannedOutDate, r.loadDate) : ''}
+        ${supNoteHtml}
         <div style="font-size:13px;color:#333;margin-top:6px;">
           ${assigned? `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;"><span style="font-weight:800;color:#2C6E49;">${escR(r.genId)}</span> <span style="color:#333;">${escR(modelById[r.genId]||'')}</span> <span style="font-size:11px;font-weight:800;color:#2C6E49;">✅ 상차준비완료</span> <button type="button" onclick="openQmAssignGen('${r.id}')" style="background:#fff;border:2px solid #5B7FA6;color:#5B7FA6;font-size:13px;font-weight:800;border-radius:14px;cursor:pointer;padding:5px 12px;">🔧 발전기 변경</button></div>${specById[r.genId]? `<div style="font-size:11px;color:#5B4A2E;font-weight:700;margin-top:3px;">${specById[r.genId]}</div>`:''}` : `<span style="color:#C97A1E;font-weight:700;">🅾 미지정</span>`}
         </div>
@@ -17824,7 +17844,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijklmnopqrs';
+const APP_BUILD = '2026-12-10u2defghijklmnopqrst';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
