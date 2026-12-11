@@ -1303,6 +1303,12 @@ async function renderQmSoonInListInner(){
   }
 }
 // 퀵메뉴 출고중 카드: 부자재 · 비고 (작게, 있을 때만)
+// 퀵메뉴용 짧은 날짜: 2026-12-12 → 12/12(토)
+function qmShortDate(d){
+  const p = String(d||'').split('-'); if(p.length!==3) return escR(d||'');
+  const dt = new Date(d+'T00:00:00'); const wk = isNaN(dt.getTime())? '' : `(${['일','월','화','수','목','금','토'][dt.getDay()]})`;
+  return `${Number(p[1])}/${Number(p[2])}${wk}`;
+}
 function qmOutSupNoteHtml(rt){
   if(!rt) return '';
   const sup = String(rt.supplies||'').trim() || suppliesTextList(rt.suppliesItems, rt.suppliesCustom, '').join(', ');
@@ -1810,7 +1816,7 @@ async function qmRefreshReservationList(){
         ${auto? `<div style="font-size:13px;font-weight:800;color:#8A6D00;background:#FFF8E1;display:inline-block;padding:2px 8px;border-radius:8px;margin-bottom:4px;">🤖 문자 자동인식 (사무실 확인 전)</div>` : ''}
         ${r.smsQtyTotal>1? `<div style="font-size:13px;font-weight:800;color:#1565C0;background:#E8F0FE;display:inline-block;padding:2px 8px;border-radius:8px;margin-bottom:4px;margin-left:4px;">📦 ${r.smsQtyTotal}대 중 ${r.smsQtyIndex}번째</div>` : ''}
         <div style="font-size:15px;font-weight:800;color:#2C4A66;">${escR(dCustomer)}</div>
-        <div style="font-size:15.5px;font-weight:800;color:#2C4A66;margin-top:4px;">🚚 도착일: ${(r.outDate||r.plannedOutDate)? fmtDateKR(r.outDate||r.plannedOutDate) : '미정'}${r.arriveTime? ` (${escR(r.arriveTime)})`:''}</div>
+        <div style="font-size:15.5px;font-weight:800;color:#2C4A66;margin-top:4px;">🚚 도착 ${(r.outDate||r.plannedOutDate)? qmShortDate(r.outDate||r.plannedOutDate) : '미정'}${r.arriveTime? ` ${escR(r.arriveTime)}`:''}${r.loadDate && r.loadDate!==(r.outDate||r.plannedOutDate)? ` <span style="font-size:13.5px;color:#888;font-weight:700;">· 상차 ${qmShortDate(r.loadDate)}</span>`:''}</div>
         ${(r.outDate||r.plannedOutDate)? arriveCountdownHtml(r.outDate||r.plannedOutDate, r.loadDate) : ''}
         ${supNoteHtml}
         <div style="font-size:15px;color:#333;margin-top:6px;">
@@ -17857,7 +17863,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-11c';
+const APP_BUILD = '2026-12-11d';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
