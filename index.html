@@ -16755,9 +16755,11 @@ async function submitMaint(id, editId, completeRepair){
   const isOil = types.includes('정기정비');
   const technician = document.getElementById('f-mtech').value;
   // 정비 내용 체크리스트는 없앴습니다(2026-12): 유형에서 자동으로 내용 항목을 만들고, 고칠 때는 예전 기록의 항목을 그대로 둡니다.
-  const prevItems = editId ? (((DB.maint.find(m=>m.id===editId)||{}).contentItems)||[]) : [];
-  const prevDerivedAll = Object.values(MAINT_SIMPLE_TYPES);
-  const contentItems = [...new Set([...maintDerivedItems(types), ...prevItems.filter(c=>!prevDerivedAll.includes(c))])];
+  // 예전 기록의 항목(체크리스트 시절 포함)은 그대로 두고, 이번에 "해제한" 교체·점검 유형의 항목만 뺍니다.
+  const prevRec = editId ? (DB.maint.find(m=>m.id===editId)||{}) : {};
+  const prevItems = Array.isArray(prevRec.contentItems) ? prevRec.contentItems : [];
+  const removedItems = editId ? maintDerivedItems(maintTypesOf(prevRec).filter(t=>!types.includes(t))) : [];
+  const contentItems = [...new Set([...prevItems.filter(c=>!removedItems.includes(c)), ...maintDerivedItems(types)])];
   const contentEtc = document.getElementById('f-mcontent-etc').value.trim();
   const content = [contentItems.join(', '), contentEtc].filter(Boolean).join(' / ');
   const errEl = document.getElementById('f-err');
@@ -17906,7 +17908,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-11l';
+const APP_BUILD = '2026-12-11m';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
