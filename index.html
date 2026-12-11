@@ -1193,9 +1193,11 @@ async function renderQmOutListInner(){
         ${outDate? `<div style="font-size:11px;color:#888;margin-top:3px;">🚚 출고일 ${escR(outDate)}</div>` : ''}
         ${g.rental && (g.rental.customer||g.rental.manager||g.rental.phone) ? `<div style="font-size:11.5px;color:#555;margin-top:3px;">🏢 ${escR(g.rental.customer||'')}${g.rental.manager? ' · '+escR(g.rental.manager):''}${g.rental.phone? ' '+telLinkHtml(g.rental.phone, true, g.rental.customer||g.rental.site||'', g.rental.manager||''):''}</div>` : ''}
         ${g.rental && (g.rental.address||g.rental.site) ? `<div style="font-size:11.5px;color:#555;margin-top:3px;">📍 ${escR(g.rental.address||g.rental.site)}</div>${addrMapLinksHtml(g.rental.address||g.rental.site, {big:true, mt:6})}` : ''}${g.rental && g.rental.siteLoc ? siteNavLinksHtml(g, true) : ''}
-        <div style="display:flex;gap:6px;align-items:center;margin-top:8px;">
+        ${qmOutSupNoteHtml(g.rental)}
+        <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;">
           <span class="pill" style="background:#EAF2E9;color:#2C6E49;border:1px solid #2C6E49;font-size:10px;white-space:nowrap;">${escR(g.voltage)||'전압 미설정'}</span>
           <span class="pill" style="background:#E8EEF4;color:#5B7FA6;border:1px solid #5B7FA6;font-size:10px;">${escR(city)}</span>
+          <button type="button" onclick="openQmReceipt('${g.id}')" style="margin-left:8px;background:#fff;border:1.5px solid #2C4A66;color:#2C4A66;font-weight:800;font-size:11.5px;padding:5px 10px;border-radius:16px;cursor:pointer;white-space:nowrap;">🧾 인수증</button>
           <button type="button" onclick="openQmInProcess('${g.id}')" style="margin-left:8px;background:#2C6E49;border:none;color:#fff;font-weight:800;font-size:11.5px;padding:6px 10px;border-radius:16px;cursor:pointer;white-space:nowrap;">📥 입고처리</button>
         </div>
       </div>`;
@@ -1291,6 +1293,64 @@ async function renderQmSoonInListInner(){
   }catch(e){
     if(document.getElementById('qm-soon-list')) wrap.innerHTML = '<div style="text-align:center;color:#B23A34;font-size:14px;padding:20px 0;">목록을 불러오지 못했습니다.</div>';
   }
+}
+// 퀵메뉴 출고중 카드: 부자재 · 비고 (작게, 있을 때만)
+function qmOutSupNoteHtml(rt){
+  if(!rt) return '';
+  const sup = String(rt.supplies||'').trim() || suppliesTextList(rt.suppliesItems, rt.suppliesCustom, '').join(', ');
+  const note = String(rt.note||'').trim();
+  const line = (label, color, text)=>`<div style="font-size:11.5px;color:#555;margin-top:3px;line-height:1.35;"><b style="color:${color};">${label}</b> <span style="white-space:pre-wrap;word-break:break-all;">${escR(text)}</span></div>`;
+  return (sup? line('부자재', '#B23A34', sup) : '') + (note? line('비고', '#2C4A66', note) : '');
+}
+// 퀵메뉴 출고중 → 인수증 보기 (사무실 인수증과 같은 모양, 휴대폰 폭에 맞춰 축소)
+async function openQmReceipt(id){
+  pwGateShow(`
+    <div style="background:#F4F6F5;border-radius:16px;padding:20px 14px;max-width:720px;width:100%;max-height:94vh;overflow:auto;">
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button type="button" onclick="renderQmOutListInner()" style="background:#fff;border:2px solid #2C4A66;color:#2C4A66;font-size:15px;font-weight:700;cursor:pointer;padding:8px 16px;border-radius:10px;">← 뒤로가기</button>
+        <button type="button" id="qm-rc-print" onclick="qmReceiptPrint()" style="margin-left:auto;background:#2C4A66;border:none;color:#fff;font-size:14px;font-weight:800;cursor:pointer;padding:8px 14px;border-radius:10px;display:none;">🖨 인쇄</button>
+      </div>
+      <div id="qm-rc-body"><div style="text-align:center;color:#999;font-size:13px;padding:20px 0;">불러오는 중...</div></div>
+    </div>
+  `);
+  try{
+    const [cur, ci] = await Promise.all([
+      window.storage.get('gen-fleet-v2', true),
+      window.storage.get('gen-company-info-v1', true).catch(()=>null)
+    ]);
+    let gens = []; try{ gens = cur ? JSON.parse(cur.value) : []; }catch(e){ gens = []; }
+    try{ const c = ci ? JSON.parse(ci.value) : null; if(c && typeof c==='object') DB.companyInfo = Object.assign({}, DB.companyInfo||{}, c); }catch(e){}
+    const g = (Array.isArray(gens)? gens : []).find(x=>x && String(x.id)===String(id));
+    const body = document.getElementById('qm-rc-body');
+    if(!body) return;
+    if(!g || g.status!=='out' || !g.rental){
+      body.innerHTML = '<div style="text-align:center;color:#B23A34;font-size:14px;padding:20px 0;">출고 정보가 없어 인수증을 만들 수 없습니다.</div>';
+      return;
+    }
+    const doc = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><style>${receiptPrintCss()}
+      body{background:#fff;} .print-page{height:auto;min-height:0;} .r-copy{flex:none;min-height:120mm;}
+      @media print{ body{zoom:1!important;} .print-page{height:265mm;} .r-copy{flex:1;} }</style></head><body>
+      <div class="print-page">${receiptCopyHtml(g,'공급자용',g.rental)}<div class="r-divider"><span>✂ - - - - - 절취선 - - - - - ✂</span></div>${receiptCopyHtml(g,'공급받는자용',g.rental)}</div></body></html>`;
+    body.innerHTML = `<iframe id="qm-rc-frame" style="width:100%;border:1px solid #ddd;border-radius:8px;background:#fff;display:block;" scrolling="no"></iframe>`;
+    const fr = document.getElementById('qm-rc-frame');
+    fr.onload = ()=>{
+      try{
+        const d = fr.contentDocument;
+        const z = Math.min(1, (fr.clientWidth - 4) / 660);
+        d.body.style.zoom = z;
+        fr.style.height = (d.documentElement.scrollHeight + 4) + 'px';
+        const pb = document.getElementById('qm-rc-print'); if(pb) pb.style.display = '';
+      }catch(e){}
+    };
+    fr.srcdoc = doc;
+  }catch(e){
+    const body = document.getElementById('qm-rc-body');
+    if(body) body.innerHTML = '<div style="text-align:center;color:#B23A34;font-size:14px;padding:20px 0;">불러오지 못했습니다.</div>';
+  }
+}
+function qmReceiptPrint(){
+  const fr = document.getElementById('qm-rc-frame');
+  try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(e){}
 }
 async function openQmOutDetail(id){
   pwGateShow(`
@@ -5458,7 +5518,8 @@ function genLengthHtml(g){
   return t ? `<div style="font-size:11px;color:#5B4A2E;font-weight:700;">${t}</div>` : '';
 }
 function qmGenSpecHtml(g){
-  const t = genSpecText(g);
+  const fph = genFuelPerHour(g);
+  const t = [genSpecText(g), fph? `🔥 연비 ${fph}L/h` : ''].filter(Boolean).join(' · ');
   return t ? `<div style="font-size:11px;color:#5B4A2E;font-weight:700;margin-top:3px;">${t}</div>` : '';
 }
 // 퀵메뉴는 사무실 데이터 전체를 불러오지 않으므로, 탱크 규격(모델별 제원)만 따로 받아둡니다(5분 캐시, 용량 작음).
@@ -17749,7 +17810,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-10u2defghijklmn';
+const APP_BUILD = '2026-12-10u2defghijklmno';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
