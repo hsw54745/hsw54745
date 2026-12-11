@@ -1857,9 +1857,11 @@ async function qmLoadMaintData(){
     window.storage.get('gen-materials-v1', true).catch(()=>null),
     window.storage.get('gen-company-info-v1', true).catch(()=>null),
     window.storage.get('gen-warn-threshold-v1', true).catch(()=>null),
-    window.storage.get('gen-rentals-v2', true).catch(()=>null)
-  ]);
+    window.storage.get('gen-rentals-v2', true).catch(()=>null),
+    window.storage.get('gen-technicians-v1', true).catch(()=>null)
+  ]).then(a=>{ qmTechRaw = a[6]; return a; });
   const parse = (c, d)=>{ try{ const v = c ? JSON.parse(c.value) : d; return v==null? d : v; }catch(e){ return d; } };
+  { const t = parse(qmTechRaw, null); if(Array.isArray(t)) DB.technicians = t; }
   DB.gens = parse(gc, []); DB.maint = parse(mc, []); DB.materials = parse(matc, {});
   DB.companyInfo = parse(cic, DB.companyInfo||{}); DB.warnThreshold = parse(wc, 50) || 50;
   DB.rentals = parse(rc2, []); // 현장이동으로 이어진 출고의 사용시간 추정(이전 현장부터 이어서)에 필요 - 읽기 전용
@@ -2056,6 +2058,12 @@ function openQmMaintHistory(id){
 }
 let qmMaintTypesSel = [];
 let qmMaintPhotos = [];
+let qmTechRaw = null;
+let qmMaintTech = '';
+function qmPickMaintTech(t){
+  qmMaintTech = t;
+  document.querySelectorAll('.qmm-tech-btn').forEach(b=>{ const on = b.dataset.t===t; b.style.background = on? '#2C4A66':'#fff'; b.style.color = on? '#fff':'#2C4A66'; });
+}
 function qmToggleMaintType(t){
   qmMaintTypesSel = qmMaintTypesSel.includes(t) ? qmMaintTypesSel.filter(x=>x!==t) : sortMaintTypes([...qmMaintTypesSel, t]);
   document.querySelectorAll('.qmm-type-btn').forEach(b=>{
@@ -2103,7 +2111,12 @@ function openQmMaintForm(id){
         <input type="hidden" id="qmm-voltage" value="">
         ${pickVoltageButtonsHtml('qmm-voltage', true)}
       </div>
-      <div style="font-size:15px;color:#555;margin-bottom:8px;">정비자: <b>${escR(qmCurrentUserName||'미지정')}</b></div>
+      ${(()=>{ const techs = [...new Set([...(DB.technicians||[]).filter(t=>t&&t.trim()), ...(qmCurrentUserName? [qmCurrentUserName]:[])])];
+        qmMaintTech = qmCurrentUserName || techs[0] || '';
+        return `<div style="background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;margin-bottom:10px;">
+          <div style="font-size:16px;font-weight:800;margin-bottom:8px;">정비자 <span style="font-weight:400;font-size:14px;color:#888;">(기본: 접속한 사람)</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">${techs.map(t=>`<button type="button" class="qmm-tech-btn" data-t="${escR(t)}" onclick="qmPickMaintTech(this.dataset.t)" style="padding:12px 6px;font-size:16px;font-weight:800;border-radius:10px;border:2px solid #2C4A66;background:${t===qmMaintTech?'#2C4A66':'#fff'};color:${t===qmMaintTech?'#fff':'#2C4A66'};cursor:pointer;">${escR(t)}</button>`).join('')}</div>
+        </div>`; })()}
       <div id="qmm-status" style="display:none;margin-bottom:10px;padding:12px;border-radius:12px;font-size:14px;font-weight:700;text-align:center;"></div>
       <button id="qmm-save-btn" onclick="submitQmMaint('${g.id}')" style="width:100%;padding:17px;font-size:19px;font-weight:800;background:#00796B;color:#fff;border:none;border-radius:14px;cursor:pointer;">정비 등록</button>
     </div>`);
@@ -2156,7 +2169,7 @@ async function submitQmMaint(id){
     }
     const recHours = (hours!==null) ? hours : (g.hours||0);
     const rec = { id: uid(), genId: g.id, model: g.model||'', date, hours: recHours, content, contentItems, contentEtc,
-      technician: qmLabel(), partsUsed: [], type: types[0], types, voltage };
+      technician: qmMaintTech || qmLabel(), partsUsed: [], type: types[0], types, voltage };
     // 사진은 기록과 따로 저장 (사무실 정비등록과 같은 방식). 실패하면 기록도 저장하지 않습니다.
     if(qmMaintPhotos.length){
       try{ await writeMaintPhotos(rec, qmMaintPhotos); }
@@ -17891,7 +17904,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-11i';
+const APP_BUILD = '2026-12-11j';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
