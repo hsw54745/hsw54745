@@ -47,7 +47,7 @@ button{cursor:pointer;}
 .mrow .ids{font-size:12px;color:var(--ink-soft);margin-top:2px;word-break:keep-all;}
 .mrow .kinds{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;}
 .k{font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;border:1px solid currentColor;}
-.k.v220{color:var(--v220);} .k.v380{color:var(--v380);} .k.v380plus{color:var(--v380p);} .k.etc,.k.etc2{color:var(--etc);}
+.k.v220{color:var(--v220);} .k.v380{color:var(--v380);} .k.v380plus{color:var(--v380p);} .k.etc,.k.etc2,.k.etc3{color:var(--etc);}
 .k.off{opacity:.3;}
 .empty,.msg{color:var(--ink-soft);text-align:center;padding:28px 10px;}
 .msg.err{color:var(--err);}
@@ -73,7 +73,7 @@ details.fold .pg{font-size:12px;color:var(--ink-soft);padding:0 2px 2px;}
 .viewer .nav button:disabled{opacity:.3;}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none;}
 .chips a{flex:none;text-decoration:none;font-size:12.5px;font-weight:700;border-radius:999px;padding:5px 11px;background:var(--panel);border:1px solid var(--line);}
-.chips a.v220{color:var(--v220);} .chips a.v380{color:var(--v380);} .chips a.v380plus{color:var(--v380p);} .chips a.etc,.chips a.etc2{color:var(--etc);}
+.chips a.v220{color:var(--v220);} .chips a.v380{color:var(--v380);} .chips a.v380plus{color:var(--v380p);} .chips a.etc,.chips a.etc2,.chips a.etc3{color:var(--etc);}
 
 .viewer{position:fixed;inset:0;background:#000;z-index:20;overflow:auto;touch-action:pinch-zoom pan-x pan-y;}
 .viewer img{width:100%;min-height:100%;object-fit:contain;display:block;}
@@ -127,9 +127,9 @@ function hPush(st, url){
 }
 function hBack(){ try{ if(history.state && (history.state.kind || history.state.viewer)){ history.back(); return; } }catch(e){} goHome(); }
 function goHome(){ const v=document.getElementById('viewer'); if(v) v.remove(); S.kind=null; render(); }
-const KINDS = ['v220','v380','v380plus','etc','etc2'];
+const KINDS = ['v220','v380','v380plus','etc','etc2','etc3'];
 // 기타참고2는 개인용: 비밀번호를 맞혀야 열림 (한 번 맞히면 이 폰에서는 다시 안 물음)
-const PRIVATE_KINDS = ['etc2'];
+const PRIVATE_KINDS = ['etc2','etc3'];
 const PRIVATE_PW_HASH = 'f214511db60e3b4eb57e040c6b936d2ba8d49afd109853c45d28aa9c3cf911b3';
 function privOk(){ try{ return localStorage.getItem('vp-priv-ok')===PRIVATE_PW_HASH; }catch(e){ return false; } }
 async function pwHash(t){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join(''); }
@@ -139,7 +139,7 @@ async function askPrivPw(){
   try{ localStorage.setItem('vp-priv-ok', PRIVATE_PW_HASH); }catch(e){}
   return true;
 }
-const LABEL = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고1', etc2:'홍부장 노트'};
+const LABEL = {v220:'220V', v380:'380V', v380plus:'380V 이상', etc:'기타참고1', etc2:'홍부장 노트', etc3:'개인 자료'};
 const S = { counts:{}, vers:{}, kind:null, q:'', error:'', offline:false, loaded:false, noteCount:0, noteVer:0, post:null };
 function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
