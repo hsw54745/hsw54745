@@ -1811,6 +1811,7 @@ async function qmRefreshReservationList(){
         ['연료', (r.fuelRequested!=null||r.fuelActual!=null) ? `요청 ${r.fuelRequested!=null?r.fuelRequested:'-'}L / 실제 ${r.fuelActual!=null?r.fuelActual:'-'}L` : ((auto&&(auto.fuelRequested!=null||auto.fuelActual!=null)) ? `요청 ${auto.fuelRequested!=null?auto.fuelRequested:'-'}L / 실제 ${auto.fuelActual!=null?auto.fuelActual:'-'}L` : null)],
       ].filter(([k,v])=>v);
       const supNoteHtml = qmOutSupNoteHtml({supplies: r.supplies, suppliesItems: r.suppliesItems, suppliesCustom: r.suppliesCustom, note: r.note || (auto&&auto.note) || ''});
+      const qmMapAddr = r.address || (auto&&auto.address) || '';
       return `
       <div style="background:${assigned?'#EAF5EC':'#fff'};border:1px solid ${assigned?'#2C6E49':'#ddd'};border-radius:10px;padding:12px 14px;margin-bottom:8px;">
         ${auto? `<div style="font-size:13px;font-weight:800;color:#8A6D00;background:#FFF8E1;display:inline-block;padding:2px 8px;border-radius:8px;margin-bottom:4px;">🤖 문자 자동인식 (사무실 확인 전)</div>` : ''}
@@ -1830,6 +1831,7 @@ async function qmRefreshReservationList(){
               <span style="color:#333;word-break:break-all;">${(v&&v.raw!=null)? v.raw : escR(v)}</span>
             </div>`).join('')}
         </div>` : ''}
+        ${qmMapAddr? addrMapLinksHtml(qmMapAddr, {big:true, mt:6}) : ''}
         <div style="display:flex;gap:8px;margin-top:10px;">
           ${assigned
             ? `<button type="button" onclick="openQmConfirmLoad('${r.id}')" style="flex:1;font-weight:800;font-size:15px;padding:9px 6px;border-radius:10px;cursor:pointer;white-space:nowrap;background:#2C6E49;border:1.5px solid #2C6E49;color:#fff;">🚚 상차완료</button>`
@@ -12198,7 +12200,7 @@ function renderReserveTab(){
         <td class="muted" style="font-size:11px;">${r.outProcessedBy? escR(r.outProcessedBy) : '-'}</td>
         <td class="wrap-ok" style="font-size:12px;">
           ${r.customer||r.site||'<span class="muted">미기재</span>'}
-          ${r.address? `<div class="muted" style="font-size:11px;">${escR(r.address)}</div>`:''}
+          ${r.address? `<div class="muted" style="font-size:11px;">${escR(r.address)}</div>${addrMapLinksHtml(r.address)}`:''}
           ${freightLineHtml('', '', r.id)}
         </td>
         <td class="muted">${dow(r.loadDate)||'-'}</td>
@@ -12238,7 +12240,7 @@ function renderReserveTab(){
       <td class="muted" style="font-size:11px;">${r.outProcessedBy? escR(r.outProcessedBy) : '-'}</td>
       <td class="wrap-ok" style="font-size:12px;">
         ${r.customer||r.site||'<span class="muted">미기재</span>'}
-        ${r.address? `<div class="muted" style="font-size:11px;">${escR(r.address)}</div>`:''}
+        ${r.address? `<div class="muted" style="font-size:11px;">${escR(r.address)}</div>${addrMapLinksHtml(r.address)}`:''}
         ${freightLineHtml(r.genId, r.outDate, r.id)}
         ${r.forcedOut? `<div><span class="pill danger">🚨 미입금</span></div><div class="muted" style="font-size:11px;color:var(--danger);">사유: ${escR(r.forceReason||'-')}${r.forcedBy? ` (${escR(r.forcedBy)})`:''}</div>`:''}
       </td>
@@ -17928,7 +17930,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-14d';
+const APP_BUILD = '2026-12-14e';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
