@@ -13158,7 +13158,8 @@ function parseSmsOrderText(text, baseTs){
 function parseReturnRequestText(text, baseTs){
   const result = {address:'', phone:'', manager:'', customer:'', recallDate:''};
   if(!text) return result;
-  const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
+  // "75키로.12일1시철수.천안…산7ㅡ4.은찬종합건설.이정우소장010…"처럼 마침표로 이어 한 줄에 보내는 경우가 있어, 숫자 사이(1.4) 말고는 마침표에서도 나눕니다.
+  const lines = text.split('\n').flatMap(l=>l.split(/(?<!\d)\.|\.(?!\d)/)).map(l=>l.trim()).filter(Boolean);
   const phoneRe = /01[0-9][-\s]?\d{3,4}[-\s]?\d{4}/;
   const addressRe = /(시|도|군|구|읍|면|동|리|로|길)[\s]*\d|산\s*\d|(^|\s)[가-힣]{2,}(시|도|군|구|읍|면|동|리)(\s|$)/;
   const today = baseTs ? new Date(baseTs) : new Date();
@@ -13190,6 +13191,7 @@ function parseReturnRequestText(text, baseTs){
     if(!l) return;
     if(/\d+(\.\d+)?\s*(키로|kw)/i.test(l)) return; // 용량 줄은 "키로"의 "로"가 주소 패턴과 헷갈릴 수 있어 건너뜁니다.
     if(l.startsWith('*')) return; // "*지금철수" 같은 메모 줄
+    if(!phoneRe.test(l) && /철수|회수/.test(l) && l.replace(/\s/g,'').length<=14) return; // "12일1시철수" 같은 날짜·시간 조각
     const pm = l.match(phoneRe);
     if(pm){
       result.phone = pm[0].replace(/[^0-9]/g,'');
@@ -13217,7 +13219,11 @@ function parseReturnRequestText(text, baseTs){
       leftover.splice(titleIdx,1);
     }
   }
-  if(leftover.length>0) result.customer = leftover[0];
+  if(leftover.length>0){
+    // 업체명처럼 보이는 줄(건설·이엔지·산업 등)을 먼저, 없으면 첫 줄
+    const corpRe = /건설|종합|이엔지|이앤지|이엔씨|이앤씨|이엔티|이앤티|엔지니어링|산업|개발|전기|건축|기업|공사|㈜|\(주\)|주식회사|테크|ENG|E&C/i;
+    result.customer = leftover.find(l=>corpRe.test(l)) || leftover[0];
+  }
   return result;
 }
 // 같은 연락처(우선)·업체명으로 24시간 이내에 먼저 등록된 문자오더가 있는데, 주소·도착시간·전압·상차일이 달라졌으면
@@ -17922,7 +17928,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-14b';
+const APP_BUILD = '2026-12-14c';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
