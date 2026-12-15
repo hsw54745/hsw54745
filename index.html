@@ -6722,6 +6722,36 @@ function maFactoryBadge(it, g, big){
     ? `<span style="display:inline-block;font-size:${fs};font-weight:800;color:#fff;background:#2E7D32;border-radius:6px;padding:1px 7px;margin-top:3px;">${r && r.early? '🏭 입고 중 · 다음 출고 전에 미리 하세요' : '🏭 입고 중 · 지금 작업 가능'}</span>`
     : `<span style="display:inline-block;font-size:${fs};font-weight:700;color:#5D4037;background:#EFEBE9;border-radius:6px;padding:1px 7px;margin-top:3px;">🏭 공장 작업 · 입고되면</span>`;
 }
+// 엔진오일·출장점검 등(공장 작업 아님): 도(권역)·시별로 묶어 보기
+let maRegionSel = {}; // 항목 id → 선택한 도(권역) ('' = 전체)
+function maRegionOf(g){ return (g.status==='out' && g.rental) ? routeGroupOf(g.rental.address||g.rental.site||'') : '입고'; }
+function maCityOf(g){ return (g.status==='out' && g.rental) ? cityOf(g.rental.address||g.rental.site||'') : '입고'; }
+function maRegionOn(grp){ return !grp.it.factory; }
+// 화면에 그릴 줄 목록: {header:'경기남부 · 화성', n} 또는 {g, r}
+function maRegionList(grp){
+  if(!maRegionOn(grp)) return grp.rows;
+  const sel = maRegionSel[grp.it.id] || '';
+  const ord = k=>{ const i = ROUTE_GROUP_ORDER.indexOf(k); return k==='입고' ? 99 : (i<0? 98 : i); };
+  const rows = grp.rows.filter(x=> !sel || maRegionOf(x.g)===sel).map((x,i)=>Object.assign({reg:maRegionOf(x.g), city:maCityOf(x.g), i}, x));
+  rows.sort((a,b)=> ord(a.reg)-ord(b.reg) || a.reg.localeCompare(b.reg) || a.city.localeCompare(b.city) || a.i-b.i);
+  const out = []; let key = null;
+  rows.forEach(x=>{
+    const k = x.reg+'|'+x.city;
+    if(k!==key){ key = k; out.push({header: x.reg==='입고' ? '입고' : (x.reg===x.city ? x.reg : `${x.reg} · ${x.city}`), n: rows.filter(y=>y.reg+'|'+y.city===k).length}); }
+    out.push(x);
+  });
+  return out;
+}
+function maRegionChips(grp, big){
+  if(!maRegionOn(grp)) return '';
+  const cnt = {}; grp.rows.forEach(x=>{ const k = maRegionOf(x.g); cnt[k] = (cnt[k]||0)+1; });
+  const keys = Object.keys(cnt).sort((a,b)=>{ const o = k=>{ const i = ROUTE_GROUP_ORDER.indexOf(k); return k==='입고'? 99 : (i<0? 98 : i); }; return o(a)-o(b); });
+  if(keys.length<2) return '';
+  const sel = maRegionSel[grp.it.id] || '';
+  const re = big ? 'qmRenderAlertBody()' : 'renderContent()';
+  const b = (k, label)=>`<button type="button" onclick="event.stopPropagation();maRegionSel['${grp.it.id}']='${k}';${re}" style="padding:${big?'7px 11px':'3px 9px'};font-size:${big?'14px':'12px'};font-weight:800;border-radius:${big?'9px':'7px'};border:1.5px solid #5B7FA6;background:${sel===k?'#5B7FA6':'#fff'};color:${sel===k?'#fff':'#5B7FA6'};cursor:pointer;white-space:nowrap;">${label}</button>`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:5px;margin:${big?'8px 0 4px':'6px 0 2px'};">${b('', `전체 ${grp.rows.length}`)}${keys.map(k=>b(k, `${k} ${cnt[k]}`)).join('')}</div>`;
+}
 function maAlertCount(){ try{ return maAlertGens().length; }catch(e){ return 0; } }
 function maRemText(it, r){
   if(r.unit==='일') return r.rem<=0 ? (r.rem===0 ? '오늘' : `${Math.abs(r.rem)}일 지남`) : `${r.rem}일 남음`;
@@ -6795,15 +6825,16 @@ function renderAlertsTab(){
       }).join('');
       const listHtml = open? `
         <div style="margin-top:10px;font-weight:800;font-size:14px;">${escR(open.it.name)} <span class="cnt">${open.rows.length}대</span> <button type="button" class="btn sm" onclick="maAlertOpen=null;renderContent()">접기</button></div>
+        ${maRegionChips(open)}
         <div class="table-wrap" style="margin-top:4px;"><table>
           <thead><tr><th style="width:70px;">번호</th><th style="width:200px;">모델</th><th>위치</th><th style="width:120px;">상태</th><th style="width:330px;">마지막 정비</th></tr></thead>
-          <tbody>${open.rows.map(({g,r})=>`<tr>
+          <tbody>${maRegionList(open).map(x=> x.header ? `<tr><td colspan="5" style="background:#EEF3F8;color:#2C4A66;font-weight:800;font-size:12.5px;padding:5px 10px;">📍 ${escR(x.header)} <span class="muted" style="font-weight:600;">${x.n}대</span></td></tr>` : (({g,r})=>`<tr>
             <td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td>
             <td style="white-space:nowrap;font-size:12.5px;">${escR(g.model||'')}</td>
             <td class="wrap-ok" style="font-size:12px;">${escR(maWhereText(g))}${open.it.factory? `<div>${maFactoryBadge(open.it, g)}</div>` : ''}${open.it.builtin? `<div>${maOilInfoHtml(g)}</div>` : ''}${open.it.factory? '' : maNavHtml(g)}</td>
             <td>${maPillHtml(open.it, r, false, true)}</td>
             <td>${maLastHtml(open.it, r, g)}</td>
-          </tr>`).join('')}</tbody></table></div>` : '<div class="muted" style="font-size:12px;margin-top:6px;">카드를 누르면 해당 발전기 목록이 나옵니다.</div>';
+          </tr>`)(x)).join('')}</tbody></table></div>` : '<div class="muted" style="font-size:12px;margin-top:6px;">카드를 누르면 해당 발전기 목록이 나옵니다.</div>';
       return `<div style="display:flex;flex-wrap:wrap;gap:8px;">${cards}</div>${listHtml}`;
     })()}
     <div class="muted" style="font-size:11.5px;margin-top:4px;">※ 정비를 하면 [🔧 정비 관리]에서 정비 등록 → 그 항목 알림이 자동으로 다시 0부터 셉니다.</div>
@@ -7013,7 +7044,8 @@ function qmRenderAlertBody(){
         ${grp.it.factory? `<span style="flex-basis:100%;font-size:13px;font-weight:700;color:#5D4037;white-space:nowrap;">🏭 공장 작업${grp.inNow? ` · <b style="color:#2E7D32;">입고 ${grp.inNow}대 지금 가능</b>` : ''}</span>` : ''}
       </summary>
       <div style="padding:2px 12px 8px;">
-      ${grp.rows.map(({g,r})=>`<div style="border-top:1px solid #e5e5e5;padding:10px 0;">
+      ${maRegionChips(grp, true)}
+      ${maRegionList(grp).map(x=> x.header ? `<div style="margin-top:8px;background:#EEF3F8;color:#2C4A66;font-weight:900;font-size:15px;padding:6px 10px;border-radius:8px;">📍 ${escR(x.header)} <span style="font-weight:600;color:#5B7FA6;">${x.n}대</span></div>` : (({g,r})=>`<div style="border-top:1px solid #e5e5e5;padding:10px 0;">
         <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:20px;font-weight:900;color:#2C4A66;">${escR(g.id)}</span>
           <span style="font-size:14px;color:#666;flex:1;min-width:0;">${escR(g.model||'')}</span>
@@ -7024,7 +7056,7 @@ function qmRenderAlertBody(){
         ${grp.it.builtin? maOilInfoHtml(g, true) : ''}
         <div style="margin-top:6px;">${maLastHtml(grp.it, r, g, true)}</div>
         ${maQuickBtnGrid(g, grp.it, r)}
-      </div>`).join('')}
+      </div>`)(x)).join('')}
       </div>
     </details>`;
   }).join('');
@@ -9620,6 +9652,7 @@ function renderManualTab(){
       ['알림 설정 · 엔진오일', '엔진오일 정비주기를 용량 등급별(소형 30·50·75kW / 중형 120·150·200kW / 중대형 250~400kW / 대형 400kW 초과)로 정합니다. 정비관리 탭의 정비주기·임박 경고도 이 값을 그대로 씁니다(정비주기 일괄변경·임박 경고 입력칸은 정비관리에서 뺐습니다). 등급 주기를 비워두면 예전에 발전기별로 정해둔 값, 그것도 없으면 400h를 씁니다. "미리 알림(h 전)"이 정비 임박 경고 기준입니다.'],
       ['알림 설정 · 항목', '팬벨트교환·텐셔너교환·워터펌프교환·부동액교환·탱크청소·수분체크·출장점검 등 항목마다 기준(시간 h / 날짜 일), 주기, 미리 알림, 완료 기록(정비 유형), 대상 모델을 정합니다. 주기를 비우면 그 항목은 쓰지 않습니다. "+ 항목 추가"로 새 항목을 만들 수 있고 ✕로 뺄 수 있습니다(💾 저장을 눌러야 반영). 새로 만든 항목은 정비 등록의 "교체·점검" 버튼에도 같은 이름으로 생깁니다. 같은 항목을 모델마다 주기를 다르게 하려면 "⧉ 복사"로 줄을 복사해 이름(예: 출장점검(0846))·주기·대상 모델만 바꾸면 됩니다 — 완료 기록(예: 순회점검)은 그대로 따라가서, 순회점검을 등록하면 둘 다 다시 셉니다.'],
       ['계산 방법', '시간(h) 기준은 누적시간으로 셉니다. 정비 등록에서 "완료 기록" 유형을 등록하면 그때 누적시간부터 다시 세고, 기록이 없으면 누적 0h부터 셉니다(예: 부동액 10,000h → 누적 10,000h 넘은 발전기는 바로 알림). 출고중 발전기는 하루평균 사용시간으로 추정한 누적시간을 씁니다. 날짜(일) 기준은 출고중 발전기만, 출고일(현장이동이면 처음 출고일)부터 세고 순회점검 등 완료 기록을 등록하면 그날부터 다시 셉니다(예: 2366 엔진 출장점검 21일).'],
+      ['도·시별 묶기', '엔진오일·출장점검처럼 출장 가서 하는 항목은 카드를 펼치면 위에 도(권역) 버튼(전체 / 경기남부 3 / 충청도 1 / 입고 2 …)이 나오고, 목록은 도 → 시 순서로 "📍 경기남부 · 화성 2대" 제목 아래 묶여 나옵니다. 도 버튼을 누르면 그 도만 보입니다. 공장 작업 항목은 묶지 않습니다.'],
       ['🏭 공장 작업 항목', '수분체크·텐셔너·워터펌프·부동액·탱크청소처럼 출장 가서 못 하는 작업은 알림 설정의 "🏭 공장 작업"에 체크되어 있습니다(미리 알림 기본 100h 전). 이 항목들은 정비지도에서 빠지고, 알림 목록에서는 "🏭 공장 작업" 표시와 함께 지금 입고되어 있는 발전기가 "입고 중 · 지금 작업 가능"(초록)으로 맨 위에 나옵니다. 출고중인 발전기는 "입고되면"으로 표시되어 들어올 때 미리 준비할 수 있습니다. 체크를 바꾸면 다른 항목도 공장 작업으로 돌릴 수 있습니다.'],
       ['정비지도 색', '출고중 지도의 동그라미가 정비 초과면 빨강, 곧 도래면 주황으로 바뀌고 동그라미 밑에 해야 할 항목 이름(오일·점검 등, 공장 작업 항목은 제외)이 붙습니다. 한 달 안에 다녀온 곳은 초록, 출장 순서는 검정 테두리 + 큰 숫자입니다.'],
       ['퀵메뉴 🔔 정비알림', '폰 퀵메뉴 첫 화면 버튼(예전 "부자재만 출고/회수" 자리)입니다. 괄호 숫자가 알림 걸린 발전기 대수이고, 누르면 정비 종류별 카드가 나오고, 카드를 누르면 해당 발전기 목록이 펼쳐집니다. 부자재만 출고는 사무실 [출고중] 화면의 "📦 부자재만 출고" 버튼으로 합니다.']
@@ -18599,7 +18632,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15z';
+const APP_BUILD = '2026-12-16a';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
