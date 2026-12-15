@@ -6558,7 +6558,9 @@ function maLastHtml(it, r, g, big){
   else last = '<span style="color:#999;">기록 없음</span>';
   const ack = (!r.hasLast && !it.builtin && it.basis!=='d') ? `<button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="font-size:${big?'14px':'11.5px'};font-weight:700;padding:${big?'5px 10px':'1px 7px'};border-radius:8px;border:1.5px solid #555;background:#fff;color:#333;cursor:pointer;white-space:nowrap;">☑ 과거 이력 있음</button>` : '';
   // 왼쪽 = 마지막 정비 글자, 오른쪽 끝 = 버튼(정비이력 / 과거 이력 있음) → 줄마다 버튼 위치가 같게
-  return `<div style="display:flex;align-items:center;gap:8px;width:100%;font-size:${fs};color:#444;${big? 'flex-wrap:wrap;' : ''}"><span style="flex:1;min-width:0;">${last}</span><span style="margin-left:auto;display:flex;gap:4px;flex-shrink:0;">${histBtn}${ack}</span></div>`;
+  if(big) // 폰: 글자는 한 줄 통째로, 버튼은 다음 줄 오른쪽 끝 (글자 줄바꿈 방지)
+    return `<div style="font-size:${fs};color:#444;"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${last}</div>${(histBtn||ack)? `<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:5px;">${histBtn}${ack}</div>` : ''}</div>`;
+  return `<div style="display:flex;align-items:center;gap:8px;width:100%;font-size:${fs};color:#444;"><span style="flex:1;min-width:0;">${last}</span><span style="margin-left:auto;display:flex;gap:4px;flex-shrink:0;">${histBtn}${ack}</span></div>`;
 }
 // 엔진오일: 출고시 누적 · 나간 일수 · 현재 추정 누적 (입고면 현재 누적)
 function maOilInfoHtml(g, big){
@@ -18550,7 +18552,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15q';
+const APP_BUILD = '2026-12-15r';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
