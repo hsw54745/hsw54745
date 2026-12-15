@@ -6562,7 +6562,12 @@ function maLastHtml(it, r, g, big){
 }
 // 엔진오일: 출고시 누적 · 나간 일수 · 현재 추정 누적 (입고면 현재 누적)
 function maOilInfoHtml(g, big){
-  if(!g.hoursKnown) return '';
+  const oil = genEngineOil(g); // 자재관리 모델별 엔진오일양
+  const oilTxt = oil ? `${oil.liters.toLocaleString()}L${oil.spec? ' ('+escR(oil.spec)+')' : ''}` : '<span style="color:#999;font-weight:400;">미입력</span>';
+  if(!g.hoursKnown){
+    return big ? `<div style="font-size:15px;color:#2C4A66;background:#EEF3F8;border-radius:8px;padding:6px 10px;margin-top:6px;"><div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0;"><span style="color:#5B7FA6;">🛢 엔진오일양</span><b>${oilTxt}</b></div></div>`
+      : `<div style="font-size:11.5px;color:#2C4A66;background:#EEF3F8;border-radius:6px;padding:3px 7px;margin-top:3px;display:inline-flex;">🛢 엔진오일양 <b>&nbsp;${oilTxt}</b></div>`;
+  }
   const rt = g.rental;
   const fs = big? '15px' : '11.5px';
   const row = (k, v)=> big
@@ -6572,8 +6577,8 @@ function maOilInfoHtml(g, big){
   if(g.status==='out' && rt){
     const days = rt.outDate ? daysSinceDate(rt.outDate)+1 : null;
     const sh = (rt.startHours!=null && rt.startHours!=='') ? Number(rt.startHours).toLocaleString()+'h' : '확인불가';
-    rows = [row('⏱ 출고시 누적', sh), row('📅 출고일', rt.outDate? `${String(rt.outDate).slice(2).replace(/-/g,'.')} (${days}일째)` : '미기재'), row('🔮 예상시간', Math.round(estCurrentHours(g)).toLocaleString()+'h')];
-  } else rows = [row('⏱ 현재 누적', (Number(g.hours)||0).toLocaleString()+'h (입고)')];
+    rows = [row('🛢 엔진오일양', oilTxt), row('⏱ 출고시 누적', sh), row('📅 출고일', rt.outDate? `${String(rt.outDate).slice(2).replace(/-/g,'.')} (${days}일째)` : '미기재'), row('🔮 예상시간', Math.round(estCurrentHours(g)).toLocaleString()+'h')];
+  } else rows = [row('🛢 엔진오일양', oilTxt), row('⏱ 현재 누적', (Number(g.hours)||0).toLocaleString()+'h (입고)')];
   return big
     ? `<div style="font-size:${fs};color:#2C4A66;background:#EEF3F8;border-radius:8px;padding:6px 10px;margin-top:6px;">${rows.join('')}</div>`
     : `<div style="font-size:${fs};color:#2C4A66;background:#EEF3F8;border-radius:6px;padding:3px 7px;margin-top:3px;display:inline-flex;gap:10px;flex-wrap:wrap;">${rows.join('')}</div>`;
@@ -9556,7 +9561,7 @@ function renderManualTab(){
       '항목별 정비 주기를 정해두면, 시기가 지났거나 곧 돌아오는 발전기를 알려줍니다. 알림만 주는 곳이고, 정비를 한 뒤 등록은 [🔧 정비 관리]에서 합니다.', [
       ['알림 카드', '맨 위에 정비 종류별 카드(엔진오일·부동액교환·출장점검 등)가 대수와 함께 나옵니다. 빨강 카드는 초과가 있는 것, 주황 카드는 곧 도래만 있는 것입니다. 카드를 누르면 그 종류에 걸린 발전기 목록(번호·모델·위치·상태)이 펼쳐지고, 다시 누르거나 "접기"로 닫습니다. 위의 전체/초과/곧 도래 버튼으로 걸러 볼 수 있고, 탭 이름 옆 숫자는 알림이 걸린 발전기 대수입니다. 퀵메뉴 🔔 정비알림도 같은 카드 모양입니다.'],
       ['마지막 정비 · 과거 이력 있음', '펼친 목록의 "마지막 정비" 칸에 그 항목을 마지막으로 등록한 날짜·누적시간이 나옵니다(출장점검은 마지막 점검일, 없으면 출고일부터). 기록이 없는 시간 기준 항목은 "☑ 과거 이력 있음" 버튼이 나오는데, 예전에 했지만 기록만 없는 경우 누르면 지금 걸린 알림(지난 것이든 곧 도래하는 것이든)을 한 것으로 보고 꺼지며, 누적시간 기준 다음 주기에 미리 알림 시간만큼 앞서 다시 알려줍니다(예: 부동액 1만h 주기·미리 알림 50h·지금 13,749h → 20,000h 교체, 19,950h부터 알림 / 지금 9,960h → 10,000h를 한 것으로 보고 20,000h). 확인창에 지금 누적(출고중이면 예상시간)·다음 교체·다시 알림 시간이 나옵니다. 나중에 정비관리에서 실제 정비를 등록하면 그 기록이 우선합니다. 체크한 칸은 "전체 발전기 한눈에 보기" 표에 "☑ 과거이력"으로 표시되고, 누르면 체크를 취소할 수 있습니다.'],
-      ['지난 기록 · 엔진오일 정보 · 길찾기', '"📜 정비이력 N건" 버튼을 누르면 그 발전기의 정비이력 전체(날짜·누적시간·정비자·유형·내용)가 최근 순으로 뜨고, 지금 보고 있는 항목의 기록은 노란색으로 표시됩니다. 옆에는 그 항목의 마지막 정비(날짜·누적시간)가 나옵니다. 엔진오일 묶음에는 출고중이면 출고시 누적 · 출고일(며칠째) · 예상시간(하루평균 사용시간으로 추정한 지금 누적)이, 입고면 현재 누적시간이 함께 나옵니다. 출고중 발전기는 위치 밑에 네이버·카카오 버튼이 있어 바로 길찾기를 할 수 있습니다(현장 GPS를 저장한 곳은 바로 경로안내, 아니면 주소로 검색). 옆의 "📋 임대정보"를 누르면 거래처·담당자·연락처(누르면 전화)·주소·현장·출고일·출고시 누적·연료·부자재·비고가 뜨고, "📇 연락처 저장"으로 폰 연락처에 바로 저장할 수 있습니다.'],
+      ['지난 기록 · 엔진오일 정보 · 길찾기', '"📜 정비이력 N건" 버튼을 누르면 그 발전기의 정비이력 전체(날짜·누적시간·정비자·유형·내용)가 최근 순으로 뜨고, 지금 보고 있는 항목의 기록은 노란색으로 표시됩니다. 옆에는 그 항목의 마지막 정비(날짜·누적시간)가 나옵니다. 엔진오일 묶음에는 엔진오일양(자재관리 모델별 값)과, 출고중이면 출고시 누적 · 출고일(며칠째) · 예상시간(하루평균 사용시간으로 추정한 지금 누적)이, 입고면 현재 누적시간이 함께 나옵니다. 출고중 발전기는 위치 밑에 네이버·카카오 버튼이 있어 바로 길찾기를 할 수 있습니다(현장 GPS를 저장한 곳은 바로 경로안내, 아니면 주소로 검색). 옆의 "📋 임대정보"를 누르면 거래처·담당자·연락처(누르면 전화)·주소·현장·출고일·출고시 누적·연료·부자재·비고가 뜨고, "📇 연락처 저장"으로 폰 연락처에 바로 저장할 수 있습니다.'],
       ['전체 발전기 한눈에 보기', '모든 발전기 × 모든 알림 항목을 한 표로 보여줍니다. "-"는 대상이 아닌 항목(대상 모델에서 빠졌거나, 날짜 기준 항목인데 입고 상태), "누적없음"은 누적시간 확인불가 발전기입니다(계기를 달아 누적시간이 생기면 자동 계산).'],
       ['알림 설정 · 엔진오일', '엔진오일 정비주기를 용량 등급별(소형 30·50·75kW / 중형 120·150·200kW / 중대형 250~400kW / 대형 400kW 초과)로 정합니다. 정비관리 탭의 정비주기·임박 경고도 이 값을 그대로 씁니다(정비주기 일괄변경·임박 경고 입력칸은 정비관리에서 뺐습니다). 등급 주기를 비워두면 예전에 발전기별로 정해둔 값, 그것도 없으면 400h를 씁니다. "미리 알림(h 전)"이 정비 임박 경고 기준입니다.'],
       ['알림 설정 · 항목', '팬벨트교환·텐셔너교환·워터펌프교환·부동액교환·탱크청소·수분체크·출장점검 등 항목마다 기준(시간 h / 날짜 일), 주기, 미리 알림, 완료 기록(정비 유형), 대상 모델을 정합니다. 주기를 비우면 그 항목은 쓰지 않습니다. "+ 항목 추가"로 새 항목을 만들 수 있고 ✕로 뺄 수 있습니다(💾 저장을 눌러야 반영). 새로 만든 항목은 정비 등록의 "교체·점검" 버튼에도 같은 이름으로 생깁니다. 같은 항목을 모델마다 주기를 다르게 하려면 "⧉ 복사"로 줄을 복사해 이름(예: 출장점검(0846))·주기·대상 모델만 바꾸면 됩니다 — 완료 기록(예: 순회점검)은 그대로 따라가서, 순회점검을 등록하면 둘 다 다시 셉니다.'],
@@ -18539,7 +18544,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15n';
+const APP_BUILD = '2026-12-15o';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
