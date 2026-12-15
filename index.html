@@ -6420,7 +6420,7 @@ function defaultMaintAlerts(){
   ]};
 }
 function normalizeMaintAlerts(v){
-  if(!v || !Array.isArray(v.items)){ const d = defaultMaintAlerts(); d.acks = (v && v.acks) || {}; if(v && v.oilClass) d.oilClass = v.oilClass; return normalizeOilClass(d); }
+  if(!v || !Array.isArray(v.items)){ const d = defaultMaintAlerts(); d.acks = (v && v.acks) || {}; if(v && v.oilClass) d.oilClass = v.oilClass; return normalizeMaintAlerts(d); } // 기본값도 아래 정리를 거침
   return normalizeOilClass({oilClass: v.oilClass, acks: (v.acks && typeof v.acks==='object')? v.acks : {}, items: v.items.filter(Boolean).map(it=>{
     const name = String(it.name||'').trim() || '항목';
     return {
@@ -6430,6 +6430,8 @@ function normalizeMaintAlerts(v){
       cycle: Math.max(0, Number(it.cycle)||0),
       // 🏭 공장 작업(출장 불가) 항목: 예전 저장값(표시 없음)이면 수분체크·텐셔너·워터펌프·부동액·탱크청소를 공장 작업으로, 미리 알림 50h → 100h
       factory: it.factory!=null ? !!it.factory : MA_FACTORY_IDS.includes(it.id),
+      // 입고 시 미리: 공장 작업 항목은 입고 중일 때 남은 시간이 이 안이면 미리 알림 (장기임대로 나가서 현장에서 넘기는 것 방지)
+      inWarn: it.inWarn!=null ? Math.max(0, Number(it.inWarn)||0) : 500,
       warn: (it.factory==null && MA_FACTORY_IDS.includes(it.id) && Number(it.warn)===50) ? 100 : Math.max(0, Number(it.warn)||0),
       models: Array.isArray(it.models) ? it.models.filter(Boolean) : [],
       reset: Array.isArray(it.reset) ? it.reset.filter(Boolean) : []
@@ -6513,7 +6515,8 @@ function maEval(it, g){
     // 기록이 없으면 누적 0h부터. 기록은 있는데 누적시간을 안 적었으면 지금 했다고 봅니다.
     const base = last ? ((Number(last.hours)||0) > 0 ? Number(last.hours) : cur) : (ack ? (ack.base!=null ? Number(ack.base) : Math.floor(((Number(ack.hours)||0) + (it.warn||0))/it.cycle)*it.cycle) : 0);
     const rem = Math.round(it.cycle - (cur - base));
-    return {rem, unit:'h', level: rem<=0 ? 'over' : (rem<=it.warn ? 'soon' : 'ok'), lastDate: last? last.date : '', lastHours: last? (Number(last.hours)||0) : 0, hasLast: !!last, ack: ack||null};
+    const early = it.factory && g.status==='in' && rem>it.warn && rem<=(it.inWarn||0); // 입고 중 미리 정비 권장
+    return {rem, unit:'h', level: rem<=0 ? 'over' : ((rem<=it.warn || early) ? 'soon' : 'ok'), early, lastDate: last? last.date : '', lastHours: last? (Number(last.hours)||0) : 0, hasLast: !!last, ack: ack||null};
   }
   // 날짜 기준: 출고중인 발전기만. 출고일(현장이동이면 처음 출고일)부터, 그 뒤 해당 기록(예: 순회점검)이 있으면 그날부터 다시 셉니다.
   if(g.status!=='out' || !g.rental) return null;
@@ -6685,7 +6688,8 @@ async function maAck(genId, itemId){
   if(!g || !it) return;
   const cur = Math.round(maCurHours(g));
   // 지금 걸린 알림(지난 것 또는 곧 도래하는 것)의 기준점 = 이미 한 것으로 봄 → 그 다음 주기에 다시 알림
-  const base = Math.floor((cur + (it.warn||0))/it.cycle)*it.cycle;
+  const w = (it.factory && g.status==='in') ? Math.max(it.warn||0, it.inWarn||0) : (it.warn||0); // 입고 중 공장 작업은 넓은 기준까지
+  const base = Math.floor((cur + w)/it.cycle)*it.cycle;
   const next = base + it.cycle;
   const warnAt = next - (it.warn||0);
   const N = v=> Number(v).toLocaleString();
@@ -6713,8 +6717,9 @@ function maAfterAckChange(){
 function maFactoryBadge(it, g, big){
   if(!it.factory) return '';
   const fs = big? '13px' : '11px';
+  const r = maEval(it, g);
   return g.status==='in'
-    ? `<span style="display:inline-block;font-size:${fs};font-weight:800;color:#fff;background:#2E7D32;border-radius:6px;padding:1px 7px;margin-top:3px;">🏭 입고 중 · 지금 작업 가능</span>`
+    ? `<span style="display:inline-block;font-size:${fs};font-weight:800;color:#fff;background:#2E7D32;border-radius:6px;padding:1px 7px;margin-top:3px;">${r && r.early? '🏭 입고 중 · 다음 출고 전에 미리 하세요' : '🏭 입고 중 · 지금 작업 가능'}</span>`
     : `<span style="display:inline-block;font-size:${fs};font-weight:700;color:#5D4037;background:#EFEBE9;border-radius:6px;padding:1px 7px;margin-top:3px;">🏭 공장 작업 · 입고되면</span>`;
 }
 function maAlertCount(){ try{ return maAlertGens().length; }catch(e){ return 0; } }
@@ -6829,7 +6834,7 @@ function maSettingsHtml(){
   const modelsTxt = it=> !it.models.length ? '전체' : (it.models.length===1 ? it.models[0] : `${it.models[0]} 외 ${it.models.length-1}`);
   return `
     <div class="table-wrap"><table>
-      <thead><tr><th>항목</th><th>기준</th><th>주기</th><th>미리 알림</th><th>완료 기록 (정비 유형)</th><th>대상 모델</th><th title="출장 가서 못 하는 작업: 지도에서 빼고, 입고된 발전기를 '지금 작업 가능'으로 표시">🏭 공장 작업</th><th></th></tr></thead>
+      <thead><tr><th>항목</th><th>기준</th><th>주기</th><th>미리 알림</th><th>완료 기록 (정비 유형)</th><th>대상 모델</th><th title="출장 가서 못 하는 작업: 지도에서 빼고, 입고 중이면 '입고 시 ○h 전'부터 미리 알림">🏭 공장 작업<div style="font-size:10px;font-weight:400;color:#888;">입고 중 미리 알림</div></th><th></th></tr></thead>
       <tbody>
         ${OIL_CLASSES.map((c,ci)=>{
           const gens = activeGens().filter(g=>g && !g.external && oilClassOf(g)===c);
@@ -6850,7 +6855,7 @@ function maSettingsHtml(){
           <td style="white-space:nowrap;"><input type="number" min="0" value="${it.warn||0}" onchange="maDraftSet(${i},'warn',this.value)" style="${st}width:60px;"> ${it.basis==='d'?'일':'h'} 전</td>
           <td><select onchange="maDraftSet(${i},'reset',this.value)" style="${st}">${(()=>{ const cur = it.reset.join(','); const known = MA_RESET_OPTIONS.some(([v])=>v===cur) || cur===it.name; return `<option value="__self"${cur===it.name && !MA_RESET_OPTIONS.some(([v])=>v===cur)?' selected':''}>"${escR(it.name)}" (정비등록 버튼 새로 생김)</option>` + MA_RESET_OPTIONS.map(([v,l])=>`<option value="${v}"${cur===v?' selected':''}>${l}</option>`).join('') + (known? '' : `<option value="${escR(cur)}" selected>${escR(cur)}</option>`); })()}</select></td>
           <td><button type="button" class="btn sm" onclick="maOpenModelPicker(${i})" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escR(modelsTxt(it))}</button></td>
-          <td style="text-align:center;"><input type="checkbox" ${it.factory?'checked':''} onchange="maDraftSet(${i},'factory',this.checked)" style="width:18px;height:18px;"></td>
+          <td style="text-align:center;white-space:nowrap;"><input type="checkbox" ${it.factory?'checked':''} onchange="maDraftSet(${i},'factory',this.checked)" style="width:18px;height:18px;vertical-align:middle;">${it.factory && it.basis==='h'? `<div style="font-size:11px;color:#5D4037;margin-top:2px;">입고 시 <input type="number" min="0" value="${it.inWarn||0}" onchange="maDraftSet(${i},'inWarn',this.value)" style="${st}width:56px;padding:2px 4px;"> h 전</div>` : ''}</td>
           <td style="white-space:nowrap;"><button type="button" class="btn sm" onclick="maDraftCopy(${i})" title="이 줄을 복사해서 다른 모델용으로 주기를 따로 정합니다">⧉ 복사</button> <button type="button" class="btn sm danger" onclick="maDraftRemove(${i})">✕</button></td>
         </tr>`).join('')}
       </tbody></table></div>
@@ -6874,7 +6879,7 @@ function maDraftSet(i, field, val){
   const it = maAlertsDraft.items[i];
   if(String(field).startsWith('oil:')){ maAlertsDraft.oilClass[field.slice(4)] = Math.max(0, Number(val)||0); maRerenderSettings(); return; }
   if(!it) return;
-  if(field==='cycle' || field==='warn') it[field] = Math.max(0, Number(val)||0);
+  if(field==='cycle' || field==='warn' || field==='inWarn') it[field] = Math.max(0, Number(val)||0);
   else if(field==='reset') it.reset = val==='__self' ? [it.name] : String(val).split(',').filter(Boolean);
   else if(field==='name'){
     const old = it.name;
@@ -18593,7 +18598,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15v';
+const APP_BUILD = '2026-12-15x';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
