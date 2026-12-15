@@ -5168,6 +5168,8 @@ function renderContent(){
   else if(currentTab==='manual') c.innerHTML = renderManualTab();
   else if(currentTab==='improvements') c.innerHTML = renderImprovementsTab();
   else if(currentTab==='settings') c.innerHTML = renderSettingsTab();
+  // 정비 관리·정비알림 탭은 글자를 조금 크게 (화면 전체를 같은 비율로 키워서 줄 맞춤은 그대로)
+  c.style.zoom = '';
   if(currentTab==='settlement'){ if(historyViewMode==='customer') renderCustomerHistoryView(); else initHistorySelect(); }
   if(currentTab==='maint') renderMaintList();
   if(currentTab==='consumable-order') renderConsumableOrderTable();
@@ -5175,6 +5177,7 @@ function renderContent(){
   if(currentTab==='settings'){ renderGenColorOverrideList(); renderCompanyContactSection(); autoBackupFolderStatusHtml(); renderQuickOrderQr(); renderVoiceSelect(); }
   if(currentTab==='dashboard') renderRecentMaint();
   if(currentTab==='notice'){ renderNoticeList(); renderCalendar(); }
+  maFitZoom(c);
   restoreFocusState(_focus);
 }
 
@@ -6751,6 +6754,24 @@ function maRegionChips(grp, big){
   const re = big ? 'qmRenderAlertBody()' : 'renderContent()';
   const b = (k, label)=>`<button type="button" onclick="event.stopPropagation();maRegionSel['${grp.it.id}']='${k}';${re}" style="padding:${big?'7px 11px':'3px 9px'};font-size:${big?'14px':'12px'};font-weight:800;border-radius:${big?'9px':'7px'};border:1.5px solid #5B7FA6;background:${sel===k?'#5B7FA6':'#fff'};color:${sel===k?'#fff':'#5B7FA6'};cursor:pointer;white-space:nowrap;">${label}</button>`;
   return `<div style="display:flex;flex-wrap:wrap;gap:5px;margin:${big?'8px 0 4px':'6px 0 2px'};">${b('', `전체 ${grp.rows.length}`)}${keys.map(k=>b(k, `${k} ${cnt[k]}`)).join('')}</div>`;
+}
+// 정비 관리·정비알림 탭 글자 크게: 최대 1.12배, 표가 화면 밖으로 넘치지 않는 만큼만 (화면 폭에 맞춰 자동)
+function maFitZoom(c){
+  try{
+    c.style.zoom = '';
+    if(!(currentTab==='maint' || currentTab==='alerts') || isQuickMode()) return;
+    const fits = ()=>{
+      const right = c.getBoundingClientRect().right + 1;
+      for(const t of c.querySelectorAll('table')){
+        if(t.getBoundingClientRect().right > right) return false;
+        for(const el of t.querySelectorAll('td > *, th')){ if(el.getBoundingClientRect().right > right) return false; }
+      }
+      return true;
+    };
+    if(!fits()) return; // 원래 크기에서도 넘치면 그대로
+    for(let z=1.12; z>1.005; z-=0.02){ c.style.zoom = z.toFixed(2); if(fits()) return; }
+    c.style.zoom = '';
+  }catch(e){ c.style.zoom = ''; }
 }
 function maAlertCount(){ try{ return maAlertGens().length; }catch(e){ return 0; } }
 function maRemText(it, r){
@@ -18632,7 +18653,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16a';
+const APP_BUILD = '2026-12-16b';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
