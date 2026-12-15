@@ -6548,25 +6548,34 @@ function maAlertGroups(filter){
 }
 // 마지막 정비 표시: 기록 있으면 날짜·누적시간, 없으면 "기록 없음" + [과거 이력 있음] 버튼 (시간 기준 항목만)
 function maLastHtml(it, r, g, big){
-  const fs = big? '12.5px' : '11.5px';
+  const fs = big? '15px' : '11.5px';
   const d = v=> v? String(v).slice(2).replace(/-/g,'.') : '';
-  const link = txt=>`<a href="#" onclick="event.preventDefault();event.stopPropagation();maOpenHistory('${g.id}','${it.id}')" title="누르면 지난 기록 목록" style="font-size:${fs};color:#1565C0;font-weight:700;text-decoration:underline;">${txt} 📜</a>`;
-  if(it.basis==='d') return r.hasLast? link(`마지막 점검 ${d(r.lastDate)}`) : `<span style="font-size:${fs};color:#555;">출고 ${d(r.outStart||r.baseDate)}부터 (점검 기록 없음)</span>`;
-  if(r.hasLast) return link(`마지막 ${[d(r.lastDate), r.lastHours>0? r.lastHours.toLocaleString()+'h' : ''].filter(Boolean).join(' · ') || '기록 있음'}`);
-  if(it.builtin) return `<span style="font-size:${fs};color:#999;">기록 없음</span>`;
-  return `<span style="font-size:${fs};color:#999;">기록 없음</span> <button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="font-size:${big?'13px':'11.5px'};font-weight:700;padding:${big?'4px 8px':'1px 7px'};border-radius:7px;border:1.5px solid #555;background:#fff;color:#333;cursor:pointer;white-space:nowrap;">☑ 과거 이력 있음</button>`;
+  const cnt = (DB.maint||[]).filter(m=>m && m.genId===g.id && maintTypesOf(m).some(t=>t!=='전압변경')).length;
+  const histBtn = cnt? `<button type="button" onclick="event.stopPropagation();maOpenHistory('${g.id}','${it.id}')" style="font-size:${big?'14px':'11.5px'};font-weight:800;padding:${big?'5px 10px':'1px 7px'};border-radius:8px;border:1.5px solid #1565C0;background:#E8F0FB;color:#1565C0;cursor:pointer;white-space:nowrap;">📜 정비이력 ${cnt}건</button>` : '';
+  let last;
+  if(it.basis==='d') last = r.hasLast? `마지막 점검 <b>${d(r.lastDate)}</b>` : `출고 ${d(r.outStart||r.baseDate)}부터 · 점검 기록 없음`;
+  else if(r.hasLast) last = `마지막 ${it.builtin? '오일교체' : '교체'} <b>${[d(r.lastDate), r.lastHours>0? r.lastHours.toLocaleString()+'h' : ''].filter(Boolean).join(' · ') || '기록 있음'}</b>`;
+  else last = '<span style="color:#999;">기록 없음</span>';
+  const ack = (!r.hasLast && !it.builtin && it.basis!=='d') ? `<button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="font-size:${big?'14px':'11.5px'};font-weight:700;padding:${big?'5px 10px':'1px 7px'};border-radius:8px;border:1.5px solid #555;background:#fff;color:#333;cursor:pointer;white-space:nowrap;">☑ 과거 이력 있음</button>` : '';
+  return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:${fs};color:#444;"><span>${last}</span>${histBtn}${ack}</div>`;
 }
 // 엔진오일: 출고시 누적 · 나간 일수 · 현재 추정 누적 (입고면 현재 누적)
 function maOilInfoHtml(g, big){
-  const fs = big? '12.5px' : '11.5px';
   if(!g.hoursKnown) return '';
   const rt = g.rental;
+  const fs = big? '15px' : '11.5px';
+  const row = (k, v)=> big
+    ? `<div style="display:flex;justify-content:space-between;gap:8px;padding:2px 0;"><span style="color:#5B7FA6;">${k}</span><b>${v}</b></div>`
+    : `<span style="white-space:nowrap;">${k} <b>${v}</b></span>`;
+  let rows;
   if(g.status==='out' && rt){
     const days = rt.outDate ? daysSinceDate(rt.outDate)+1 : null;
     const sh = (rt.startHours!=null && rt.startHours!=='') ? Number(rt.startHours).toLocaleString()+'h' : '확인불가';
-    return `<div style="font-size:${fs};color:#2C4A66;background:#EEF3F8;border-radius:6px;padding:3px 7px;margin-top:3px;display:inline-block;">⏱ 출고시 <b>${sh}</b> · 📅 ${rt.outDate? `${String(rt.outDate).slice(2).replace(/-/g,'.')} 출고 <b>${days}일째</b>` : '출고일 미기재'} · 지금 추정 <b>${Math.round(estCurrentHours(g)).toLocaleString()}h</b></div>`;
-  }
-  return `<div style="font-size:${fs};color:#2C4A66;background:#EEF3F8;border-radius:6px;padding:3px 7px;margin-top:3px;display:inline-block;">⏱ 현재 누적 <b>${(Number(g.hours)||0).toLocaleString()}h</b> (입고)</div>`;
+    rows = [row('⏱ 출고시 누적', sh), row('📅 출고일', rt.outDate? `${String(rt.outDate).slice(2).replace(/-/g,'.')} (${days}일째)` : '미기재'), row('🔮 예상시간', Math.round(estCurrentHours(g)).toLocaleString()+'h')];
+  } else rows = [row('⏱ 현재 누적', (Number(g.hours)||0).toLocaleString()+'h (입고)')];
+  return big
+    ? `<div style="font-size:${fs};color:#2C4A66;background:#EEF3F8;border-radius:8px;padding:6px 10px;margin-top:6px;">${rows.join('')}</div>`
+    : `<div style="font-size:${fs};color:#2C4A66;background:#EEF3F8;border-radius:6px;padding:3px 7px;margin-top:3px;display:inline-flex;gap:10px;flex-wrap:wrap;">${rows.join('')}</div>`;
 }
 // 현장 길찾기: GPS 저장된 곳은 바로 안내, 아니면 주소로 네이버·카카오 검색
 function maNavHtml(g, big){
@@ -6578,21 +6587,24 @@ function maNavHtml(g, big){
 // 지난 기록 목록 (엔진오일 = 정기정비, 그 외 = 완료 기록 유형)
 function maOpenHistory(genId, itemId){
   const g = (DB.gens||[]).find(x=>x && x.id===genId); if(!g) return;
-  const it = maintAlertActiveItems().find(x=>x.id===itemId) || maintAlertItems().find(x=>x.id===itemId); if(!it) return;
-  const types = it.builtin ? ['정기정비'] : it.reset;
-  const recs = (DB.maint||[]).filter(m=>m && m.genId===genId && types.some(t=>maintHasType(m,t))).sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (Number(b.hours)||0)-(Number(a.hours)||0));
+  const it = maintAlertActiveItems().find(x=>x.id===itemId) || maintAlertItems().find(x=>x.id===itemId);
+  const types = it ? (it.builtin ? ['정기정비'] : it.reset) : [];
+  const recs = (DB.maint||[]).filter(m=>m && m.genId===genId && maintTypesOf(m).some(t=>t!=='전압변경')).sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (Number(b.hours)||0)-(Number(a.hours)||0));
   const old = document.getElementById('ma-hist-ov'); if(old) old.remove();
   const ov = document.createElement('div');
   ov.id = 'ma-hist-ov';
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:14px;';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:12px;';
   ov.onclick = e=>{ if(e.target===ov) ov.remove(); };
-  ov.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:16px 16px 12px;">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;"><div style="font-size:18px;font-weight:900;color:#2C4A66;">📜 ${escR(g.id)} · ${escR(it.name)} 기록</div><button type="button" onclick="document.getElementById('ma-hist-ov').remove()" style="margin-left:auto;border:1.5px solid #999;background:#fff;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;">닫기</button></div>
-    <div style="font-size:12.5px;color:#666;margin-bottom:8px;">${escR(g.model||'')} · ${recs.length}건</div>
-    ${recs.length? recs.map(m=>`<div style="border-top:1px solid #eee;padding:8px 2px;">
-      <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;"><b style="font-size:15px;">${escR(m.date||'날짜없음')}</b><span style="font-size:14px;color:#2C4A66;font-weight:700;">${Number(m.hours)>0? Number(m.hours).toLocaleString()+'h' : '누적 미기재'}</span>${m.technician? `<span style="font-size:12.5px;color:#666;">👤 ${escR(m.technician)}</span>`:''}</div>
-      ${m.content? `<div style="font-size:12.5px;color:#555;margin-top:2px;white-space:pre-wrap;">${escR(String(m.content).slice(0,200))}</div>`:''}
-    </div>`).join('') : '<div style="color:#999;padding:12px 0;">기록이 없습니다.</div>'}
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:600px;width:100%;max-height:88vh;overflow:auto;padding:16px 16px 12px;">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;"><div style="font-size:19px;font-weight:900;color:#2C4A66;">📜 ${escR(g.id)} 정비이력</div><button type="button" onclick="document.getElementById('ma-hist-ov').remove()" style="margin-left:auto;border:1.5px solid #999;background:#fff;border-radius:8px;padding:6px 14px;font-size:15px;font-weight:700;cursor:pointer;">닫기</button></div>
+    <div style="font-size:14px;color:#666;margin-bottom:8px;">${escR(g.model||'')} · 전체 ${recs.length}건${it? ` · <span style="background:#FFF3C4;padding:0 4px;border-radius:4px;">노란색 = ${escR(it.name)}</span>`:''}</div>
+    ${recs.length? recs.map(m=>{
+      const hit = types.some(t=>maintHasType(m,t));
+      return `<div style="border-top:1px solid #eee;padding:9px 6px;${hit? 'background:#FFF8D6;border-radius:6px;':''}">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><b style="font-size:16px;min-width:88px;">${escR(m.date||'날짜없음')}</b><span style="font-size:15px;color:#2C4A66;font-weight:800;min-width:80px;">${Number(m.hours)>0? Number(m.hours).toLocaleString()+'h' : '누적 미기재'}</span>${m.technician? `<span style="font-size:13.5px;color:#666;">👤 ${escR(m.technician)}</span>`:''}</div>
+      <div style="margin-top:3px;">${maintTypesOf(m).map(maintTypePillHtml).join(' ')}</div>
+      ${m.content? `<div style="font-size:13.5px;color:#555;margin-top:3px;white-space:pre-wrap;">${escR(String(m.content).slice(0,240))}</div>`:''}
+    </div>`; }).join('') : '<div style="color:#999;padding:12px 0;">기록이 없습니다.</div>'}
   </div>`;
   document.body.appendChild(ov);
 }
@@ -6888,7 +6900,7 @@ function qmRenderAlertBody(){
     return sortByIdNatural(a.g, b.g);
   });
   if(!list.length){ body.innerHTML = '<div style="text-align:center;color:#2E7D32;font-size:16px;font-weight:700;padding:24px 0;">지금 해야 할 정비가 없습니다 👍</div>'; return; }
-  body.innerHTML = '<div style="font-size:13px;color:#888;text-align:center;margin-bottom:8px;">카드를 누르면 발전기 목록이 펼쳐집니다</div>' + maAlertGroups('all').map(grp=>{
+  body.innerHTML = '<div style="font-size:15px;color:#888;text-align:center;margin-bottom:8px;">카드를 누르면 발전기 목록이 펼쳐집니다</div>' + maAlertGroups('all').map(grp=>{
     const c = grp.over? '#C62828' : '#E65100', bg = grp.over? '#FDECEC' : '#FFF3E0';
     return `<details data-it="${escR(grp.it.id)}"${openIds.includes(grp.it.id)?' open':''} style="background:#fff;border:2px solid ${c};border-radius:14px;margin-bottom:10px;overflow:hidden;">
       <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;background:${bg};">
@@ -6898,15 +6910,15 @@ function qmRenderAlertBody(){
         <span style="color:${c};font-size:14px;">▼</span>
       </summary>
       <div style="padding:2px 12px 8px;">
-      ${grp.rows.map(({g,r})=>`<div style="border-top:1px solid #eee;padding:7px 0;">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:17px;font-weight:900;color:#2C4A66;">${escR(g.id)}</span>
-          <span style="font-size:12.5px;color:#666;">${escR(g.model||'')}</span>
-          <span style="margin-left:auto;">${maPillHtml(grp.it, r, true, true)}</span>
+      ${grp.rows.map(({g,r})=>`<div style="border-top:1px solid #e5e5e5;padding:10px 0;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:20px;font-weight:900;color:#2C4A66;">${escR(g.id)}</span>
+          <span style="font-size:14px;color:#666;flex:1;min-width:0;">${escR(g.model||'')}</span>
+          ${maPillHtml(grp.it, r, true, true)}
         </div>
-        <div style="font-size:12.5px;color:#555;margin-top:2px;">📍 ${escR(maWhereText(g))}</div>
+        <div style="font-size:15px;color:#333;margin-top:4px;">📍 ${escR(maWhereText(g))}</div>
         ${grp.it.builtin? maOilInfoHtml(g, true) : ''}
-        <div style="margin-top:3px;">${maLastHtml(grp.it, r, g, true)}</div>
+        <div style="margin-top:6px;">${maLastHtml(grp.it, r, g, true)}</div>
         ${maNavHtml(g, true)}
       </div>`).join('')}
       </div>
@@ -9502,7 +9514,7 @@ function renderManualTab(){
       '항목별 정비 주기를 정해두면, 시기가 지났거나 곧 돌아오는 발전기를 알려줍니다. 알림만 주는 곳이고, 정비를 한 뒤 등록은 [🔧 정비 관리]에서 합니다.', [
       ['알림 카드', '맨 위에 정비 종류별 카드(엔진오일·부동액교환·출장점검 등)가 대수와 함께 나옵니다. 빨강 카드는 초과가 있는 것, 주황 카드는 곧 도래만 있는 것입니다. 카드를 누르면 그 종류에 걸린 발전기 목록(번호·모델·위치·상태)이 펼쳐지고, 다시 누르거나 "접기"로 닫습니다. 위의 전체/초과/곧 도래 버튼으로 걸러 볼 수 있고, 탭 이름 옆 숫자는 알림이 걸린 발전기 대수입니다. 퀵메뉴 🔔 정비알림도 같은 카드 모양입니다.'],
       ['마지막 정비 · 과거 이력 있음', '펼친 목록의 "마지막 정비" 칸에 그 항목을 마지막으로 등록한 날짜·누적시간이 나옵니다(출장점검은 마지막 점검일, 없으면 출고일부터). 기록이 없는 시간 기준 항목은 "☑ 과거 이력 있음" 버튼이 나오는데, 예전에 했지만 기록만 없는 경우 누르면 지금 알림이 꺼지고 누적시간 기준 다음 주기(예: 부동액 1만h 주기·지금 13,749h → 20,000h)에 다시 알려줍니다. 나중에 정비관리에서 실제 정비를 등록하면 그 기록이 우선합니다. 체크한 칸은 "전체 발전기 한눈에 보기" 표에 "☑ 과거이력"으로 표시되고, 누르면 체크를 취소할 수 있습니다.'],
-      ['지난 기록 · 엔진오일 정보 · 길찾기', '"마지막 …📜"(파란 밑줄)을 누르면 그 발전기의 해당 항목 지난 기록(날짜·누적시간·정비자·내용)이 목록으로 뜹니다. 엔진오일 묶음에는 출고중이면 출고시 누적시간 · 출고일과 며칠째인지 · 지금 추정 누적시간이, 입고면 현재 누적시간이 함께 나옵니다. 출고중 발전기는 위치 밑에 네이버·카카오 버튼이 있어 바로 길찾기를 할 수 있습니다(현장 GPS를 저장한 곳은 바로 경로안내, 아니면 주소로 검색).'],
+      ['지난 기록 · 엔진오일 정보 · 길찾기', '"📜 정비이력 N건" 버튼을 누르면 그 발전기의 정비이력 전체(날짜·누적시간·정비자·유형·내용)가 최근 순으로 뜨고, 지금 보고 있는 항목의 기록은 노란색으로 표시됩니다. 옆에는 그 항목의 마지막 정비(날짜·누적시간)가 나옵니다. 엔진오일 묶음에는 출고중이면 출고시 누적 · 출고일(며칠째) · 예상시간(하루평균 사용시간으로 추정한 지금 누적)이, 입고면 현재 누적시간이 함께 나옵니다. 출고중 발전기는 위치 밑에 네이버·카카오 버튼이 있어 바로 길찾기를 할 수 있습니다(현장 GPS를 저장한 곳은 바로 경로안내, 아니면 주소로 검색).'],
       ['전체 발전기 한눈에 보기', '모든 발전기 × 모든 알림 항목을 한 표로 보여줍니다. "-"는 대상이 아닌 항목(대상 모델에서 빠졌거나, 날짜 기준 항목인데 입고 상태), "누적없음"은 누적시간 확인불가 발전기입니다(계기를 달아 누적시간이 생기면 자동 계산).'],
       ['알림 설정 · 엔진오일', '엔진오일 정비주기를 용량 등급별(소형 30·50·75kW / 중형 120·150·200kW / 중대형 250~400kW / 대형 400kW 초과)로 정합니다. 정비관리에서 발전기별로 따로 정한 주기가 있으면 그 값이 우선이고, "등급 주기로 맞추기"를 누르면 그 등급의 개별 주기를 지우고 등급 주기를 따르게 합니다. "미리 알림(h 전)"은 기존 정비 임박 기준과 같은 값입니다.'],
       ['알림 설정 · 항목', '팬벨트교환·텐셔너교환·워터펌프교환·부동액교환·탱크청소·수분체크·출장점검 등 항목마다 기준(시간 h / 날짜 일), 주기, 미리 알림, 완료 기록(정비 유형), 대상 모델을 정합니다. 주기를 비우면 그 항목은 쓰지 않습니다. "+ 항목 추가"로 새 항목을 만들 수 있고 ✕로 뺄 수 있습니다(💾 저장을 눌러야 반영). 새로 만든 항목은 정비 등록의 "교체·점검" 버튼에도 같은 이름으로 생깁니다. 같은 항목을 모델마다 주기를 다르게 하려면 "⧉ 복사"로 줄을 복사해 이름(예: 출장점검(0846))·주기·대상 모델만 바꾸면 됩니다 — 완료 기록(예: 순회점검)은 그대로 따라가서, 순회점검을 등록하면 둘 다 다시 셉니다.'],
@@ -18485,7 +18497,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15g';
+const APP_BUILD = '2026-12-15h';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
