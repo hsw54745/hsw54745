@@ -6950,6 +6950,22 @@ function maRegionList(grp){
   });
   return out;
 }
+// 사무실: 입고 → 구형 → 도·시 순으로 묶음 제목 (버튼 없이)
+function maOfficeGroupKey(g){
+  if(!(g.status==='out' && g.rental)) return {ord:0, head:'입고', sub:''};
+  const reg = maRegionOf(g), city = maCityOf(g);
+  const place = reg===city ? reg : `${reg} · ${city}`;
+  const ri = ROUTE_GROUP_ORDER.indexOf(reg);
+  if(/구형/.test(g.model||'')) return {ord:1, head:`구형 · ${place}`, sub:place, ri: ri<0?98:ri};
+  return {ord:2, head:place, sub:place, ri: ri<0?98:ri};
+}
+function maOfficeGrouped(rows){ // rows: [{g, ...}] → [{header,n}|row]
+  const list = rows.map((x,i)=>Object.assign({k: maOfficeGroupKey(x.g), i}, x));
+  list.sort((a,b)=> a.k.ord-b.k.ord || (a.k.ri||0)-(b.k.ri||0) || a.k.head.localeCompare(b.k.head) || a.i-b.i);
+  const out = []; let key = null;
+  list.forEach(x=>{ if(x.k.head!==key){ key = x.k.head; out.push({header: key, n: list.filter(y=>y.k.head===key).length}); } out.push(x); });
+  return out;
+}
 function maRegionChips(grp, big){
   if(!maRegionOn(grp)) return '';
   const cnt = {}; grp.rows.forEach(x=>{ const k = maRegionOf(x.g); cnt[k] = (cnt[k]||0)+1; });
@@ -7051,10 +7067,9 @@ function renderAlertsTab(){
       }).join('');
       const listHtml = open? `
         <div style="margin-top:10px;font-weight:800;font-size:14px;">${escR(open.it.name)} <span class="cnt">${open.rows.length}대</span> <button type="button" class="btn sm" onclick="maAlertOpen=null;renderContent()">접기</button></div>
-        ${maRegionChips(open)}
         <div class="table-wrap" style="margin-top:4px;"><table>
           <thead><tr><th style="width:70px;">번호</th><th style="width:200px;">모델</th><th>위치</th><th style="width:120px;">상태</th><th style="width:330px;">마지막 정비</th></tr></thead>
-          <tbody>${maRegionList(open).map(x=> x.header ? `<tr><td colspan="5" style="background:#EEF3F8;color:#2C4A66;font-weight:800;font-size:12.5px;padding:5px 10px;">📍 ${escR(x.header)} <span class="muted" style="font-weight:600;">${x.n}대</span></td></tr>` : (({g,r})=>`<tr>
+          <tbody>${maOfficeGrouped(open.rows).map(x=> x.header ? `<tr><td colspan="5" style="background:${x.header==='입고'?'#E8F5E9':(/^구형/.test(x.header)?'#EFEBE9':'#EEF3F8')};color:#2C4A66;font-weight:800;font-size:12.5px;padding:5px 10px;">${x.header==='입고'?'🏭':(/^구형/.test(x.header)?'🔧':'📍')} ${escR(x.header)} <span class="muted" style="font-weight:600;">${x.n}대</span></td></tr>` : (({g,r})=>`<tr>
             <td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td>
             <td style="white-space:nowrap;font-size:12.5px;">${escR(g.model||'')}</td>
             <td class="wrap-ok" style="font-size:12px;">${escR(maWhereText(g))}${open.it.factory? `<div>${maFactoryBadge(open.it, g)}</div>` : ''}${open.it.builtin? `<div>${maOilInfoHtml(g)}</div>` : ''}${open.it.factory? '' : maNavHtml(g)}</td>
@@ -18915,7 +18930,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16j';
+const APP_BUILD = '2026-12-16k';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
