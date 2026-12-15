@@ -7005,11 +7005,12 @@ function qmRenderAlertBody(){
   body.innerHTML = '<div style="font-size:15px;color:#888;text-align:center;margin-bottom:8px;">카드를 누르면 발전기 목록이 펼쳐집니다</div>' + maAlertGroups('all').map(grp=>{
     const c = grp.over? '#C62828' : '#E65100', bg = grp.over? '#FDECEC' : '#FFF3E0';
     return `<details data-it="${escR(grp.it.id)}"${openIds.includes(grp.it.id)?' open':''} style="background:#fff;border:2px solid ${c};border-radius:14px;margin-bottom:10px;overflow:hidden;">
-      <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;background:${bg};">
-        <span style="font-size:18px;font-weight:900;color:${c};flex:1;">${escR(grp.it.name)}${grp.it.factory? `<span style="display:block;font-size:12.5px;font-weight:700;color:#5D4037;">🏭 공장 작업${grp.inNow? ` · <b style="color:#2E7D32;">입고 ${grp.inNow}대 지금 가능</b>` : ''}</span>` : ''}</span>
-        <span style="font-size:12.5px;font-weight:700;color:${c};">${grp.over? `초과 ${grp.over}` : ''}${grp.over && grp.rows.length-grp.over? ' · ' : ''}${grp.rows.length-grp.over? `곧 ${grp.rows.length-grp.over}` : ''}</span>
-        <span style="font-size:22px;font-weight:900;color:${c};">${grp.rows.length}<span style="font-size:13px;">대</span></span>
+      <summary style="list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:12px 14px;background:${bg};">
+        <span style="font-size:18px;font-weight:900;color:${c};flex:1;min-width:0;white-space:nowrap;">${escR(grp.it.name)}</span>
+        <span style="font-size:12.5px;font-weight:700;color:${c};white-space:nowrap;">${grp.over? `초과 ${grp.over}` : ''}${grp.over && grp.rows.length-grp.over? ' · ' : ''}${grp.rows.length-grp.over? `곧 ${grp.rows.length-grp.over}` : ''}</span>
+        <span style="font-size:22px;font-weight:900;color:${c};white-space:nowrap;">${grp.rows.length}<span style="font-size:13px;">대</span></span>
         <span style="color:${c};font-size:14px;">▼</span>
+        ${grp.it.factory? `<span style="flex-basis:100%;font-size:13px;font-weight:700;color:#5D4037;white-space:nowrap;">🏭 공장 작업${grp.inNow? ` · <b style="color:#2E7D32;">입고 ${grp.inNow}대 지금 가능</b>` : ''}</span>` : ''}
       </summary>
       <div style="padding:2px 12px 8px;">
       ${grp.rows.map(({g,r})=>`<div style="border-top:1px solid #e5e5e5;padding:10px 0;">
@@ -18598,7 +18599,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15y';
+const APP_BUILD = '2026-12-15z';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
