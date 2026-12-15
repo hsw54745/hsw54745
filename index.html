@@ -6953,7 +6953,8 @@ function maApplyModelPicker(i){
 // ---------- 퀵메뉴 [🔔 정비알림] ----------
 async function qmRefreshAlertCount(){
   try{
-    if(!DB.gens || !DB.gens.length || !DB.maintAlerts) await qmLoadMaintData();
+    if(!DB.gens || !DB.gens.length) await qmLoadMaintData();
+    else await loadMaintAlerts();
     const el = document.getElementById('qm-alert-cnt');
     const n = maAlertCount();
     if(el) el.textContent = n>0 ? ` (${n})` : '';
@@ -7231,6 +7232,7 @@ function patrolGenRemain(g){
   return Math.round(estRemaining(g));
 }
 async function openPatrolMapModal(){
+  try{ await loadMaintAlerts(); }catch(e){}
   document.getElementById('modal-root').innerHTML = `
   <div class="overlay" onclick="backdropClick(this,event,closePatrolMapModal)">
     <div class="modal modal-wide" style="text-align:left;max-width:none;width:98vw;max-height:97vh;padding:12px 14px;">
@@ -7513,7 +7515,7 @@ function drawPatrolMap(fit){
     // 색: 정비 초과 = 빨강, 곧 도래 = 주황, 한 달 안에 다녀옴 = 초록, 나머지 = 남색 · 출장 순서는 굵은 검정 테두리 + 번호
     const color = alOver ? '#C62828' : (alSoon ? '#EF6C00' : (recentVisit ? '#2E7D32' : '#2C4A66'));
     const sz = ordNo ? 32 : (recentVisit ? 30 : 26);
-    const html = `<div style="position:relative;width:${sz}px;height:${sz}px;border-radius:50%;background:${color};color:#fff;font-weight:800;font-size:${ordNo? '16px' : '12px'};display:flex;align-items:center;justify-content:center;border:${st.gps? '2.5px solid #fff' : '2.5px dashed #fff'};box-shadow:${ordNo? '0 0 0 3px #111,0 1px 4px rgba(0,0,0,.5)' : (recentVisit? '0 0 0 3px #A5D6A7,0 1px 4px rgba(0,0,0,.5)' : '0 1px 4px rgba(0,0,0,.5)')};">${ordNo? ordNo : (recentVisit? `✓${n}` : n)}${ordNo? `<span style="position:absolute;top:-9px;right:-14px;background:#fff;color:#C62828;border:1.5px solid #C62828;border-radius:8px;font-size:10px;font-weight:900;padding:0 4px;line-height:13px;white-space:nowrap;">${n}대</span>`:''}${(recentVisit && ordNo)? `<span title="한 달 안에 방문" style="position:absolute;bottom:-6px;right:-8px;width:16px;height:16px;border-radius:50%;background:#2E7D32;color:#fff;border:2px solid #fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;">✓</span>`:''}${alTags.length? `<span style="position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);background:${alOver?'#C62828':'#EF6C00'};color:#fff;border-radius:6px;font-size:10px;font-weight:800;padding:1px 5px;line-height:13px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4);">${escR(alTags.join('·'))}</span>`:''}</div>`;
+    const html = `<div style="position:relative;width:${sz}px;height:${sz}px;border-radius:50%;background:${color};color:#fff;font-weight:800;font-size:${ordNo? '16px' : '12px'};display:flex;align-items:center;justify-content:center;border:${st.gps? '2.5px solid #fff' : '2.5px dashed #fff'};box-shadow:${ordNo? '0 0 0 3px #111,0 1px 4px rgba(0,0,0,.5)' : (recentVisit? '0 0 0 3px #A5D6A7,0 1px 4px rgba(0,0,0,.5)' : '0 1px 4px rgba(0,0,0,.5)')};">${ordNo? ordNo : (recentVisit? `✓${n}` : n)}${ordNo? `<span style="position:absolute;top:-9px;right:-14px;background:#fff;color:#C62828;border:1.5px solid #C62828;border-radius:8px;font-size:10px;font-weight:900;padding:0 4px;line-height:13px;white-space:nowrap;">${n}대</span>`:''}${(recentVisit && ordNo)? `<span title="한 달 안에 방문" style="position:absolute;bottom:-6px;right:-8px;width:16px;height:16px;border-radius:50%;background:#2E7D32;color:#fff;border:2px solid #fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;">✓</span>`:''}${alTags.length? `<span style="position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);background:${alOver?'#C62828':'#EF6C00'};color:#fff;border-radius:6px;font-size:11.5px;font-weight:800;padding:2px 6px;line-height:14px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4);z-index:2;">${escR(alTags.join('·'))}</span>`:''}</div>`;
     const genLines = st.gens.map(g=>{
       const rem = patrolGenRemain(g);
       const gAl = maGenAlerts(g);
@@ -7616,6 +7618,7 @@ async function openQmPatrolMap(){
     </div>`);
   try{
     if(!DB.gens || !DB.gens.length) await qmLoadMaintData();
+    else { try{ await loadMaintAlerts(); }catch(e){} } // 🔔 정비알림 설정(주기)은 지도 열 때마다 새로 받아서 지도 색·항목 표시에 반영
     await loadLeaflet();
   }catch(e){ const el = document.getElementById('patrol-map'); if(el) el.textContent = '지도를 불러오지 못했습니다. 인터넷 연결을 확인해주세요.'; return; }
   const el = document.getElementById('patrol-map'); if(!el) return;
@@ -18575,7 +18578,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15t';
+const APP_BUILD = '2026-12-15u';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
