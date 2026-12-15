@@ -6556,8 +6556,9 @@ function maLastHtml(it, r, g, big){
   if(it.basis==='d') last = r.hasLast? `마지막 점검 <b>${d(r.lastDate)}</b>` : `출고 ${d(r.outStart||r.baseDate)}부터 · 점검 기록 없음`;
   else if(r.hasLast) last = `마지막 ${it.builtin? '오일교체' : '교체'} <b>${[d(r.lastDate), r.lastHours>0? r.lastHours.toLocaleString()+'h' : ''].filter(Boolean).join(' · ') || '기록 있음'}</b>`;
   else last = '<span style="color:#999;">기록 없음</span>';
-  const ack = (!r.hasLast && !it.builtin && it.basis!=='d') ? `<button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="margin-left:auto;font-size:${big?'14px':'11.5px'};font-weight:700;padding:${big?'5px 10px':'1px 7px'};border-radius:8px;border:1.5px solid #555;background:#fff;color:#333;cursor:pointer;white-space:nowrap;">☑ 과거 이력 있음</button>` : '';
-  return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;font-size:${fs};color:#444;"><span>${last}</span>${histBtn}${ack}</div>`;
+  const ack = (!r.hasLast && !it.builtin && it.basis!=='d') ? `<button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="font-size:${big?'14px':'11.5px'};font-weight:700;padding:${big?'5px 10px':'1px 7px'};border-radius:8px;border:1.5px solid #555;background:#fff;color:#333;cursor:pointer;white-space:nowrap;">☑ 과거 이력 있음</button>` : '';
+  // 왼쪽 = 마지막 정비 글자, 오른쪽 끝 = 버튼(정비이력 / 과거 이력 있음) → 줄마다 버튼 위치가 같게
+  return `<div style="display:flex;align-items:center;gap:8px;width:100%;font-size:${fs};color:#444;${big? 'flex-wrap:wrap;' : ''}"><span style="flex:1;min-width:0;">${last}</span><span style="margin-left:auto;display:flex;gap:4px;flex-shrink:0;">${histBtn}${ack}</span></div>`;
 }
 // 엔진오일: 출고시 누적 · 나간 일수 · 현재 추정 누적 (입고면 현재 누적)
 function maOilInfoHtml(g, big){
@@ -6742,7 +6743,7 @@ function renderAlertsTab(){
       const listHtml = open? `
         <div style="margin-top:10px;font-weight:800;font-size:14px;">${escR(open.it.name)} <span class="cnt">${open.rows.length}대</span> <button type="button" class="btn sm" onclick="maAlertOpen=null;renderContent()">접기</button></div>
         <div class="table-wrap" style="margin-top:4px;"><table>
-          <thead><tr><th style="width:70px;">번호</th><th style="width:200px;">모델</th><th>위치</th><th style="width:130px;">상태</th><th style="width:260px;">마지막 정비</th></tr></thead>
+          <thead><tr><th style="width:70px;">번호</th><th style="width:200px;">모델</th><th>위치</th><th style="width:120px;">상태</th><th style="width:330px;">마지막 정비</th></tr></thead>
           <tbody>${open.rows.map(({g,r})=>`<tr>
             <td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td>
             <td style="white-space:nowrap;font-size:12.5px;">${escR(g.model||'')}</td>
@@ -18538,7 +18539,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15m';
+const APP_BUILD = '2026-12-15n';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
