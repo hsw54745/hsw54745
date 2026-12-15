@@ -6540,7 +6540,18 @@ function maPillHtml(it, r, big){
   return `<span style="display:inline-block;white-space:nowrap;font-size:${big?'14px':'11.5px'};font-weight:800;color:${c};background:${bg};border:1.5px solid ${c};border-radius:${big?'8px':'6px'};padding:${big?'3px 8px':'1px 6px'};margin:2px 3px 2px 0;">${escR(it.name)} ${maRemText(it, r)}</span>`;
 }
 function maWhereText(g){
-  if(g.status==='out' && g.rental) return [g.rental.customer, g.rental.site||g.rental.address].filter(Boolean).join(' · ') || '출고중';
+  if(g.status==='out' && g.rental){
+    // 현장명 칸에 업체명이 그대로 들어간 건이 많아서(현장명 비우면 업체명으로 채움) 업체명 · 주소로 보여주고, 겹치는 건 한 번만
+    const rt = g.rental;
+    const parts = [];
+    [rt.customer, rt.address, rt.site].forEach(v=>{
+      const t = String(v||'').replace(/\s*\([^)]*\)\s*/g,' ').trim(); if(!t) return; // (담당자, 연락처)는 빼고
+      const k = t.replace(/\s+/g,'');
+      if(parts.some(p=>{ const pk = p.replace(/\s+/g,''); return pk.includes(k) || k.includes(pk); })) return;
+      parts.push(t);
+    });
+    return parts.slice(0,2).join(' · ') || '출고중';
+  }
   return '입고';
 }
 // ---------- 사무실 [🔔 정비알림] 탭 ----------
@@ -18344,7 +18355,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15b';
+const APP_BUILD = '2026-12-15c';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
