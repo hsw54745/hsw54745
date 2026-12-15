@@ -819,8 +819,8 @@ function renderQuickModeUI(){
       <button type="button" onclick="renderQuickModeOutList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#5B7FA6;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">🚚 출고중 발전기 리스트 보기</button>
       <button type="button" onclick="renderQuickModeSoonInList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#B2782C;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">📅 입고 예정 리스트 보기</button>
       <button type="button" onclick="renderQmReservationList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#8A6D00;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:20px;">⏳ 출고대기 리스트 보기</button>
-      <button type="button" onclick="renderQmMaintList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#00796B;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:20px;">🔧 정비관리 (출장용)</button>
-      <button type="button" onclick="renderQuickModeTextChoice()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#2C4A66;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">📝 문자 등록하기 (출고/철수)</button>
+      <button type="button" onclick="renderQuickModeTextChoice()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#2C4A66;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:20px;">📝 문자 등록하기 (출고/철수)</button>
+      <button type="button" onclick="renderQmMaintList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#00796B;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">🔧 정비관리 (출장용)</button>
       <button type="button" onclick="renderQmAlertList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#C62828;color:#fff;border:none;border-radius:14px;cursor:pointer;">🔔 정비알림<span id="qm-alert-cnt"></span></button>
       <div id="qm-install-status" style="margin-top:10px;"></div>
     </div>
@@ -18598,7 +18598,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15x';
+const APP_BUILD = '2026-12-15y';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
