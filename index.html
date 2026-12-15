@@ -6653,8 +6653,9 @@ async function maAck(genId, itemId){
   const base = Math.floor((cur + (it.warn||0))/it.cycle)*it.cycle;
   const next = base + it.cycle;
   const warnAt = next - (it.warn||0);
-  const curTxt = g.status==='out' ? `예상시간 ${cur.toLocaleString()}h` : `현재 누적 ${cur.toLocaleString()}h`;
-  if(!confirm(`${g.id} · ${it.name}\n\n기록은 없지만 예전에 한 적이 있다고 체크할까요?\n\n· 지금: ${curTxt}\n· ${base.toLocaleString()}h 때 한 것으로 보고 지금 알림은 꺼집니다\n· 다음 교체: 누적 ${next.toLocaleString()}h\n· 다시 알림: 누적 ${warnAt.toLocaleString()}h부터 (${(it.warn||0)}h 전 미리 알림)\n\n나중에 정확한 날짜를 알면 정비관리에서 정비 등록하면 그 기록이 우선합니다.`)) return;
+  const N = v=> Number(v).toLocaleString();
+  const curLabel = g.status==='out' ? '현재 누적(예상)' : '현재 누적';
+  if(!confirm(`${g.id} · ${it.name}  (주기 ${N(it.cycle)}h)\n\n${curLabel}: ${N(cur)}h\n\n"과거 이력 있음"으로 체크하면\n· ${N(base)}h 때 한 것으로 봅니다 (${N(it.cycle)}h 단위)\n· 다음 ${it.name}: ${N(next)}h → 지금부터 ${N(next-cur)}h 뒤\n· 알림은 ${N(warnAt)}h부터 다시 뜹니다 (${N(it.warn||0)}h 전 미리 알림)\n\n나중에 정확한 날짜를 알면 정비관리에서 정비 등록하면 그 기록이 우선합니다.`)) return;
   DB.maintAlerts.acks = DB.maintAlerts.acks || {};
   DB.maintAlerts.acks[genId] = DB.maintAlerts.acks[genId] || {};
   DB.maintAlerts.acks[genId][itemId] = {hours: cur, base, date: todayStr(), by: DB.currentUserName||''};
@@ -18537,7 +18538,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15k';
+const APP_BUILD = '2026-12-15l';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
