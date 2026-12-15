@@ -832,6 +832,7 @@ function renderQuickModeUI(){
   }
   // 철수요청 확인 버튼은 퀵메뉴에서 뺐습니다(쓰지 않음). 개수 배지도 더 이상 불러오지 않습니다.
   qmRefreshAlertCount();
+  setTimeout(maTripCheckArrival, 800);
 }
 async function qmRefreshReturnCountBadge(){
   try{
@@ -6629,7 +6630,9 @@ function maQuickBtnGrid(g, it, r){
     (navHtml.match(/<a\b[\s\S]*?<\/a>/g) || []).forEach(a=>{
       const naver = /네이버/.test(a);
       const color = naver ? 'background:#03C75A;color:#fff;border:2px solid #03C75A;' : (/내비/.test(a) ? 'background:#1E1E1E;color:#FEE500;border:2px solid #1E1E1E;' : 'background:#FEE500;color:#3C1E1E;border:2px solid #E6CF00;');
-      btns.push(a.replace(/style="[^"]*"/, `style="${st}${color}"`));
+      // 누르면 바로 내비 대신 → 출장 출발 안내(점검사항·음성) 창을 먼저 띄우고 거기서 출발
+      const label = (a.match(/>([^<]*)<\/a>$/)||[])[1] || '길찾기';
+      btns.push(`<button type="button" onclick="event.stopPropagation();maTripStart('${g.id}')" style="${st}${color}">${label.trim()}</button>`);
     });
   }
   // 자리 고정: 왼쪽 = 정비이력, 오른쪽 = 임대정보 / 과거 이력 있음 (없는 버튼 자리는 비워둠 → 다른 버튼이 안 움직임)
@@ -6643,6 +6646,117 @@ function maQuickBtnGrid(g, it, r){
   if(!btns.length) return '';
   return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">${btns.join('')}</div>`;
 }
+
+// ===================== 🚐 출장 출발 · 도착 안내 (퀵메뉴) =====================
+// 정비알림 카드에서 네이버/카카오를 누르면 → 그 현장 점검사항을 먼저 보여주고 음성으로 안내 → 내비 출발.
+// 도착해서 앱을 다시 열면 → 지금 위치가 그 현장 근처면 도착 안내 카드 + 음성.
+const MA_TRIP_KEY = 'maTripDest';
+function maSiteGens(g){
+  const k = String((g.rental&&(g.rental.address||g.rental.site))||'').replace(/\s+/g,'');
+  if(!k) return [g];
+  return activeGens().filter(x=>x && x.status==='out' && x.rental && String(x.rental.address||x.rental.site||'').replace(/\s+/g,'')===k);
+}
+function maSiteName(g){ return String((g.rental&&g.rental.customer)||'').replace(/\s*\([^)]*\)\s*/g,' ').trim() || '현장'; }
+// 부드러운 안내 멘트 (출발 / 도착)
+function maTripSpeech(gens, phase){
+  const site = maSiteName(gens[0]);
+  const parts = [ phase==='arrive' ? `${site} 현장에 도착하셨네요.` : `${site} 현장으로 출발합니다.` ];
+  let any = false;
+  gens.forEach(g=>{
+    const al = maGenAlerts(g, true); // 출장에서 할 것만 (공장 작업 제외)
+    const name = `${speakGenId(g.id)}번 발전기`;
+    if(!al.length) return;
+    any = true;
+    const bits = al.map(({it,r})=>{
+      if(it.builtin){
+        const o = genEngineOil(g);
+        const t = r.rem<=0 ? `엔진오일 교체 시기가 ${Math.abs(r.rem)}시간 지났어요` : `엔진오일 교체까지 ${r.rem}시간 남았어요`;
+        return t + (o? `. 오일 ${o.liters}리터 ${phase==='arrive'?'준비해':'챙겨'} 주세요` : '');
+      }
+      if(it.basis==='d') return r.rem<=0 ? `${it.name} 날짜가 ${r.rem===0?'오늘이에요':Math.abs(r.rem)+'일 지났어요'}` : `${it.name}까지 ${r.rem}일 남았어요`;
+      return r.rem<=0 ? `${it.name} 시기가 ${Math.abs(r.rem)}시간 지났어요` : `${it.name}까지 ${r.rem}시간 남았어요`;
+    });
+    parts.push(`${name}, ${bits.join('. ')}.`);
+  });
+  if(!any) parts.push(gens.length>1 ? `발전기 ${koNativeCount(gens.length)} 대 모두 지금 따로 챙길 정비는 없어요.` : `${speakGenId(gens[0].id)}번 발전기는 지금 따로 챙길 정비는 없어요.`);
+  if(phase==='arrive'){ const d = gens[0].rental && gens[0].rental.outDate ? daysSinceDate(gens[0].rental.outDate)+1 : null; if(d) parts.push(`출고한 지 ${d}일째예요.`); parts.push('수고하세요.'); }
+  else parts.push('조심히 다녀오세요.');
+  return parts.join(' ');
+}
+function maTripSheet(gens, phase){
+  const site = maSiteName(gens[0]);
+  const g0 = gens[0];
+  const rows = gens.map(g=>{
+    const al = maGenAlerts(g, true);
+    const o = genEngineOil(g);
+    return `<div style="border-top:1px solid #eee;padding:8px 0;">
+      <div style="display:flex;align-items:center;gap:8px;"><b style="font-size:19px;color:#2C4A66;">${escR(g.id)}</b><span style="font-size:13.5px;color:#666;">${escR(g.model||'')}</span></div>
+      <div style="margin-top:4px;">${al.length? al.map(x=>maPillHtml(x.it,x.r,true)).join('') : '<span style="font-size:14px;color:#2E7D32;font-weight:700;">따로 챙길 정비 없음</span>'}</div>
+      ${o? `<div style="font-size:14px;color:#2C4A66;margin-top:3px;">🛢 엔진오일 ${o.liters}L${o.spec? ' ('+escR(o.spec)+')':''}</div>` : ''}
+    </div>`;
+  }).join('');
+  const navHtml = siteNavLinksHtml(g0, true) || addrMapLinksHtml(g0.rental.address||g0.rental.site, {big:true});
+  const st = 'display:flex;align-items:center;justify-content:center;height:50px;font-size:16px;font-weight:800;border-radius:10px;text-decoration:none;box-sizing:border-box;';
+  const navBtns = phase==='depart' ? (navHtml.match(/<a\b[\s\S]*?<\/a>/g)||[]).map(a=>a.replace(/style="[^"]*"/, `style="${st}${/네이버/.test(a)? 'background:#03C75A;color:#fff;' : (/내비/.test(a)? 'background:#1E1E1E;color:#FEE500;' : 'background:#FEE500;color:#3C1E1E;')}"`).replace(/>([^<]*)<\/a>$/, (m,t)=>`>${t.trim()} 출발</a>`)).join('') : '';
+  const old = document.getElementById('ma-hist-ov'); if(old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'ma-hist-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.onclick = e=>{ if(e.target===ov) ov.remove(); };
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:90vh;overflow:auto;padding:16px;">
+    <div style="font-size:20px;font-weight:900;color:${phase==='arrive'?'#2E7D32':'#1565C0'};">${phase==='arrive'? '📍 현장 도착' : '🚐 출장 출발'} · ${escR(site)}</div>
+    <div style="font-size:14px;color:#666;margin:2px 0 6px;">${escR((g0.rental&&(g0.rental.address||g0.rental.site))||'')}</div>
+    ${rows}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">
+      ${navBtns}
+      <button type="button" onclick="speakText(maTripSpeech(maTripGensNow(), '${phase}'))" style="${st}background:#E8F0FB;color:#1565C0;border:2px solid #1565C0;cursor:pointer;">🔊 다시 듣기</button>
+      <button type="button" onclick="${phase==='arrive'? 'maTripDone();' : ''}document.getElementById('ma-hist-ov').remove()" style="${st}background:#fff;color:#333;border:2px solid #999;cursor:pointer;">${phase==='arrive'? '확인' : '닫기'}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+}
+let _maTripGens = [];
+function maTripGensNow(){ return _maTripGens; }
+// 출발: 정비알림 카드의 네이버/카카오 → 점검사항 + 음성 → 출발 버튼
+function maTripStart(genId){
+  const g = (DB.gens||[]).find(x=>x && x.id===genId); if(!g || !g.rental) return;
+  const gens = maSiteGens(g);
+  _maTripGens = gens;
+  const loc = g.rental.siteLoc;
+  const c = (loc && loc.lat) ? [Number(loc.lat), Number(loc.lng)] : routeCoordOf(g.rental.address||g.rental.site||'');
+  try{ localStorage.setItem(MA_TRIP_KEY, JSON.stringify({genIds: gens.map(x=>x.id), lat: c? c[0]:null, lng: c? c[1]:null, gps: !!(loc && loc.lat), at: Date.now()})); }catch(e){}
+  maTripSheet(gens, 'depart');
+  speakText(maTripSpeech(gens, 'depart'));
+}
+function maTripDone(){ try{ localStorage.removeItem(MA_TRIP_KEY); }catch(e){} }
+function maDistKm(a, b){
+  const R = 6371, r = x=>x*Math.PI/180;
+  const dLat = r(b[0]-a[0]), dLng = r(b[1]-a[1]);
+  const h = Math.sin(dLat/2)**2 + Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+// 도착: 앱을 다시 열었을 때 (출발 후 12시간 안) 현장 근처면 도착 안내
+let _maTripChecking = false;
+async function maTripCheckArrival(){
+  if(_maTripChecking || !isQuickMode() || document.visibilityState!=='visible') return;
+  let d = null; try{ d = JSON.parse(localStorage.getItem(MA_TRIP_KEY)||'null'); }catch(e){}
+  if(!d || !d.genIds || !d.lat || Date.now()-d.at > 12*3600*1000) return;
+  if(!navigator.geolocation) return;
+  _maTripChecking = true;
+  try{
+    if(!DB.gens || !DB.gens.length) await qmLoadMaintData();
+    const pos = await new Promise((res, rej)=>navigator.geolocation.getCurrentPosition(res, rej, {enableHighAccuracy:true, timeout:12000, maximumAge:60000}));
+    const km = maDistKm([pos.coords.latitude, pos.coords.longitude], [d.lat, d.lng]);
+    if(km > (d.gps ? 1.5 : 8)) return; // 아직 도착 전
+    const gens = d.genIds.map(id=>(DB.gens||[]).find(x=>x && x.id===id)).filter(g=>g && g.status==='out' && g.rental);
+    if(!gens.length){ maTripDone(); return; }
+    _maTripGens = gens;
+    maTripSheet(gens, 'arrive');
+    speakText(maTripSpeech(gens, 'arrive')); // 막히면 카드의 "🔊 다시 듣기"로
+  }catch(e){ /* 위치 권한 없음 등 → 조용히 */ }
+  finally{ _maTripChecking = false; }
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') setTimeout(maTripCheckArrival, 600); });
 // 임대정보 팝업: 거래처·담당자·전화(누르면 전화)·연락처 저장·주소·현장·출고일·전압·연료·부자재·비고
 function maOpenRentalInfo(genId){
   const g = (DB.gens||[]).find(x=>x && x.id===genId); if(!g || !g.rental) return;
@@ -9695,6 +9809,7 @@ function renderManualTab(){
       ['알림 설정 · 항목', '팬벨트교환·냉각계통 교환(부동액·워터펌프·텐셔너·서모스탯을 같이 작업하므로 한 항목)·탱크청소·수분체크·출장점검 등 항목마다 기준(시간 h / 날짜 일), 주기, 미리 알림, 완료 기록(정비 유형), 대상 모델을 정합니다. 주기를 비우면 그 항목은 쓰지 않습니다. "+ 항목 추가"로 새 항목을 만들 수 있고 ✕로 뺄 수 있습니다(💾 저장을 눌러야 반영). 새로 만든 항목은 정비 등록의 "교체·점검" 버튼에도 같은 이름으로 생깁니다. 같은 항목을 모델마다 주기를 다르게 하려면 "⧉ 복사"로 줄을 복사해 이름(예: 출장점검(0846))·주기·대상 모델만 바꾸면 됩니다 — 완료 기록(예: 순회점검)은 그대로 따라가서, 순회점검을 등록하면 둘 다 다시 셉니다.'],
       ['계산 방법', '시간(h) 기준은 누적시간으로 셉니다. 정비 등록에서 "완료 기록" 유형을 등록하면 그때 누적시간부터 다시 세고, 기록이 없으면 누적 0h부터 셉니다(예: 부동액 10,000h → 누적 10,000h 넘은 발전기는 바로 알림). 출고중 발전기는 하루평균 사용시간으로 추정한 누적시간을 씁니다. 날짜(일) 기준은 출고중 발전기만, 출고일(현장이동이면 처음 출고일)부터 세고 순회점검 등 완료 기록을 등록하면 그날부터 다시 셉니다(예: 2366 엔진 출장점검 21일).'],
       ['도·시별 묶기', '엔진오일·출장점검처럼 출장 가서 하는 항목은 카드를 펼치면 위에 도(권역) 버튼(전체 / 경기남부 3 / 충청도 1 / 입고 2 …)이 나오고, 목록은 도 → 시 순서로 "📍 경기남부 · 화성 2대" 제목 아래 묶여 나옵니다. 도 버튼을 누르면 그 도만 보입니다. 공장 작업 항목은 묶지 않습니다.'],
+      ['🚐 출장 출발 · 도착 안내 (폰)', '퀵메뉴 정비알림 카드에서 네이버/카카오 버튼을 누르면 바로 내비로 가지 않고, 그 현장 발전기들의 점검사항(초과·남은 시간, 엔진오일양)을 보여주며 음성으로 "○○ 현장으로 출발합니다. S9번 발전기, 엔진오일 교체 시기가 38시간 지났어요. 오일 11리터 챙겨 주세요. 조심히 다녀오세요."라고 안내합니다. 창의 "네이버지도 출발 / 카카오내비 출발"을 누르면 내비가 켜집니다. 출발 후 12시간 안에 앱을 다시 열었을 때 지금 위치가 그 현장 근처(현장 GPS 저장된 곳 1.5km, 주소만 있으면 시·군 기준 8km)면 "현장 도착" 창과 함께 "○○ 현장에 도착하셨네요 … 출고한 지 76일째예요. 수고하세요."라고 알려줍니다. 공장 작업 항목은 말하지 않습니다. 음성이 안 나오면 "🔊 다시 듣기"를 누르세요. 위치 권한을 허용해야 도착을 알 수 있습니다.'],
       ['🏭 공장 작업 항목', '수분체크·냉각계통 교환(부동액·워터펌프·텐셔너·서모스탯)·탱크청소처럼 출장 가서 못 하는 작업은 알림 설정의 "🏭 공장 작업"에 체크되어 있습니다(미리 알림 기본 100h 전). 이 항목들은 정비지도에서 빠지고, 알림 목록에서는 "🏭 공장 작업" 표시와 함께 지금 입고되어 있는 발전기가 "입고 중 · 지금 작업 가능"(초록)으로 맨 위에 나옵니다. 출고중인 발전기는 "입고되면"으로 표시되어 들어올 때 미리 준비할 수 있습니다. 체크를 바꾸면 다른 항목도 공장 작업으로 돌릴 수 있습니다.'],
       ['정비지도 색', '출고중 지도의 동그라미가 정비 초과면 빨강, 곧 도래면 주황으로 바뀌고 동그라미 밑에 해야 할 항목 이름(오일·점검 등, 공장 작업 항목은 제외)이 붙습니다. 한 달 안에 다녀온 곳은 초록, 출장 순서는 검정 테두리 + 큰 숫자입니다.'],
       ['퀵메뉴 🔔 정비알림', '폰 퀵메뉴 첫 화면 버튼(예전 "부자재만 출고/회수" 자리)입니다. 괄호 숫자가 알림 걸린 발전기 대수이고, 누르면 정비 종류별 카드가 나오고, 카드를 누르면 해당 발전기 목록이 펼쳐집니다. 부자재만 출고는 사무실 [출고중] 화면의 "📦 부자재만 출고" 버튼으로 합니다.']
@@ -18720,7 +18835,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16e';
+const APP_BUILD = '2026-12-16f';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
