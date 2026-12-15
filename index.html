@@ -6950,14 +6950,18 @@ function maRegionList(grp){
   });
   return out;
 }
-// 사무실: 입고 → 구형 → 도·시 순으로 묶음 제목 (버튼 없이)
+// 사무실: 입고 → 도·시 순으로 묶음 제목 (버튼 없이, 구형도 지역에 같이)
 function maOfficeGroupKey(g){
   if(!(g.status==='out' && g.rental)) return {ord:0, head:'입고', sub:''};
   const reg = maRegionOf(g), city = maCityOf(g);
   const place = reg===city ? reg : `${reg} · ${city}`;
   const ri = ROUTE_GROUP_ORDER.indexOf(reg);
-  if(/구형/.test(g.model||'')) return {ord:1, head:`구형 · ${place}`, sub:place, ri: ri<0?98:ri};
   return {ord:2, head:place, sub:place, ri: ri<0?98:ri};
+}
+function maCityPill(g){
+  if(!(g.status==='out' && g.rental)) return '<span style="display:inline-block;font-size:11.5px;font-weight:800;color:#2E7D32;background:#E8F5E9;border:1px solid #A5D6A7;border-radius:6px;padding:0 6px;margin-right:4px;">입고</span>';
+  const c = maCityOf(g);
+  return `<span style="display:inline-block;font-size:11.5px;font-weight:800;color:#fff;background:#5B7FA6;border-radius:6px;padding:0 6px;margin-right:4px;">${escR(c)}</span>`;
 }
 function maOfficeGrouped(rows){ // rows: [{g, ...}] → [{header,n}|row]
   const list = rows.map((x,i)=>Object.assign({k: maOfficeGroupKey(x.g), i}, x));
@@ -7072,7 +7076,7 @@ function renderAlertsTab(){
           <tbody>${maOfficeGrouped(open.rows).map(x=> x.header ? `<tr><td colspan="5" style="background:${x.header==='입고'?'#E8F5E9':(/^구형/.test(x.header)?'#EFEBE9':'#EEF3F8')};color:#2C4A66;font-weight:800;font-size:12.5px;padding:5px 10px;">${x.header==='입고'?'🏭':(/^구형/.test(x.header)?'🔧':'📍')} ${escR(x.header)} <span class="muted" style="font-weight:600;">${x.n}대</span></td></tr>` : (({g,r})=>`<tr>
             <td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td>
             <td style="white-space:nowrap;font-size:12.5px;">${escR(g.model||'')}</td>
-            <td class="wrap-ok" style="font-size:12px;">${escR(maWhereText(g))}${open.it.factory? `<div>${maFactoryBadge(open.it, g)}</div>` : ''}${open.it.builtin? `<div>${maOilInfoHtml(g)}</div>` : ''}${open.it.factory? '' : maNavHtml(g)}</td>
+            <td class="wrap-ok" style="font-size:12px;">${g.status==='out'? maCityPill(g) : ''}${escR(maWhereText(g))}${open.it.factory? `<div>${maFactoryBadge(open.it, g)}</div>` : ''}${open.it.builtin? `<div>${maOilInfoHtml(g)}</div>` : ''}${open.it.factory? '' : maNavHtml(g)}</td>
             <td>${maPillHtml(open.it, r, false, true)}</td>
             <td>${maLastHtml(open.it, r, g)}</td>
           </tr>`)(x)).join('')}</tbody></table></div>` : '<div class="muted" style="font-size:12px;margin-top:6px;">카드를 누르면 해당 발전기 목록이 나옵니다.</div>';
@@ -7083,8 +7087,8 @@ function renderAlertsTab(){
     <details open style="margin-top:16px;">
       <summary style="cursor:pointer;font-weight:800;font-size:14px;">📋 전체 발전기 정비 한눈에 보기 (${gensAll.length}대)</summary>
       <div class="table-wrap" style="margin-top:6px;"><table>
-        <thead><tr><th>번호</th><th>모델</th><th>위치</th>${items.map(it=>`<th style="white-space:nowrap;" title="${escR(it.desc||'')}">${escR(it.name)}<div style="font-size:10px;font-weight:400;color:#888;">${it.builtin? '정비주기' : (it.basis==='d'? it.cycle+'일마다' : it.cycle.toLocaleString()+'h마다')}</div></th>`).join('')}</tr></thead>
-        <tbody>${gensAll.map(g=>`<tr><td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td><td style="white-space:nowrap;font-size:12px;">${escR(g.model||'')}</td><td style="font-size:11.5px;max-width:180px;" class="wrap-ok">${escR(maWhereText(g))}</td>${items.map(it=>cell(it,g)).join('')}</tr>`).join('')}</tbody>
+        <thead><tr><th>번호</th><th>모델</th><th>지역</th><th>위치</th>${items.map(it=>`<th style="white-space:nowrap;" title="${escR(it.desc||'')}">${escR(it.name)}<div style="font-size:10px;font-weight:400;color:#888;">${it.builtin? '정비주기' : (it.basis==='d'? it.cycle+'일마다' : it.cycle.toLocaleString()+'h마다')}</div></th>`).join('')}</tr></thead>
+        <tbody>${maOfficeGrouped(gensAll.map(g=>({g}))).map(x=> x.header ? `<tr><td colspan="${4+items.length}" style="background:${x.header==='입고'?'#E8F5E9':'#EEF3F8'};color:#2C4A66;font-weight:800;font-size:12.5px;padding:5px 10px;">${x.header==='입고'?'🏭':'📍'} ${escR(x.header)} <span class="muted" style="font-weight:600;">${x.n}대</span></td></tr>` : (g=>`<tr><td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td><td style="white-space:nowrap;font-size:12px;">${escR(g.model||'')}</td><td style="white-space:nowrap;">${maCityPill(g)}</td><td style="font-size:11.5px;max-width:180px;" class="wrap-ok">${escR(maWhereText(g))}</td>${items.map(it=>cell(it,g)).join('')}</tr>`)(x.g)).join('')}</tbody>
       </table></div>
       <div class="muted" style="font-size:11px;margin-top:4px;">"-" = 대상 아님(모델 제외·입고중인 날짜 항목) · "누적없음" = 누적시간 확인불가 발전기(계기 달면 자동 계산)</div>
     </details>
@@ -18935,7 +18939,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16l';
+const APP_BUILD = '2026-12-16m';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
