@@ -5755,11 +5755,11 @@ function lastTankCleanDate(gid){
 }
 // ---------- 정비 유형 (여러 개 선택 가능) ----------
 // 예전 기록은 type 하나만, 새 기록은 types 배열(여러 개) + type(대표 유형, 호환용)으로 저장합니다.
-const MAINT_TYPE_ORDER = ['정기정비','배터리교체','부동액교체','탱크청소','수분체크','팬벨트교환','텐셔너교환','워터펌프교환','고장수리','긴급순회점검','정기순회점검','유지보수','일반점검','전압변경'];
+const MAINT_TYPE_ORDER = ['정기정비','배터리교체','부동액교체','냉각계통교환','탱크청소','수분체크','팬벨트교환','텐셔너교환','워터펌프교환','고장수리','긴급순회점검','정기순회점검','유지보수','일반점검','전압변경'];
 // 정비 유형 (2026-12 개편): 위 5개는 누르면 끝(내용 자동), 아래 5개는 내용·사진을 적는 유형
-const MAINT_SIMPLE_TYPES = {'정기정비':'엔진오일교체','배터리교체':'배터리교체','부동액교체':'부동액교체','탱크청소':'연료통청소','수분체크':'수분체크','팬벨트교환':'팬벨트교환','텐셔너교환':'텐셔너교환','워터펌프교환':'워터펌프교환'};
+const MAINT_SIMPLE_TYPES = {'정기정비':'엔진오일교체','배터리교체':'배터리교체','부동액교체':'부동액교체','탱크청소':'연료통청소','수분체크':'수분체크','냉각계통교환':'냉각계통 교환(부동액·워터펌프·텐셔너·서모스탯)','팬벨트교환':'팬벨트교환'}; // 텐셔너·워터펌프는 냉각계통 교환으로 묶음 (예전 기록은 그대로 표시)
 const MAINT_NOTE_TYPES = ['일반점검','유지보수','정기순회점검','긴급순회점검','고장수리'];
-const MAINT_TYPE_LABEL = {'팬벨트교환':'팬벨트교환','텐셔너교환':'텐셔너교환','워터펌프교환':'워터펌프교환','정기정비':'엔진오일교체','배터리교체':'배터리교체','부동액교체':'부동액교체','탱크청소':'탱크청소','수분체크':'수분체크','일반점검':'일반점검','유지보수':'유지보수','정기순회점검':'정기순회','긴급순회점검':'긴급순회','고장수리':'고장·긴급수리'};
+const MAINT_TYPE_LABEL = {'냉각계통교환':'냉각계통 교환','팬벨트교환':'팬벨트교환','텐셔너교환':'텐셔너교환','워터펌프교환':'워터펌프교환','정기정비':'엔진오일교체','배터리교체':'배터리교체','부동액교체':'부동액교체','탱크청소':'탱크청소','수분체크':'수분체크','일반점검':'일반점검','유지보수':'유지보수','정기순회점검':'정기순회','긴급순회점검':'긴급순회','고장수리':'고장·긴급수리'};
 function maintDerivedItems(types){ return (types||[]).filter(t=>MAINT_SIMPLE_TYPES[t]).map(t=>MAINT_SIMPLE_TYPES[t]); }
 function maintNeedsNote(types){ return (types||[]).some(t=>MAINT_NOTE_TYPES.includes(t)); }
 function maintTypesOf(m){
@@ -5780,6 +5780,7 @@ function maintTypePillHtml(t){
   if(t==='부동액교체') return '<span class="pill" style="background:#E3F2FD;color:#1565C0;border-color:#1565C0;">부동액교체</span>';
   if(t==='탱크청소') return '<span class="pill" style="background:#EFEBE9;color:#5D4037;border-color:#8D6E63;">탱크청소</span>';
   if(t==='수분체크') return '<span class="pill" style="background:#E0F7FA;color:#00838F;border-color:#00838F;">수분체크</span>';
+  if(t==='냉각계통교환') return '<span class="pill" style="background:#E3F2FD;color:#0D47A1;border-color:#1565C0;">냉각계통 교환</span>';
   if(t==='팬벨트교환' || t==='텐셔너교환' || t==='워터펌프교환') return `<span class="pill" style="background:#F3E5F5;color:#6A1B9A;border-color:#8E24AA;">${t}</span>`;
   if(t && t!=='정기정비') return `<span class="pill" style="background:#F3E5F5;color:#6A1B9A;border-color:#8E24AA;">${escR(t)}</span>`;
   return '<span class="pill gray">엔진오일교체</span>';
@@ -6406,7 +6407,9 @@ function renderMaintTab(){
 // 정비 등록에서 해당 유형(예: 부동액교체)을 등록하면 그 시점부터 다시 셉니다. 기록이 없으면 누적시간 0h부터 계산합니다.
 // 엔진오일은 기존 정비 주기(발전기별, 정비관리 탭)와 "정비 임박 기준(h)"을 그대로 씁니다.
 const MAINT_ALERTS_KEY = 'gen-maint-alerts-v1';
-const MA_FACTORY_IDS = ['tens','wpump','coolant','tank','water'];
+const MA_FACTORY_IDS = ['cooling','tens','wpump','coolant','tank','water'];
+// 냉각계통 교환 = 부동액·워터펌프·텐셔너·서모스탯 같이 작업. 예전 따로 등록한 기록도 완료로 인정
+const MA_COOLING_RESET = ['냉각계통교환','부동액교체','워터펌프교환','텐셔너교환'];
 let maAlertsDraft = null;   // 알림 설정 표에서 고치는 중인 값 (저장 누르기 전)
 let maAlertsFilter = 'all'; // 알림 목록 필터: all / over / soon
 let maAlertOpen = null;     // 펼친 알림 카드(항목 id)
@@ -6414,9 +6417,7 @@ function defaultMaintAlerts(){
   const m2366 = [...new Set((DB.gens||[]).map(g=>g && g.model).filter(m=>m && /2366/.test(m)))];
   return {items:[
     {id:'belt',    name:'팬벨트교환',   short:'벨트',   basis:'h', cycle:0,     warn:50, models:[], reset:['팬벨트교환']},
-    {id:'tens',    name:'텐셔너교환',   short:'텐셔너', basis:'h', cycle:10000, warn:100, factory:true, models:[], reset:['텐셔너교환']},
-    {id:'wpump',   name:'워터펌프교환', short:'워터펌프', basis:'h', cycle:10000, warn:100, factory:true, models:[], reset:['워터펌프교환']},
-    {id:'coolant', name:'부동액교환',   short:'부동액', basis:'h', cycle:10000, warn:100, factory:true, models:[], reset:['부동액교체']},
+    {id:'cooling', name:'냉각계통 교환', desc:'부동액·워터펌프·텐셔너·서모스탯', short:'냉각', basis:'h', cycle:10000, warn:100, factory:true, models:[], reset:MA_COOLING_RESET},
     {id:'tank',    name:'탱크청소',     short:'탱크',   basis:'h', cycle:0,     warn:100, factory:true, models:[], reset:['탱크청소']},
     {id:'water',   name:'수분체크',     short:'수분',   basis:'h', cycle:0,     warn:100, factory:true, models:[], reset:['수분체크']},
     {id:'patrol',  name:'출장점검',     short:'점검',   basis:'d', cycle:21,    warn:3,  models:m2366, reset:['정기순회점검','긴급순회점검']}
@@ -6424,10 +6425,11 @@ function defaultMaintAlerts(){
 }
 function normalizeMaintAlerts(v){
   if(!v || !Array.isArray(v.items)){ const d = defaultMaintAlerts(); d.acks = (v && v.acks) || {}; if(v && v.oilClass) d.oilClass = v.oilClass; return normalizeMaintAlerts(d); } // 기본값도 아래 정리를 거침
+  v = maMigrateCooling(v);
   return normalizeOilClass({oilClass: v.oilClass, acks: (v.acks && typeof v.acks==='object')? v.acks : {}, items: v.items.filter(Boolean).map(it=>{
     const name = String(it.name||'').trim() || '항목';
     return {
-      id: it.id || uid(), name,
+      id: it.id || uid(), name, desc: String(it.desc||'').trim(),
       short: String(it.short||'').trim() || name.replace(/(교환|교체|청소|체크)$/,'').slice(0,4) || name.slice(0,3),
       basis: it.basis==='d' ? 'd' : 'h',
       cycle: Math.max(0, Number(it.cycle)||0),
@@ -6462,6 +6464,21 @@ function oilClassCycle(g){
   const c = oilClassOf(g); if(!c) return 0;
   const oc = DB.maintAlerts && DB.maintAlerts.oilClass;
   return (oc && oc[c.key]) || 0;
+}
+// 예전 저장값의 부동액교환·워터펌프교환·텐셔너교환 3줄을 "냉각계통 교환" 1줄로 합침 (주기·미리알림은 부동액 줄 기준, 과거이력 체크도 옮김)
+function maMigrateCooling(v){
+  const old = ['coolant','wpump','tens'];
+  if(!v || !Array.isArray(v.items) || v.items.some(it=>it && it.id==='cooling') || !v.items.some(it=>it && old.includes(it.id))) return v;
+  const pick = v.items.find(it=>it && it.id==='coolant') || v.items.find(it=>it && old.includes(it.id));
+  const idx = v.items.findIndex(it=>it && old.includes(it.id));
+  const cool = {id:'cooling', name:'냉각계통 교환', desc:'부동액·워터펌프·텐셔너·서모스탯', short:'냉각', basis:'h',
+    cycle: Math.max(...v.items.filter(it=>it && old.includes(it.id)).map(it=>Number(it.cycle)||0)) || 10000,
+    warn: pick.warn, inWarn: pick.inWarn, factory: true, models: pick.models||[], reset: MA_COOLING_RESET.slice()};
+  const items = v.items.filter(it=>!(it && old.includes(it.id)));
+  items.splice(Math.max(0, idx), 0, cool);
+  const acks = JSON.parse(JSON.stringify(v.acks||{}));
+  Object.keys(acks).forEach(gid=>{ const a = acks[gid]; const hit = old.map(k=>a[k]).filter(Boolean).sort((x,y)=>(Number(y.base)||0)-(Number(x.base)||0))[0]; old.forEach(k=>delete a[k]); if(hit) a.cooling = hit; });
+  return Object.assign({}, v, {items, acks});
 }
 async function loadMaintAlerts(){
   const v = await peekStorage(MAINT_ALERTS_KEY, null);
@@ -6838,7 +6855,7 @@ function renderAlertsTab(){
       const cards = groups.map(grp=>{
         const on = open===grp, c = grp.over? '#C62828' : '#E65100', bg = grp.over? '#FDECEC' : '#FFF3E0';
         return `<button type="button" onclick="maAlertOpen=${on? 'null' : `'${grp.it.id}'`};renderContent()" style="text-align:left;cursor:pointer;min-width:150px;flex:0 1 180px;padding:10px 12px;border-radius:12px;border:2px solid ${c};background:${on? c : bg};color:${on? '#fff' : c};box-shadow:${on? '0 2px 6px rgba(0,0,0,.2)' : 'none'};">
-          <div style="font-size:14px;font-weight:900;">${escR(grp.it.name)}</div>
+          <div style="font-size:14px;font-weight:900;">${escR(grp.it.name)}</div>${grp.it.desc? `<div style="font-size:11px;font-weight:700;opacity:.85;">${escR(grp.it.desc)}</div>` : ''}
           <div style="font-size:22px;font-weight:900;line-height:1.2;">${grp.rows.length}<span style="font-size:13px;">대</span></div>
           ${grp.it.factory? `<div style="font-size:11px;font-weight:800;opacity:.95;">🏭 공장 작업${grp.inNow? ` · 입고 ${grp.inNow}대` : ''}</div>` : ''}
           <div style="font-size:11.5px;font-weight:700;opacity:.9;">${grp.over? `초과 ${grp.over}` : ''}${grp.over && grp.rows.length-grp.over? ' · ' : ''}${grp.rows.length-grp.over? `곧 도래 ${grp.rows.length-grp.over}` : ''}</div>
@@ -6863,7 +6880,7 @@ function renderAlertsTab(){
     <details open style="margin-top:16px;">
       <summary style="cursor:pointer;font-weight:800;font-size:14px;">📋 전체 발전기 정비 한눈에 보기 (${gensAll.length}대)</summary>
       <div class="table-wrap" style="margin-top:6px;"><table>
-        <thead><tr><th>번호</th><th>모델</th><th>위치</th>${items.map(it=>`<th style="white-space:nowrap;">${escR(it.name)}<div style="font-size:10px;font-weight:400;color:#888;">${it.builtin? '정비주기' : (it.basis==='d'? it.cycle+'일마다' : it.cycle.toLocaleString()+'h마다')}</div></th>`).join('')}</tr></thead>
+        <thead><tr><th>번호</th><th>모델</th><th>위치</th>${items.map(it=>`<th style="white-space:nowrap;" title="${escR(it.desc||'')}">${escR(it.name)}<div style="font-size:10px;font-weight:400;color:#888;">${it.builtin? '정비주기' : (it.basis==='d'? it.cycle+'일마다' : it.cycle.toLocaleString()+'h마다')}</div></th>`).join('')}</tr></thead>
         <tbody>${gensAll.map(g=>`<tr><td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td><td style="white-space:nowrap;font-size:12px;">${escR(g.model||'')}</td><td style="font-size:11.5px;max-width:180px;" class="wrap-ok">${escR(maWhereText(g))}</td>${items.map(it=>cell(it,g)).join('')}</tr>`).join('')}</tbody>
       </table></div>
       <div class="muted" style="font-size:11px;margin-top:4px;">"-" = 대상 아님(모델 제외·입고중인 날짜 항목) · "누적없음" = 누적시간 확인불가 발전기(계기 달면 자동 계산)</div>
@@ -6876,7 +6893,8 @@ function renderAlertsTab(){
   `;
 }
 const MA_RESET_OPTIONS = [
-  ['팬벨트교환','팬벨트교환'],['텐셔너교환','텐셔너교환'],['워터펌프교환','워터펌프교환'],['부동액교체','부동액교체'],
+  ['냉각계통교환,부동액교체,워터펌프교환,텐셔너교환','냉각계통 교환(부동액·워터펌프·텐셔너·서모스탯)'],
+  ['팬벨트교환','팬벨트교환'],['부동액교체','부동액교체'],
   ['탱크청소','탱크청소'],['수분체크','수분체크'],['배터리교체','배터리교체'],['정기순회점검,긴급순회점검','순회점검(정기·긴급)'],
   ['유지보수','유지보수'],['일반점검','일반점검'],['고장수리','고장수리']
 ];
@@ -7058,11 +7076,13 @@ function qmRenderAlertBody(){
     const c = grp.over? '#C62828' : '#E65100', bg = grp.over? '#FDECEC' : '#FFF3E0';
     return `<details data-it="${escR(grp.it.id)}"${openIds.includes(grp.it.id)?' open':''} style="background:#fff;border:2px solid ${c};border-radius:14px;margin-bottom:10px;overflow:hidden;">
       <summary style="list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:12px 14px;background:${bg};">
-        <span style="font-size:18px;font-weight:900;color:${c};flex:1;min-width:0;white-space:nowrap;">${escR(grp.it.name)}</span>
-        <span style="font-size:12.5px;font-weight:700;color:${c};white-space:nowrap;">${grp.over? `초과 ${grp.over}` : ''}${grp.over && grp.rows.length-grp.over? ' · ' : ''}${grp.rows.length-grp.over? `곧 ${grp.rows.length-grp.over}` : ''}</span>
-        <span style="font-size:22px;font-weight:900;color:${c};white-space:nowrap;">${grp.rows.length}<span style="font-size:13px;">대</span></span>
-        <span style="color:${c};font-size:14px;">▼</span>
-        ${grp.it.factory? `<span style="flex-basis:100%;font-size:13px;font-weight:700;color:#5D4037;white-space:nowrap;">🏭 공장 작업${grp.inNow? ` · <b style="color:#2E7D32;">입고 ${grp.inNow}대 지금 가능</b>` : ''}</span>` : ''}
+        <span style="font-size:18px;font-weight:900;color:${c};flex:1 1 120px;min-width:0;word-break:keep-all;overflow-wrap:anywhere;">${escR(grp.it.name)}${grp.it.desc? `<span style="display:block;font-size:12.5px;font-weight:700;color:#555;">${escR(grp.it.desc)}</span>` : ''}</span>
+        <span style="margin-left:auto;display:flex;align-items:center;gap:8px;white-space:nowrap;">
+          <span style="font-size:12.5px;font-weight:700;color:${c};">${grp.over? `초과 ${grp.over}` : ''}${grp.over && grp.rows.length-grp.over? ' · ' : ''}${grp.rows.length-grp.over? `곧 ${grp.rows.length-grp.over}` : ''}</span>
+          <span style="font-size:22px;font-weight:900;color:${c};">${grp.rows.length}<span style="font-size:13px;">대</span></span>
+          <span style="color:${c};font-size:14px;">▼</span>
+        </span>
+        ${grp.it.factory? `<span style="flex-basis:100%;font-size:13px;font-weight:700;color:#5D4037;word-break:keep-all;">🏭 공장 작업${grp.inNow? ` · <b style="color:#2E7D32;">입고 ${grp.inNow}대 지금 가능</b>` : ''}</span>` : ''}
       </summary>
       <div style="padding:2px 12px 8px;">
       ${maRegionChips(grp, true)}
@@ -9671,10 +9691,10 @@ function renderManualTab(){
       ['지난 기록 · 엔진오일 정보 · 길찾기', '"📜 정비이력 N건" 버튼을 누르면 그 발전기의 정비이력 전체(날짜·누적시간·정비자·유형·내용)가 최근 순으로 뜨고, 지금 보고 있는 항목의 기록은 노란색으로 표시됩니다. 옆에는 그 항목의 마지막 정비(날짜·누적시간)가 나옵니다. 엔진오일 묶음에는 엔진오일양(자재관리 모델별 값)과, 출고중이면 출고시 누적 · 출고일(며칠째) · 예상시간(하루평균 사용시간으로 추정한 지금 누적)이, 입고면 현재 누적시간이 함께 나옵니다. 출고중 발전기는 위치 밑에 네이버·카카오 버튼이 있어 바로 길찾기를 할 수 있습니다(현장 GPS를 저장한 곳은 바로 경로안내, 아니면 주소로 검색). 옆의 "📋 임대정보"를 누르면 거래처·담당자·연락처(누르면 전화)·주소·현장·출고일·출고시 누적·연료·부자재·비고가 뜨고, "📇 연락처 저장"으로 폰 연락처에 바로 저장할 수 있습니다.'],
       ['전체 발전기 한눈에 보기', '모든 발전기 × 모든 알림 항목을 한 표로 보여줍니다. "-"는 대상이 아닌 항목(대상 모델에서 빠졌거나, 날짜 기준 항목인데 입고 상태), "누적없음"은 누적시간 확인불가 발전기입니다(계기를 달아 누적시간이 생기면 자동 계산).'],
       ['알림 설정 · 엔진오일', '엔진오일 정비주기를 용량 등급별(소형 30·50·75kW / 중형 120·150·200kW / 중대형 250~400kW / 대형 400kW 초과)로 정합니다. 정비관리 탭의 정비주기·임박 경고도 이 값을 그대로 씁니다(정비주기 일괄변경·임박 경고 입력칸은 정비관리에서 뺐습니다). 등급 주기를 비워두면 예전에 발전기별로 정해둔 값, 그것도 없으면 400h를 씁니다. "미리 알림(h 전)"이 정비 임박 경고 기준입니다.'],
-      ['알림 설정 · 항목', '팬벨트교환·텐셔너교환·워터펌프교환·부동액교환·탱크청소·수분체크·출장점검 등 항목마다 기준(시간 h / 날짜 일), 주기, 미리 알림, 완료 기록(정비 유형), 대상 모델을 정합니다. 주기를 비우면 그 항목은 쓰지 않습니다. "+ 항목 추가"로 새 항목을 만들 수 있고 ✕로 뺄 수 있습니다(💾 저장을 눌러야 반영). 새로 만든 항목은 정비 등록의 "교체·점검" 버튼에도 같은 이름으로 생깁니다. 같은 항목을 모델마다 주기를 다르게 하려면 "⧉ 복사"로 줄을 복사해 이름(예: 출장점검(0846))·주기·대상 모델만 바꾸면 됩니다 — 완료 기록(예: 순회점검)은 그대로 따라가서, 순회점검을 등록하면 둘 다 다시 셉니다.'],
+      ['알림 설정 · 항목', '팬벨트교환·냉각계통 교환(부동액·워터펌프·텐셔너·서모스탯을 같이 작업하므로 한 항목)·탱크청소·수분체크·출장점검 등 항목마다 기준(시간 h / 날짜 일), 주기, 미리 알림, 완료 기록(정비 유형), 대상 모델을 정합니다. 주기를 비우면 그 항목은 쓰지 않습니다. "+ 항목 추가"로 새 항목을 만들 수 있고 ✕로 뺄 수 있습니다(💾 저장을 눌러야 반영). 새로 만든 항목은 정비 등록의 "교체·점검" 버튼에도 같은 이름으로 생깁니다. 같은 항목을 모델마다 주기를 다르게 하려면 "⧉ 복사"로 줄을 복사해 이름(예: 출장점검(0846))·주기·대상 모델만 바꾸면 됩니다 — 완료 기록(예: 순회점검)은 그대로 따라가서, 순회점검을 등록하면 둘 다 다시 셉니다.'],
       ['계산 방법', '시간(h) 기준은 누적시간으로 셉니다. 정비 등록에서 "완료 기록" 유형을 등록하면 그때 누적시간부터 다시 세고, 기록이 없으면 누적 0h부터 셉니다(예: 부동액 10,000h → 누적 10,000h 넘은 발전기는 바로 알림). 출고중 발전기는 하루평균 사용시간으로 추정한 누적시간을 씁니다. 날짜(일) 기준은 출고중 발전기만, 출고일(현장이동이면 처음 출고일)부터 세고 순회점검 등 완료 기록을 등록하면 그날부터 다시 셉니다(예: 2366 엔진 출장점검 21일).'],
       ['도·시별 묶기', '엔진오일·출장점검처럼 출장 가서 하는 항목은 카드를 펼치면 위에 도(권역) 버튼(전체 / 경기남부 3 / 충청도 1 / 입고 2 …)이 나오고, 목록은 도 → 시 순서로 "📍 경기남부 · 화성 2대" 제목 아래 묶여 나옵니다. 도 버튼을 누르면 그 도만 보입니다. 공장 작업 항목은 묶지 않습니다.'],
-      ['🏭 공장 작업 항목', '수분체크·텐셔너·워터펌프·부동액·탱크청소처럼 출장 가서 못 하는 작업은 알림 설정의 "🏭 공장 작업"에 체크되어 있습니다(미리 알림 기본 100h 전). 이 항목들은 정비지도에서 빠지고, 알림 목록에서는 "🏭 공장 작업" 표시와 함께 지금 입고되어 있는 발전기가 "입고 중 · 지금 작업 가능"(초록)으로 맨 위에 나옵니다. 출고중인 발전기는 "입고되면"으로 표시되어 들어올 때 미리 준비할 수 있습니다. 체크를 바꾸면 다른 항목도 공장 작업으로 돌릴 수 있습니다.'],
+      ['🏭 공장 작업 항목', '수분체크·냉각계통 교환(부동액·워터펌프·텐셔너·서모스탯)·탱크청소처럼 출장 가서 못 하는 작업은 알림 설정의 "🏭 공장 작업"에 체크되어 있습니다(미리 알림 기본 100h 전). 이 항목들은 정비지도에서 빠지고, 알림 목록에서는 "🏭 공장 작업" 표시와 함께 지금 입고되어 있는 발전기가 "입고 중 · 지금 작업 가능"(초록)으로 맨 위에 나옵니다. 출고중인 발전기는 "입고되면"으로 표시되어 들어올 때 미리 준비할 수 있습니다. 체크를 바꾸면 다른 항목도 공장 작업으로 돌릴 수 있습니다.'],
       ['정비지도 색', '출고중 지도의 동그라미가 정비 초과면 빨강, 곧 도래면 주황으로 바뀌고 동그라미 밑에 해야 할 항목 이름(오일·점검 등, 공장 작업 항목은 제외)이 붙습니다. 한 달 안에 다녀온 곳은 초록, 출장 순서는 검정 테두리 + 큰 숫자입니다.'],
       ['퀵메뉴 🔔 정비알림', '폰 퀵메뉴 첫 화면 버튼(예전 "부자재만 출고/회수" 자리)입니다. 괄호 숫자가 알림 걸린 발전기 대수이고, 누르면 정비 종류별 카드가 나오고, 카드를 누르면 해당 발전기 목록이 펼쳐집니다. 부자재만 출고는 사무실 [출고중] 화면의 "📦 부자재만 출고" 버튼으로 합니다.']
     ])}
@@ -18653,7 +18673,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16b';
+const APP_BUILD = '2026-12-16d';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
