@@ -6823,6 +6823,7 @@ async function maTripCheckArrival(){
     _maTripGens = gens;
     const saved = gens.find(x=>x.rental.siteLoc && x.rental.siteLoc.lat);
     maTripLocNote = !saved ? 'none' : (maDistKm([pos.coords.latitude, pos.coords.longitude], [Number(saved.rental.siteLoc.lat), Number(saved.rental.siteLoc.lng)]) > 0.3 ? 'off' : '');
+    maTripDone(); // 도착 안내는 한 번만 (사진 찍고 돌아와도, 창을 어떻게 닫아도 다시 안 나옴)
     maTripSheet(gens, 'arrive');
     speakText(maTripSpeech(gens, 'arrive')); // 띵동 → 1초 뒤 말함. 막히면 카드의 "🔊 다시 듣기"로
   }catch(e){ /* 위치 권한 없음 등 → 조용히 */ }
@@ -18914,7 +18915,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16i';
+const APP_BUILD = '2026-12-16j';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
