@@ -8115,7 +8115,8 @@ function renderMaintList(){
       <span class="muted" style="margin-left:6px;padding-left:10px;border-left:1px solid var(--border);font-size:12px;">정비주기·임박 기준(${DB.warnThreshold||50}h 전)은 <a href="#" onclick="event.preventDefault();maGoSettings()" style="font-weight:700;">🔔 정비알림 → 알림 설정</a>에서</span>
     </div>`;
 
-  let rows = sorted.map(g=>{
+  const rowHtml = {};
+  sorted.forEach(g=>{ rowHtml[g.id] = (g=>{
     const hasRealBaseline5 = hasMaintBaseline(g);
     const known = g.hoursKnown && (g.status==='in' || hasRealBaseline5);
     const el = g.status==='in'? elapsedHours(g): estElapsed(g);
@@ -8159,7 +8160,11 @@ function renderMaintList(){
         </label>
       </div></td>
     </tr>`;
-  }).join('');
+  })(g); });
+  // 입고 → 구형 → 도·시 묶음 제목 (정비알림과 같은 방식). 묶음 안 순서는 위에서 고른 정렬 그대로
+  const rows = maOfficeGrouped(sorted.map(g=>({g}))).map(x=> x.header
+    ? `<tr><td colspan="30" style="background:${x.header==='입고'?'#E8F5E9':(/^구형/.test(x.header)?'#EFEBE9':'#EEF3F8')};color:#2C4A66;font-weight:800;font-size:13px;padding:6px 10px;">${x.header==='입고'?'🏭':(/^구형/.test(x.header)?'🔧':'📍')} ${escR(x.header)} <span class="muted" style="font-weight:600;">${x.n}대</span></td></tr>`
+    : rowHtml[x.g.id]).join('');
   wrap.innerHTML = `
     ${capacityButtonsHtml}
     ${sortBarHtml}
@@ -18930,7 +18935,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16k';
+const APP_BUILD = '2026-12-16l';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
