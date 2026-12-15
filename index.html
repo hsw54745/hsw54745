@@ -6558,8 +6558,8 @@ function maLastHtml(it, r, g, big){
   else last = '<span style="color:#999;">기록 없음</span>';
   const ack = (!r.hasLast && !it.builtin && it.basis!=='d') ? `<button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="font-size:${big?'14px':'11.5px'};font-weight:700;padding:${big?'5px 10px':'1px 7px'};border-radius:8px;border:1.5px solid #555;background:#fff;color:#333;cursor:pointer;white-space:nowrap;">☑ 과거 이력 있음</button>` : '';
   // 왼쪽 = 마지막 정비 글자, 오른쪽 끝 = 버튼(정비이력 / 과거 이력 있음) → 줄마다 버튼 위치가 같게
-  if(big) // 폰: 글자는 한 줄 통째로, 버튼은 다음 줄 오른쪽 끝 (글자 줄바꿈 방지)
-    return `<div style="font-size:${fs};color:#444;"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${last}</div>${(histBtn||ack)? `<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:5px;">${histBtn}${ack}</div>` : ''}</div>`;
+  if(big) // 폰: 글자만 한 줄 (버튼은 아래 maQuickBtnGrid에서 같은 크기 카드로)
+    return `<div style="font-size:${fs};color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${last}</div>`;
   return `<div style="display:flex;align-items:center;gap:8px;width:100%;font-size:${fs};color:#444;"><span style="flex:1;min-width:0;">${last}</span><span style="margin-left:auto;display:flex;gap:4px;flex-shrink:0;">${histBtn}${ack}</span></div>`;
 }
 // 엔진오일: 출고시 누적 · 나간 일수 · 현재 추정 누적 (입고면 현재 누적)
@@ -6591,6 +6591,25 @@ function maNavHtml(g, big){
   const nav = siteNavLinksHtml(g, !!big) || addrMapLinksHtml(g.rental.address || g.rental.site, big? {big:true, mt:0} : {short:true, mt:0});
   const info = `<button type="button" onclick="event.stopPropagation();maOpenRentalInfo('${g.id}')" style="${big? 'padding:8px 12px;font-size:13px;' : 'padding:3px 8px;font-size:11.5px;'}font-weight:800;background:#5B7FA6;color:#fff;border:none;border-radius:8px;cursor:pointer;white-space:nowrap;">📋 임대정보</button>`;
   return `<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:${big?6:3}px;">${nav.replace(/^\s*<div style="display:flex;gap:\d+px;(margin-top:\d+px;)?flex-wrap:wrap;[^"]*">/,'<div style="display:contents;">')}${info}</div>`;
+}
+// 폰 카드 버튼: 네이버·카카오·정비이력·임대정보(·과거 이력 있음)를 같은 크기로 2칸씩 맞춰 정렬
+function maQuickBtnGrid(g, it, r){
+  const st = 'display:flex;align-items:center;justify-content:center;gap:4px;height:46px;padding:0 6px;font-size:15px;font-weight:800;border-radius:10px;text-decoration:none;box-sizing:border-box;cursor:pointer;white-space:nowrap;overflow:hidden;';
+  const btns = [];
+  if(g.status==='out' && g.rental){
+    const navHtml = siteNavLinksHtml(g, true) || addrMapLinksHtml(g.rental.address || g.rental.site, {big:true});
+    (navHtml.match(/<a\b[\s\S]*?<\/a>/g) || []).forEach(a=>{
+      const naver = /네이버/.test(a);
+      const color = naver ? 'background:#03C75A;color:#fff;border:2px solid #03C75A;' : (/내비/.test(a) ? 'background:#1E1E1E;color:#FEE500;border:2px solid #1E1E1E;' : 'background:#FEE500;color:#3C1E1E;border:2px solid #E6CF00;');
+      btns.push(a.replace(/style="[^"]*"/, `style="${st}${color}"`));
+    });
+  }
+  const cnt = (DB.maint||[]).filter(m=>m && m.genId===g.id && maintTypesOf(m).some(t=>t!=='전압변경')).length;
+  if(cnt) btns.push(`<button type="button" onclick="event.stopPropagation();maOpenHistory('${g.id}','${it.id}')" style="${st}background:#E8F0FB;color:#1565C0;border:2px solid #1565C0;">📜 정비이력 ${cnt}건</button>`);
+  if(g.status==='out' && g.rental) btns.push(`<button type="button" onclick="event.stopPropagation();maOpenRentalInfo('${g.id}')" style="${st}background:#5B7FA6;color:#fff;border:2px solid #5B7FA6;">📋 임대정보</button>`);
+  if(!r.hasLast && !it.builtin && it.basis!=='d') btns.push(`<button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="${st}background:#fff;color:#333;border:2px solid #555;">☑ 과거 이력 있음</button>`);
+  if(!btns.length) return '';
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">${btns.join('')}</div>`;
 }
 // 임대정보 팝업: 거래처·담당자·전화(누르면 전화)·연락처 저장·주소·현장·출고일·전압·연료·부자재·비고
 function maOpenRentalInfo(genId){
@@ -6979,7 +6998,7 @@ function qmRenderAlertBody(){
         <div style="font-size:15px;color:#333;margin-top:4px;">📍 ${escR(maWhereText(g))}</div>
         ${grp.it.builtin? maOilInfoHtml(g, true) : ''}
         <div style="margin-top:6px;">${maLastHtml(grp.it, r, g, true)}</div>
-        ${maNavHtml(g, true)}
+        ${maQuickBtnGrid(g, grp.it, r)}
       </div>`).join('')}
       </div>
     </details>`;
@@ -18552,7 +18571,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15r';
+const APP_BUILD = '2026-12-15s';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
