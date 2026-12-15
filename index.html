@@ -6604,10 +6604,14 @@ function maQuickBtnGrid(g, it, r){
       btns.push(a.replace(/style="[^"]*"/, `style="${st}${color}"`));
     });
   }
+  // 자리 고정: 왼쪽 = 정비이력, 오른쪽 = 임대정보 / 과거 이력 있음 (없는 버튼 자리는 비워둠 → 다른 버튼이 안 움직임)
   const cnt = (DB.maint||[]).filter(m=>m && m.genId===g.id && maintTypesOf(m).some(t=>t!=='전압변경')).length;
-  if(cnt) btns.push(`<button type="button" onclick="event.stopPropagation();maOpenHistory('${g.id}','${it.id}')" style="${st}background:#E8F0FB;color:#1565C0;border:2px solid #1565C0;">📜 정비이력 ${cnt}건</button>`);
-  if(g.status==='out' && g.rental) btns.push(`<button type="button" onclick="event.stopPropagation();maOpenRentalInfo('${g.id}')" style="${st}background:#5B7FA6;color:#fff;border:2px solid #5B7FA6;">📋 임대정보</button>`);
-  if(!r.hasLast && !it.builtin && it.basis!=='d') btns.push(`<button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="${st}background:#fff;color:#333;border:2px solid #555;">☑ 과거 이력 있음</button>`);
+  const out = g.status==='out' && g.rental;
+  const empty = '<div></div>';
+  const hist = cnt ? `<button type="button" onclick="event.stopPropagation();maOpenHistory('${g.id}','${it.id}')" style="${st}background:#E8F0FB;color:#1565C0;border:2px solid #1565C0;">📜 정비이력 ${cnt}건</button>` : empty;
+  const info = out ? `<button type="button" onclick="event.stopPropagation();maOpenRentalInfo('${g.id}')" style="${st}background:#5B7FA6;color:#fff;border:2px solid #5B7FA6;">📋 임대정보</button>` : empty;
+  if(cnt || out) btns.push(hist, info);
+  if(!r.hasLast && !it.builtin && it.basis!=='d') btns.push(empty, `<button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="${st}background:#fff;color:#333;border:2px solid #555;">☑ 과거 이력 있음</button>`);
   if(!btns.length) return '';
   return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">${btns.join('')}</div>`;
 }
@@ -18571,7 +18575,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15s';
+const APP_BUILD = '2026-12-15t';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
