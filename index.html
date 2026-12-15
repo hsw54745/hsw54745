@@ -6708,7 +6708,9 @@ function maWhereText(g){
 }
 // ---------- 사무실 [🔔 정비알림] 탭 ----------
 function renderAlertsTab(){
-  const gensAll = activeGens().filter(g=>g && !g.external).sort(sortByIdNatural);
+  // 구형(모델명에 "구형")은 맨 아래에 모아서: S-1·S-2 → L-1 … 순서
+  const isOld = g=> /구형/.test(g.model||'');
+  const gensAll = activeGens().filter(g=>g && !g.external).sort((a,b)=> (isOld(a)-isOld(b)) || sortByIdNatural(a,b));
   const alertGens = maAlertGens().sort((a,b)=>{
     const ao = a.list.some(x=>x.r.level==='over'), bo = b.list.some(x=>x.r.level==='over');
     if(ao!==bo) return ao? -1 : 1;
@@ -18544,7 +18546,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15o';
+const APP_BUILD = '2026-12-15p';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
