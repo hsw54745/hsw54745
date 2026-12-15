@@ -822,6 +822,7 @@ function renderQuickModeUI(){
       <button type="button" onclick="renderQuickModeTextChoice()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#2C4A66;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:20px;">📝 문자 등록하기 (출고/철수)</button>
       <button type="button" onclick="renderQmMaintList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#00796B;color:#fff;border:none;border-radius:14px;cursor:pointer;margin-bottom:10px;">🔧 정비관리 (출장용)</button>
       <button type="button" onclick="renderQmAlertList()" style="width:100%;padding:16px;font-size:18px;font-weight:800;background:#C62828;color:#fff;border:none;border-radius:14px;cursor:pointer;">🔔 정비알림<span id="qm-alert-cnt"></span></button>
+      <div style="text-align:right;margin-top:8px;"><button type="button" onclick="voiceSelfTest()" style="font-size:12.5px;padding:5px 10px;border:1px solid #bbb;background:#fff;color:#555;border-radius:8px;cursor:pointer;">🔊 음성 테스트</button></div>
       <div id="qm-install-status" style="margin-top:10px;"></div>
     </div>
   `);
@@ -18364,9 +18365,55 @@ function koNativeCount(n){
   }
   return String(n); // 60건 이상은 그냥 숫자로 읽습니다
 }
+// 📱 폰(안드로이드 크롬)은 화면을 손으로 누른 직후에만 소리·음성을 허락합니다.
+// 그래서 처음 터치할 때 소리 장치와 음성을 한 번 "깨워" 두면, 그 뒤 알림 음성이 막히지 않습니다.
+let _sharedAudioCtx = null;
+function getAudioCtx(){
+  if(!_sharedAudioCtx){ const C = window.AudioContext || window.webkitAudioContext; if(C) _sharedAudioCtx = new C(); }
+  if(_sharedAudioCtx && _sharedAudioCtx.state==='suspended') try{ _sharedAudioCtx.resume(); }catch(e){}
+  return _sharedAudioCtx;
+}
+let _voiceUnlocked = false;
+function unlockVoiceOnce(){
+  if(_voiceUnlocked) return;
+  _voiceUnlocked = true;
+  try{ getAudioCtx(); }catch(e){}
+  try{ if(window.speechSynthesis){ const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR'; window.speechSynthesis.speak(u); window.speechSynthesis.getVoices(); } }catch(e){}
+}
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev, unlockVoiceOnce, {capture:true, passive:true}));
+// 🔊 음성 테스트 (퀵메뉴): 누른 즉시 말하고, 안 되면 이유를 보여줍니다
+function voiceSelfTest(){
+  const lines = [];
+  if(!window.speechSynthesis){ alert('이 브라우저는 음성 기능을 지원하지 않습니다.\n크롬으로 열어주세요.'); return; }
+  if(!isVoiceAlertsEnabled()) lines.push('· 이 기기에서 음성 알림이 꺼져 있었습니다 → 켰습니다');
+  try{ localStorage.setItem('voiceAlertsEnabled','1'); }catch(e){}
+  const voices = window.speechSynthesis.getVoices() || [];
+  const ko = voices.filter(v=>/^ko/i.test(v.lang||''));
+  try{
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance('음성 알림 테스트입니다. 해성발전기.');
+    u.lang = 'ko-KR'; u.rate = getVoiceAlertRate(); u.volume = 1;
+    const saved = getVoiceAlertVoiceName();
+    const pick = (saved && voices.find(v=>v.name===saved)) || ko[0];
+    if(pick) u.voice = pick;
+    let started = false;
+    u.onstart = ()=>{ started = true; };
+    u.onerror = e=>{ lines.push('· 오류: '+(e && e.error || '알 수 없음')); };
+    window.speechSynthesis.speak(u); // 누른 순간 바로 (지연 없이)
+    setTimeout(()=>{
+      if(started && !lines.length) return; // 정상
+      const tips = [];
+      if(!started) tips.push('· 소리가 시작되지 않았습니다');
+      tips.push(`· 이 폰의 음성 ${voices.length}개 · 한국어 ${ko.length}개`);
+      if(!ko.length) tips.push('→ 폰 설정 → 일반(일반 관리) → 텍스트 음성 변환(TTS)에서 기본 엔진을 Google 또는 삼성으로 하고 "한국어" 음성 데이터를 설치해주세요');
+      tips.push('→ 미디어 음량이 0이 아닌지 확인해주세요');
+      alert('🔊 음성 테스트 결과\n\n' + lines.concat(tips).join('\n'));
+    }, 2500);
+  }catch(e){ alert('음성 테스트 실패: '+e); }
+}
 function playDingDong(){
   try{
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = getAudioCtx(); if(!ctx) return;
     const now = ctx.currentTime;
     const vol = getVoiceAlertVolume();
     // 초인종처럼 배음(2배음) 하나를 살짝 섞고, 길게 울리다 서서히 잦아들게 해서 종소리 느낌을 냅니다.
@@ -18673,7 +18720,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16d';
+const APP_BUILD = '2026-12-16e';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
