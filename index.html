@@ -6529,15 +6529,29 @@ function maGenAlerts(g){
 function maAlertGens(){
   return activeGens().filter(g=>g && !g.external).map(g=>({g, list: maGenAlerts(g)})).filter(x=>x.list.length);
 }
+// 종류별로 묶기: [{it, rows:[{g, r}]}] (설정 순서대로, 각 묶음 안은 초과 먼저 → 많이 지난 순)
+function maAlertGroups(filter){
+  const byId = {};
+  maAlertGens().forEach(({g,list})=>list.forEach(({it,r})=>{
+    if(filter==='over' && r.level!=='over') return;
+    if(filter==='soon' && r.level!=='soon') return;
+    (byId[it.id] = byId[it.id] || {it, rows:[]}).rows.push({g, r});
+  }));
+  return maintAlertActiveItems().map(it=>byId[it.id]).filter(Boolean).map(grp=>{
+    grp.rows.sort((a,b)=> (a.r.level===b.r.level? 0 : (a.r.level==='over'? -1 : 1)) || (a.r.rem - b.r.rem) || sortByIdNatural(a.g, b.g));
+    grp.over = grp.rows.filter(x=>x.r.level==='over').length;
+    return grp;
+  });
+}
 function maAlertCount(){ try{ return maAlertGens().length; }catch(e){ return 0; } }
 function maRemText(it, r){
   if(r.unit==='일') return r.rem<=0 ? (r.rem===0 ? '오늘' : `${Math.abs(r.rem)}일 지남`) : `${r.rem}일 남음`;
   return r.rem<=0 ? `${Math.abs(r.rem).toLocaleString()}h 초과` : `${r.rem.toLocaleString()}h 남음`;
 }
-function maPillHtml(it, r, big){
+function maPillHtml(it, r, big, noName){
   const over = r.level==='over';
   const c = over ? '#C62828' : '#E65100', bg = over ? '#FDECEC' : '#FFF3E0';
-  return `<span style="display:inline-block;white-space:nowrap;font-size:${big?'14px':'11.5px'};font-weight:800;color:${c};background:${bg};border:1.5px solid ${c};border-radius:${big?'8px':'6px'};padding:${big?'3px 8px':'1px 6px'};margin:2px 3px 2px 0;">${escR(it.name)} ${maRemText(it, r)}</span>`;
+  return `<span style="display:inline-block;white-space:nowrap;font-size:${big?'14px':'11.5px'};font-weight:800;color:${c};background:${bg};border:1.5px solid ${c};border-radius:${big?'8px':'6px'};padding:${big?'3px 8px':'1px 6px'};margin:2px 3px 2px 0;">${noName? '' : escR(it.name)+' '}${maRemText(it, r)}</span>`;
 }
 function maWhereText(g){
   if(g.status==='out' && g.rental){
@@ -6545,7 +6559,7 @@ function maWhereText(g){
     const rt = g.rental;
     const parts = [];
     [rt.customer, rt.address, rt.site].forEach(v=>{
-      const t = String(v||'').replace(/\s*\([^)]*\)\s*/g,' ').trim(); if(!t) return; // (담당자, 연락처)는 빼고
+      const t = String(v||'').replace(/\s*\([^)]*\)\s*/g,' ').replace(/\s*\[[^\]]*\]\s*/g,' ').trim(); if(!t) return; // (담당자, 연락처)·[부자재: …]는 빼고
       const k = t.replace(/\s+/g,'');
       if(parts.some(p=>{ const pk = p.replace(/\s+/g,''); return pk.includes(k) || k.includes(pk); })) return;
       parts.push(t);
@@ -6562,10 +6576,11 @@ function renderAlertsTab(){
     if(ao!==bo) return ao? -1 : 1;
     return sortByIdNatural(a.g, b.g);
   });
-  const overN = alertGens.filter(x=>x.list.some(y=>y.r.level==='over')).length;
-  const soonN = alertGens.length - overN;
-  const shown = alertGens.filter(x=> maAlertsFilter==='all' ? true : (maAlertsFilter==='over' ? x.list.some(y=>y.r.level==='over') : !x.list.some(y=>y.r.level==='over')));
-  const chip = (key, label, n, c)=>`<button type="button" class="btn sm${maAlertsFilter===key?' primary':''}" onclick="maAlertsFilter='${key}';renderContent()" style="${maAlertsFilter===key? '' : `color:${c};border-color:${c};`}">${label} ${n}대</button>`;
+  // 건수 = 발전기 × 항목 (종류별 묶음과 맞춤)
+  const allRows = [].concat(...alertGens.map(x=>x.list));
+  const overN = allRows.filter(y=>y.r.level==='over').length;
+  const soonN = allRows.length - overN;
+  const chip = (key, label, n, c)=>`<button type="button" class="btn sm${maAlertsFilter===key?' primary':''}" onclick="maAlertsFilter='${key}';renderContent()" style="${maAlertsFilter===key? '' : `color:${c};border-color:${c};`}">${label} ${n}건</button>`;
   const items = maintAlertActiveItems();
   const cell = (it, g)=>{
     const r = maEval(it, g);
@@ -6576,18 +6591,20 @@ function renderAlertsTab(){
     return `<td style="text-align:center;white-space:nowrap;background:${bg};color:${c};font-weight:${r.level==='ok'?'500':'800'};font-size:12px;">${maRemText(it, r)}</td>`;
   };
   return `
-    <div class="section-title">🔔 정비알림 <span class="cnt" style="background:#FDECEC;color:#C62828;border-color:#C62828;">초과 ${overN}대</span> <span class="cnt" style="background:#FFF3E0;color:#E65100;border-color:#E65100;">곧 도래 ${soonN}대</span></div>
+    <div class="section-title">🔔 정비알림 <span class="cnt" style="background:#FDECEC;color:#C62828;border-color:#C62828;">초과 ${overN}건</span> <span class="cnt" style="background:#FFF3E0;color:#E65100;border-color:#E65100;">곧 도래 ${soonN}건</span></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-      ${chip('all','전체',alertGens.length,'#555')}${chip('over','🔴 초과',overN,'#C62828')}${chip('soon','🟠 곧 도래',soonN,'#E65100')}
+      ${chip('all','전체',allRows.length,'#555')}${chip('over','🔴 초과',overN,'#C62828')}${chip('soon','🟠 곧 도래',soonN,'#E65100')}
     </div>
-    ${shown.length? `<div class="table-wrap"><table>
-      <thead><tr><th>번호</th><th>모델</th><th>위치</th><th>해야 할 정비</th></tr></thead>
-      <tbody>${shown.map(({g,list})=>`<tr>
-        <td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td>
-        <td style="white-space:nowrap;">${escR(g.model||'')}</td>
-        <td class="wrap-ok" style="font-size:12px;">${escR(maWhereText(g))}</td>
-        <td>${list.map(x=>maPillHtml(x.it, x.r)).join('')}</td>
-      </tr>`).join('')}</tbody></table></div>` : '<div class="muted" style="padding:14px 4px;">지금 도래했거나 곧 도래하는 정비가 없습니다 👍</div>'}
+    ${(()=>{ const groups = maAlertGroups(maAlertsFilter); return groups.length? groups.map(grp=>`
+      <div style="margin:10px 0 4px;font-weight:800;font-size:14px;">${escR(grp.it.name)} <span class="cnt">${grp.rows.length}대</span>${grp.over? ` <span class="cnt" style="background:#FDECEC;color:#C62828;border-color:#C62828;">초과 ${grp.over}</span>`:''}${grp.rows.length-grp.over? ` <span class="cnt" style="background:#FFF3E0;color:#E65100;border-color:#E65100;">곧 도래 ${grp.rows.length-grp.over}</span>`:''}</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th style="width:70px;">번호</th><th style="width:200px;">모델</th><th>위치</th><th style="width:150px;">상태</th></tr></thead>
+        <tbody>${grp.rows.map(({g,r})=>`<tr>
+          <td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td>
+          <td style="white-space:nowrap;font-size:12.5px;">${escR(g.model||'')}</td>
+          <td class="wrap-ok" style="font-size:12px;">${escR(maWhereText(g))}</td>
+          <td>${maPillHtml(grp.it, r, false, true)}</td>
+        </tr>`).join('')}</tbody></table></div>`).join('') : '<div class="muted" style="padding:14px 4px;">지금 도래했거나 곧 도래하는 정비가 없습니다 👍</div>'; })()}
     <div class="muted" style="font-size:11.5px;margin-top:4px;">※ 정비를 하면 [🔧 정비 관리]에서 정비 등록 → 그 항목 알림이 자동으로 다시 0부터 셉니다.</div>
 
     <details open style="margin-top:16px;">
@@ -6773,17 +6790,18 @@ async function renderQmAlertList(){
     return sortByIdNatural(a.g, b.g);
   });
   if(!list.length){ body.innerHTML = '<div style="text-align:center;color:#2E7D32;font-size:16px;font-weight:700;padding:24px 0;">지금 해야 할 정비가 없습니다 👍</div>'; return; }
-  body.innerHTML = list.map(({g,list:al})=>{
-    const over = al.some(x=>x.r.level==='over');
-    return `<div style="background:#fff;border:2px solid ${over?'#C62828':'#E65100'};border-radius:12px;padding:12px;margin-bottom:10px;">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <div style="font-size:20px;font-weight:900;color:#2C4A66;">${escR(g.id)}</div>
-        <div style="font-size:13px;color:#666;flex:1;min-width:0;">${escR(g.model||'')}</div>
-      </div>
-      <div style="font-size:13px;color:#555;margin:4px 0 6px;">📍 ${escR(maWhereText(g))}</div>
-      <div>${al.map(x=>maPillHtml(x.it, x.r, true)).join('')}</div>
-    </div>`;
-  }).join('');
+  body.innerHTML = maAlertGroups('all').map(grp=>`
+    <div style="background:#fff;border:2px solid ${grp.over?'#C62828':'#E65100'};border-radius:12px;padding:10px 12px;margin-bottom:12px;">
+      <div style="font-size:18px;font-weight:900;color:${grp.over?'#C62828':'#E65100'};margin-bottom:6px;">${escR(grp.it.name)} <span style="font-size:14px;color:#555;font-weight:700;">${grp.rows.length}대</span></div>
+      ${grp.rows.map(({g,r})=>`<div style="border-top:1px solid #eee;padding:7px 0;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:17px;font-weight:900;color:#2C4A66;">${escR(g.id)}</span>
+          <span style="font-size:12.5px;color:#666;">${escR(g.model||'')}</span>
+          <span style="margin-left:auto;">${maPillHtml(grp.it, r, true, true)}</span>
+        </div>
+        <div style="font-size:12.5px;color:#555;margin-top:2px;">📍 ${escR(maWhereText(g))}</div>
+      </div>`).join('')}
+    </div>`).join('');
 }
 // ===================== 🚐 출장(순회점검) 동선 =====================
 // 지도 API 없이, 시·군(일부는 동네) 중심 좌표로 직선거리를 구해 가장 짧은 순서를 계산합니다.
@@ -18355,7 +18373,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15c';
+const APP_BUILD = '2026-12-15d';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
