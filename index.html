@@ -6419,8 +6419,8 @@ function defaultMaintAlerts(){
   ]};
 }
 function normalizeMaintAlerts(v){
-  if(!v || !Array.isArray(v.items)){ const d = defaultMaintAlerts(); if(v && v.oilClass) d.oilClass = v.oilClass; return normalizeOilClass(d); }
-  return normalizeOilClass({oilClass: v.oilClass, items: v.items.filter(Boolean).map(it=>{
+  if(!v || !Array.isArray(v.items)){ const d = defaultMaintAlerts(); d.acks = (v && v.acks) || {}; if(v && v.oilClass) d.oilClass = v.oilClass; return normalizeOilClass(d); }
+  return normalizeOilClass({oilClass: v.oilClass, acks: (v.acks && typeof v.acks==='object')? v.acks : {}, items: v.items.filter(Boolean).map(it=>{
     const name = String(it.name||'').trim() || '항목';
     return {
       id: it.id || uid(), name,
@@ -6497,7 +6497,7 @@ function maEval(it, g){
     if(!hasMaintBaseline(g)) return null;
     const rem = Math.round(g.status==='out' ? estRemaining(g) : remainingHours(g));
     const w = DB.warnThreshold||50;
-    return {rem, unit:'h', level: rem<=0 ? 'over' : (rem<=w ? 'soon' : 'ok')};
+    return {rem, unit:'h', level: rem<=0 ? 'over' : (rem<=w ? 'soon' : 'ok'), lastDate: g.lastMaintDate||'', lastHours: Number(g.lastMaintHours)||0, hasLast: !!(g.lastMaintDate || g.lastMaintHours>0)};
   }
   if(!(it.cycle>0)) return null;
   if(it.models.length && !it.models.includes(g.model||'')) return null;
@@ -6505,10 +6505,12 @@ function maEval(it, g){
     if(!g.hoursKnown) return {nohours:true};
     const cur = maCurHours(g);
     const last = maLastResetRec(g, it);
+    // "과거 이력 있음" 체크: 기록은 없지만 예전에 했다고 확인한 것 → 체크할 때 누적시간 기준 다음 주기(예: 1만h 단위면 다음 2만h)에 알림
+    const ack = !last && DB.maintAlerts && DB.maintAlerts.acks && DB.maintAlerts.acks[g.id] && DB.maintAlerts.acks[g.id][it.id];
     // 기록이 없으면 누적 0h부터. 기록은 있는데 누적시간을 안 적었으면 지금 했다고 봅니다.
-    const base = last ? ((Number(last.hours)||0) > 0 ? Number(last.hours) : cur) : 0;
+    const base = last ? ((Number(last.hours)||0) > 0 ? Number(last.hours) : cur) : (ack ? Math.floor((Number(ack.hours)||0)/it.cycle)*it.cycle : 0);
     const rem = Math.round(it.cycle - (cur - base));
-    return {rem, unit:'h', level: rem<=0 ? 'over' : (rem<=it.warn ? 'soon' : 'ok'), lastDate: last? last.date : ''};
+    return {rem, unit:'h', level: rem<=0 ? 'over' : (rem<=it.warn ? 'soon' : 'ok'), lastDate: last? last.date : '', lastHours: last? (Number(last.hours)||0) : 0, hasLast: !!last, ack: ack||null};
   }
   // 날짜 기준: 출고중인 발전기만. 출고일(현장이동이면 처음 출고일)부터, 그 뒤 해당 기록(예: 순회점검)이 있으면 그날부터 다시 셉니다.
   if(g.status!=='out' || !g.rental) return null;
@@ -6518,7 +6520,7 @@ function maEval(it, g){
   const baseDate = last ? last.date : start;
   const d = new Date(baseDate+'T00:00:00'); d.setDate(d.getDate() + it.cycle);
   const rem = daysFromToday(toLocalDateStr(d));
-  return {rem, unit:'일', level: rem<=0 ? 'over' : (rem<=it.warn ? 'soon' : 'ok'), baseDate, lastDate: last? last.date : ''};
+  return {rem, unit:'일', level: rem<=0 ? 'over' : (rem<=it.warn ? 'soon' : 'ok'), baseDate, lastDate: last? last.date : '', hasLast: !!last, outStart: start};
 }
 // 발전기 한 대의 걸린 알림(초과·임박)만
 function maGenAlerts(g){
@@ -6543,6 +6545,41 @@ function maAlertGroups(filter){
     grp.over = grp.rows.filter(x=>x.r.level==='over').length;
     return grp;
   });
+}
+// 마지막 정비 표시: 기록 있으면 날짜·누적시간, 없으면 "기록 없음" + [과거 이력 있음] 버튼 (시간 기준 항목만)
+function maLastHtml(it, r, g, big){
+  const fs = big? '12.5px' : '11.5px';
+  const d = v=> v? String(v).slice(2).replace(/-/g,'.') : '';
+  if(it.basis==='d') return `<span style="font-size:${fs};color:#555;">${r.hasLast? `마지막 점검 ${d(r.lastDate)}` : `출고 ${d(r.outStart||r.baseDate)}부터 (점검 기록 없음)`}</span>`;
+  if(r.hasLast) return `<span style="font-size:${fs};color:#555;">마지막 ${[d(r.lastDate), r.lastHours>0? r.lastHours.toLocaleString()+'h' : ''].filter(Boolean).join(' · ') || '기록 있음'}</span>`;
+  if(it.builtin) return `<span style="font-size:${fs};color:#999;">기록 없음</span>`;
+  return `<span style="font-size:${fs};color:#999;">기록 없음</span> <button type="button" onclick="event.stopPropagation();maAck('${g.id}','${it.id}')" style="font-size:${big?'13px':'11.5px'};font-weight:700;padding:${big?'4px 8px':'1px 7px'};border-radius:7px;border:1.5px solid #555;background:#fff;color:#333;cursor:pointer;white-space:nowrap;">☑ 과거 이력 있음</button>`;
+}
+async function maAck(genId, itemId){
+  const g = (DB.gens||[]).find(x=>x && x.id===genId);
+  const it = maintAlertItems().find(x=>x.id===itemId);
+  if(!g || !it) return;
+  const cur = Math.round(maCurHours(g));
+  const next = (Math.floor(cur/it.cycle)+1)*it.cycle;
+  if(!confirm(`${g.id} · ${it.name}\n\n기록은 없지만 예전에 한 적이 있다고 체크할까요?\n지금 알림은 꺼지고, 다음 주기 누적 ${next.toLocaleString()}h에 다시 알려줍니다.\n(나중에 정확한 날짜를 알면 정비관리에서 정비 등록하면 그 기록이 우선합니다)`)) return;
+  DB.maintAlerts.acks = DB.maintAlerts.acks || {};
+  DB.maintAlerts.acks[genId] = DB.maintAlerts.acks[genId] || {};
+  DB.maintAlerts.acks[genId][itemId] = {hours: cur, date: todayStr(), by: DB.currentUserName||''};
+  try{ await saveMaintAlerts(); }catch(e){ alert('저장하지 못했습니다. 인터넷 연결을 확인해주세요.'); return; }
+  maAfterAckChange();
+}
+async function maUnack(genId, itemId){
+  const a = DB.maintAlerts && DB.maintAlerts.acks && DB.maintAlerts.acks[genId];
+  if(!a || !a[itemId]) return;
+  if(!confirm(`${genId}의 "과거 이력 있음" 체크(${a[itemId].date})를 취소할까요? 다시 누적 0h 기준으로 계산됩니다.`)) return;
+  delete a[itemId]; if(!Object.keys(a).length) delete DB.maintAlerts.acks[genId];
+  try{ await saveMaintAlerts(); }catch(e){ alert('저장하지 못했습니다.'); return; }
+  maAfterAckChange();
+}
+function maAfterAckChange(){
+  if(document.getElementById('qm-alert-body')) qmRenderAlertBody();
+  else { renderTabbar(); renderContent(); }
+  flash('저장되었습니다');
 }
 function maAlertCount(){ try{ return maAlertGens().length; }catch(e){ return 0; } }
 function maRemText(it, r){
@@ -6589,7 +6626,7 @@ function renderAlertsTab(){
     if(r.nohours) return '<td style="text-align:center;color:#aaa;font-size:11px;">누적없음</td>';
     const bg = r.level==='over' ? '#FDECEC' : (r.level==='soon' ? '#FFF3E0' : '');
     const c = r.level==='over' ? '#C62828' : (r.level==='soon' ? '#E65100' : '#444');
-    return `<td style="text-align:center;white-space:nowrap;background:${bg};color:${c};font-weight:${r.level==='ok'?'500':'800'};font-size:12px;">${maRemText(it, r)}</td>`;
+    return `<td style="text-align:center;white-space:nowrap;background:${bg};color:${c};font-weight:${r.level==='ok'?'500':'800'};font-size:12px;">${maRemText(it, r)}${r.ack? `<div><a href="#" onclick="event.preventDefault();maUnack('${g.id}','${it.id}')" title="과거 이력 있음 체크 (${escR(r.ack.date||'')}) · 누르면 취소" style="font-size:10px;color:#2E7D32;font-weight:700;text-decoration:none;">☑ 과거이력</a></div>` : ''}</td>`;
   };
   return `
     <div class="section-title">🔔 정비알림 <span class="cnt" style="background:#FDECEC;color:#C62828;border-color:#C62828;">초과 ${overN}건</span> <span class="cnt" style="background:#FFF3E0;color:#E65100;border-color:#E65100;">곧 도래 ${soonN}건</span></div>
@@ -6611,12 +6648,13 @@ function renderAlertsTab(){
       const listHtml = open? `
         <div style="margin-top:10px;font-weight:800;font-size:14px;">${escR(open.it.name)} <span class="cnt">${open.rows.length}대</span> <button type="button" class="btn sm" onclick="maAlertOpen=null;renderContent()">접기</button></div>
         <div class="table-wrap" style="margin-top:4px;"><table>
-          <thead><tr><th style="width:70px;">번호</th><th style="width:200px;">모델</th><th>위치</th><th style="width:150px;">상태</th></tr></thead>
+          <thead><tr><th style="width:70px;">번호</th><th style="width:200px;">모델</th><th>위치</th><th style="width:130px;">상태</th><th style="width:260px;">마지막 정비</th></tr></thead>
           <tbody>${open.rows.map(({g,r})=>`<tr>
             <td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td>
             <td style="white-space:nowrap;font-size:12.5px;">${escR(g.model||'')}</td>
             <td class="wrap-ok" style="font-size:12px;">${escR(maWhereText(g))}</td>
             <td>${maPillHtml(open.it, r, false, true)}</td>
+            <td>${maLastHtml(open.it, r, g)}</td>
           </tr>`).join('')}</tbody></table></div>` : '<div class="muted" style="font-size:12px;margin-top:6px;">카드를 누르면 해당 발전기 목록이 나옵니다.</div>';
       return `<div style="display:flex;flex-wrap:wrap;gap:8px;">${cards}</div>${listHtml}`;
     })()}
@@ -6730,7 +6768,7 @@ function maDraftRemove(i){
 }
 async function maSaveDraft(){
   if(!maAlertsDraft){ flash('바뀐 내용이 없습니다'); return; }
-  DB.maintAlerts = normalizeMaintAlerts(maAlertsDraft);
+  DB.maintAlerts = normalizeMaintAlerts(Object.assign({}, maAlertsDraft, {acks: (DB.maintAlerts && DB.maintAlerts.acks) || {}})); // 과거이력 체크는 설정 표와 따로 저장되므로 최신 값 유지
   syncCustomMaintTypes();
   maAlertsDraft = null;
   try{ await saveMaintAlerts(); flash('알림 설정이 저장되었습니다'); }
@@ -6798,7 +6836,11 @@ async function renderQmAlertList(){
   try{ await qmLoadMaintData(); }catch(e){
     const b = document.getElementById('qm-alert-body'); if(b) b.innerHTML = '<div style="text-align:center;color:#B23A34;padding:20px 0;">불러오지 못했습니다.</div>'; return;
   }
+  qmRenderAlertBody();
+}
+function qmRenderAlertBody(){
   const body = document.getElementById('qm-alert-body'); if(!body) return;
+  const openIds = [...body.querySelectorAll('details[open]')].map(d=>d.dataset.it);
   const list = maAlertGens().sort((a,b)=>{
     const ao = a.list.some(x=>x.r.level==='over'), bo = b.list.some(x=>x.r.level==='over');
     if(ao!==bo) return ao? -1 : 1;
@@ -6807,7 +6849,7 @@ async function renderQmAlertList(){
   if(!list.length){ body.innerHTML = '<div style="text-align:center;color:#2E7D32;font-size:16px;font-weight:700;padding:24px 0;">지금 해야 할 정비가 없습니다 👍</div>'; return; }
   body.innerHTML = '<div style="font-size:13px;color:#888;text-align:center;margin-bottom:8px;">카드를 누르면 발전기 목록이 펼쳐집니다</div>' + maAlertGroups('all').map(grp=>{
     const c = grp.over? '#C62828' : '#E65100', bg = grp.over? '#FDECEC' : '#FFF3E0';
-    return `<details style="background:#fff;border:2px solid ${c};border-radius:14px;margin-bottom:10px;overflow:hidden;">
+    return `<details data-it="${escR(grp.it.id)}"${openIds.includes(grp.it.id)?' open':''} style="background:#fff;border:2px solid ${c};border-radius:14px;margin-bottom:10px;overflow:hidden;">
       <summary style="list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;background:${bg};">
         <span style="font-size:18px;font-weight:900;color:${c};flex:1;">${escR(grp.it.name)}</span>
         <span style="font-size:12.5px;font-weight:700;color:${c};">${grp.over? `초과 ${grp.over}` : ''}${grp.over && grp.rows.length-grp.over? ' · ' : ''}${grp.rows.length-grp.over? `곧 ${grp.rows.length-grp.over}` : ''}</span>
@@ -6822,6 +6864,7 @@ async function renderQmAlertList(){
           <span style="margin-left:auto;">${maPillHtml(grp.it, r, true, true)}</span>
         </div>
         <div style="font-size:12.5px;color:#555;margin-top:2px;">📍 ${escR(maWhereText(g))}</div>
+        <div style="margin-top:3px;">${maLastHtml(grp.it, r, g, true)}</div>
       </div>`).join('')}
       </div>
     </details>`;
@@ -9415,6 +9458,7 @@ function renderManualTab(){
     ${manualSection('🔔','정비알림', false,
       '항목별 정비 주기를 정해두면, 시기가 지났거나 곧 돌아오는 발전기를 알려줍니다. 알림만 주는 곳이고, 정비를 한 뒤 등록은 [🔧 정비 관리]에서 합니다.', [
       ['알림 카드', '맨 위에 정비 종류별 카드(엔진오일·부동액교환·출장점검 등)가 대수와 함께 나옵니다. 빨강 카드는 초과가 있는 것, 주황 카드는 곧 도래만 있는 것입니다. 카드를 누르면 그 종류에 걸린 발전기 목록(번호·모델·위치·상태)이 펼쳐지고, 다시 누르거나 "접기"로 닫습니다. 위의 전체/초과/곧 도래 버튼으로 걸러 볼 수 있고, 탭 이름 옆 숫자는 알림이 걸린 발전기 대수입니다. 퀵메뉴 🔔 정비알림도 같은 카드 모양입니다.'],
+      ['마지막 정비 · 과거 이력 있음', '펼친 목록의 "마지막 정비" 칸에 그 항목을 마지막으로 등록한 날짜·누적시간이 나옵니다(출장점검은 마지막 점검일, 없으면 출고일부터). 기록이 없는 시간 기준 항목은 "☑ 과거 이력 있음" 버튼이 나오는데, 예전에 했지만 기록만 없는 경우 누르면 지금 알림이 꺼지고 누적시간 기준 다음 주기(예: 부동액 1만h 주기·지금 13,749h → 20,000h)에 다시 알려줍니다. 나중에 정비관리에서 실제 정비를 등록하면 그 기록이 우선합니다. 체크한 칸은 "전체 발전기 한눈에 보기" 표에 "☑ 과거이력"으로 표시되고, 누르면 체크를 취소할 수 있습니다.'],
       ['전체 발전기 한눈에 보기', '모든 발전기 × 모든 알림 항목을 한 표로 보여줍니다. "-"는 대상이 아닌 항목(대상 모델에서 빠졌거나, 날짜 기준 항목인데 입고 상태), "누적없음"은 누적시간 확인불가 발전기입니다(계기를 달아 누적시간이 생기면 자동 계산).'],
       ['알림 설정 · 엔진오일', '엔진오일 정비주기를 용량 등급별(소형 30·50·75kW / 중형 120·150·200kW / 중대형 250~400kW / 대형 400kW 초과)로 정합니다. 정비관리에서 발전기별로 따로 정한 주기가 있으면 그 값이 우선이고, "등급 주기로 맞추기"를 누르면 그 등급의 개별 주기를 지우고 등급 주기를 따르게 합니다. "미리 알림(h 전)"은 기존 정비 임박 기준과 같은 값입니다.'],
       ['알림 설정 · 항목', '팬벨트교환·텐셔너교환·워터펌프교환·부동액교환·탱크청소·수분체크·출장점검 등 항목마다 기준(시간 h / 날짜 일), 주기, 미리 알림, 완료 기록(정비 유형), 대상 모델을 정합니다. 주기를 비우면 그 항목은 쓰지 않습니다. "+ 항목 추가"로 새 항목을 만들 수 있고 ✕로 뺄 수 있습니다(💾 저장을 눌러야 반영). 새로 만든 항목은 정비 등록의 "교체·점검" 버튼에도 같은 이름으로 생깁니다. 같은 항목을 모델마다 주기를 다르게 하려면 "⧉ 복사"로 줄을 복사해 이름(예: 출장점검(0846))·주기·대상 모델만 바꾸면 됩니다 — 완료 기록(예: 순회점검)은 그대로 따라가서, 순회점검을 등록하면 둘 다 다시 셉니다.'],
@@ -18397,7 +18441,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-15e';
+const APP_BUILD = '2026-12-15f';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
