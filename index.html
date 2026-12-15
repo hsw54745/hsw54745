@@ -6770,6 +6770,34 @@ function maTripRecord(genId){
   try{ localStorage.setItem(MA_TRIP_KEY, JSON.stringify({genIds: gens.map(x=>x.id), lat: c? c[0]:null, lng: c? c[1]:null, gps: !!loc, at: Date.now()})); }catch(e){}
 }
 document.addEventListener('click', e=>{ const a = e.target && e.target.closest && e.target.closest('[data-trip]'); if(a) maTripRecord(a.getAttribute('data-trip')); }, true);
+// 폰에서 현장 도착 점검 항목 고치기 (사무실 알림 설정과 같은 값, 저장하면 모든 기기에 반영)
+function maEditChecklistPhone(){
+  const cur = ((DB.maintAlerts && DB.maintAlerts.checklist) || []).join(', ');
+  const old = document.getElementById('ma-hist-ov'); if(old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'ma-hist-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100000;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.onclick = e=>{ if(e.target===ov) ov.remove(); };
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:480px;width:100%;padding:16px;">
+    <div style="font-size:18px;font-weight:900;color:#2C4A66;">✏️ 현장 도착 점검 항목</div>
+    <div style="font-size:13.5px;color:#666;margin:4px 0 8px;">한 줄에 하나씩 적어주세요. 엔진오일(교체/점검)은 자동으로 맨 앞에 들어갑니다.</div>
+    <textarea id="ma-cl-ta" style="width:100%;min-height:150px;font-size:16px;padding:10px;border:2px solid #5B7FA6;border-radius:10px;box-sizing:border-box;">${escR(cur.split(/\s*,\s*/).filter(Boolean).join('\n'))}</textarea>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">
+      <button type="button" onclick="document.getElementById('ma-hist-ov').remove()" style="height:46px;font-size:16px;font-weight:800;border:2px solid #999;background:#fff;border-radius:10px;">취소</button>
+      <button type="button" onclick="maSaveChecklistPhone()" style="height:46px;font-size:16px;font-weight:800;border:none;background:#1565C0;color:#fff;border-radius:10px;">저장</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+}
+async function maSaveChecklistPhone(){
+  const ta = document.getElementById('ma-cl-ta'); if(!ta) return;
+  const list = ta.value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
+  try{ await loadMaintAlerts(); }catch(e){} // 다른 기기에서 바꾼 설정 위에 덮어쓰지 않게 최신 받고 항목만 바꿈
+  DB.maintAlerts.checklist = list;
+  try{ await saveMaintAlerts(); }catch(e){ alert('저장하지 못했습니다. 인터넷 연결을 확인해주세요.'); return; }
+  const ov = document.getElementById('ma-hist-ov'); if(ov) ov.remove();
+  try{ flash('점검 항목이 저장되었습니다'); }catch(e){}
+}
 function maTripDone(){ try{ localStorage.removeItem(MA_TRIP_KEY); }catch(e){} }
 function maDistKm(a, b){
   const R = 6371, r = x=>x*Math.PI/180;
@@ -7220,6 +7248,7 @@ async function renderQmAlertList(){
       <div style="text-align:center;margin-bottom:10px;">
         <div style="font-size:22px;font-weight:800;color:#C62828;">🔔 정비알림</div>
         <div style="font-size:14px;color:#555;margin-top:4px;">정비 시기가 지났거나 곧 돌아오는 발전기<br><span style="font-size:12.5px;color:#888;">정비 후 등록은 [🔧 정비관리]에서</span></div>
+        <button type="button" onclick="maEditChecklistPhone()" style="margin-top:8px;font-size:13px;padding:6px 12px;border:1px solid #bbb;background:#fff;color:#555;border-radius:8px;cursor:pointer;">✏️ 현장 도착 점검 항목 고치기</button>
       </div>
       <div id="qm-alert-body"><div style="text-align:center;color:#999;font-size:15px;padding:20px 0;">불러오는 중...</div></div>
     </div>`);
@@ -18885,7 +18914,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16h';
+const APP_BUILD = '2026-12-16i';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
