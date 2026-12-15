@@ -6430,7 +6430,7 @@ function normalizeMaintAlerts(v){
   v = maMigrateCooling(v);
   return normalizeOilClass({oilClass: v.oilClass, acks: (v.acks && typeof v.acks==='object')? v.acks : {},
     // 📋 현장 도착 점검 항목 (음성으로 읽어줌). 엔진오일은 교체 시기면 "교체", 아니면 "점검"으로 자동
-    checklist: Array.isArray(v.checklist) ? v.checklist.map(x=>String(x||'').trim()).filter(Boolean) : ['냉각계통 체크','누적시간 확인','팬벨트 점검'],
+    checklist: Array.isArray(v.checklist) ? v.checklist.map(x=>String(x||'').trim()).filter(Boolean) : ['냉각계통 체크','누적시간 확인','팬벨트 점검','사진 촬영'],
     items: v.items.filter(Boolean).map(it=>{
     const name = String(it.name||'').trim() || '항목';
     return {
@@ -6664,7 +6664,7 @@ function maGenChecklist(g){
   const oil = maEval({id:'oil', builtin:true}, g);
   const oilDue = oil && !oil.nohours && oil.level!=='ok';
   const list = [oilDue ? '엔진오일 교체' : '엔진오일 점검'];
-  ((DB.maintAlerts && DB.maintAlerts.checklist) || ['냉각계통 체크','누적시간 확인','팬벨트 점검']).forEach(x=>list.push(x));
+  ((DB.maintAlerts && DB.maintAlerts.checklist) || ['냉각계통 체크','누적시간 확인','팬벨트 점검','사진 촬영']).forEach(x=>list.push(x));
   // 출장점검 등 날짜 항목이 걸려 있으면 그것도 (공장 작업 제외)
   maGenAlerts(g, true).forEach(({it})=>{ if(!it.builtin && !list.includes(it.name)) list.push(it.name); });
   return {list, oilDue};
@@ -6673,13 +6673,19 @@ function maGenChecklist(g){
 function maTripSpeech(gens, phase){
   if(phase==='arrive'){
     const site = maSiteName(gens[0]);
-    const parts = [`${site} 현장입니다.`];
-    gens.forEach(g=>{
-      const {list} = maGenChecklist(g);
+    const parts = [`${site} 현장에 도착했어요.`];
+    gens.forEach((g,gi)=>{
+      const {list, oilDue} = maGenChecklist(g);
       const o = genEngineOil(g);
-      parts.push(`${speakGenId(g.id)}번 발전기. ${list.join(', ')}.` + ((o && list[0]==='엔진오일 교체')? ` 오일은 ${o.liters}리터예요.` : ''));
+      parts.push(gi===0 ? `${speakGenId(g.id)}번 발전기 점검 순서 알려드릴게요.` : `다음은 ${speakGenId(g.id)}번 발전기예요.`);
+      const rest = list.slice(1);
+      if(oilDue){
+        parts.push(`엔진오일은 교체할 때가 됐어요${o? `, 오일 ${o.liters}리터 준비해 주세요` : ''}.`);
+        if(rest.length) parts.push(`그리고 ${rest.join(', ')} 해 주세요.`);
+      } else parts.push(`${list.join(', ')} 해 주세요.`);
     });
-    parts.push('수고하세요.');
+    if(maTripLocNote==='none') parts.push('현장 위치가 저장 안 돼 있어요, 발전기 옆에서 위치 저장 눌러 주세요.');
+    else if(maTripLocNote==='off') parts.push('저장된 위치랑 조금 달라요, 발전기 옆에서 위치 다시 저장해 주세요.');
     return parts.join(' ');
   }
   const site = maSiteName(gens[0]);
@@ -6731,7 +6737,9 @@ function maTripSheet(gens, phase){
     <div style="font-size:20px;font-weight:900;color:${phase==='arrive'?'#2E7D32':'#1565C0'};">${phase==='arrive'? '📍 현장 도착' : '🚐 출장 출발'} · ${escR(site)}</div>
     <div style="font-size:14px;color:#666;margin:2px 0 6px;">${escR((g0.rental&&(g0.rental.address||g0.rental.site))||'')}</div>
     ${rows}
+    ${phase==='arrive' && maTripLocNote ? `<div style="margin-top:8px;padding:8px 10px;border-radius:9px;background:#FFF3E0;color:#E65100;font-size:14px;font-weight:700;">📍 ${maTripLocNote==='none'? '현장 위치(GPS)가 저장 안 돼 있어요' : '저장된 위치와 300m 넘게 차이 나요'} → 발전기 옆에서 저장해 주세요</div>` : ''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;">
+      ${phase==='arrive' ? `<button type="button" onclick="document.getElementById('ma-hist-ov').remove();qmSaveSiteLocation('${escR(g0.id)}')" style="${st}grid-column:1 / -1;background:${maTripLocNote? '#E65100' : '#fff'};color:${maTripLocNote? '#fff' : '#E65100'};border:2px solid #E65100;cursor:pointer;">📍 현장 위치 ${maTripLocNote==='off'? '다시 ' : ''}저장</button>` : ''}
       ${navBtns}
       <button type="button" onclick="speakText(maTripSpeech(maTripGensNow(), '${phase}'))" style="${st}background:#E8F0FB;color:#1565C0;border:2px solid #1565C0;cursor:pointer;">🔊 다시 듣기</button>
       <button type="button" onclick="${phase==='arrive'? 'maTripDone();' : ''}document.getElementById('ma-hist-ov').remove()" style="${st}background:#fff;color:#333;border:2px solid #999;cursor:pointer;">${phase==='arrive'? '확인' : '닫기'}</button>
@@ -6740,6 +6748,7 @@ function maTripSheet(gens, phase){
   document.body.appendChild(ov);
 }
 let _maTripGens = [];
+let maTripLocNote = ''; // 'none' = 현장 GPS 없음, 'off' = 저장 위치와 300m 넘게 차이, '' = 맞음
 function maTripGensNow(){ return _maTripGens; }
 // 출발: 정비알림 카드의 네이버/카카오 → 점검사항 + 음성 → 출발 버튼
 function maTripStart(genId){
@@ -6755,9 +6764,10 @@ function maTripStart(genId){
 function maTripRecord(genId){
   const g = (DB.gens||[]).find(x=>x && x.id===genId); if(!g || !g.rental) return;
   const gens = maSiteGens(g);
-  const loc = g.rental.siteLoc;
-  const c = (loc && loc.lat) ? [Number(loc.lat), Number(loc.lng)] : routeCoordOf(g.rental.address||g.rental.site||'');
-  try{ localStorage.setItem(MA_TRIP_KEY, JSON.stringify({genIds: gens.map(x=>x.id), lat: c? c[0]:null, lng: c? c[1]:null, gps: !!(loc && loc.lat), at: Date.now()})); }catch(e){}
+  const withLoc = gens.find(x=>x.rental && x.rental.siteLoc && x.rental.siteLoc.lat);
+  const loc = withLoc && withLoc.rental.siteLoc;
+  const c = loc ? [Number(loc.lat), Number(loc.lng)] : routeCoordOf(g.rental.address||g.rental.site||'');
+  try{ localStorage.setItem(MA_TRIP_KEY, JSON.stringify({genIds: gens.map(x=>x.id), lat: c? c[0]:null, lng: c? c[1]:null, gps: !!loc, at: Date.now()})); }catch(e){}
 }
 document.addEventListener('click', e=>{ const a = e.target && e.target.closest && e.target.closest('[data-trip]'); if(a) maTripRecord(a.getAttribute('data-trip')); }, true);
 function maTripDone(){ try{ localStorage.removeItem(MA_TRIP_KEY); }catch(e){} }
@@ -6783,8 +6793,10 @@ async function maTripCheckArrival(){
     const gens = d.genIds.map(id=>(DB.gens||[]).find(x=>x && x.id===id)).filter(g=>g && g.status==='out' && g.rental);
     if(!gens.length){ maTripDone(); return; }
     _maTripGens = gens;
+    const saved = gens.find(x=>x.rental.siteLoc && x.rental.siteLoc.lat);
+    maTripLocNote = !saved ? 'none' : (maDistKm([pos.coords.latitude, pos.coords.longitude], [Number(saved.rental.siteLoc.lat), Number(saved.rental.siteLoc.lng)]) > 0.3 ? 'off' : '');
     maTripSheet(gens, 'arrive');
-    speakText(maTripSpeech(gens, 'arrive')); // 막히면 카드의 "🔊 다시 듣기"로
+    speakText(maTripSpeech(gens, 'arrive')); // 띵동 → 1초 뒤 말함. 막히면 카드의 "🔊 다시 듣기"로
   }catch(e){ /* 위치 권한 없음 등 → 조용히 */ }
   finally{ _maTripChecking = false; }
 }
@@ -18873,7 +18885,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16g';
+const APP_BUILD = '2026-12-16h';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
