@@ -7545,6 +7545,10 @@ function siteLastVisitDate(st){
   });
   return last;
 }
+function patrolGenColor(g){
+  const c = (DB.genColorOverrides && DB.genColorOverrides[g.id]) || (g.model && DB.modelColors ? DB.modelColors[g.model] : null);
+  return c || '#9E9E9E';
+}
 function patrolGenRemain(g){
   if(!(g.hoursKnown && hasMaintBaseline(g))) return null;
   return Math.round(estRemaining(g));
@@ -7557,25 +7561,9 @@ async function openPatrolMapModal(){
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
         <h3 style="margin:0;">🗺 출고중 발전기 지도 <span style="font-size:10px;color:#aaa;font-weight:400;">v1111k</span></h3>
         <span id="patrol-map-count" class="muted" style="font-size:12.5px;"></span>
-        ${patrolOrderToggleHtml()}
-        <span style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;align-items:center;">
-          <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#2C4A66;vertical-align:middle;"></span> 출고중</span>
-          <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#C62828;vertical-align:middle;"></span> 정비 초과</span>
-          <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#EF6C00;vertical-align:middle;"></span> 정비 곧 도래 (밑에 항목 이름)</span>
-          <span><span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:#2C4A66;box-shadow:0 0 0 2px #111;color:#fff;font-size:10px;font-weight:900;text-align:center;line-height:16px;vertical-align:middle;">1</span> 출장 순서(검정 테두리) (동그라미 누르면 1,2,3… · 다시 누르면 정보/빼기)</span>
-          <span><span style="display:inline-block;width:12px;height:12px;border-radius:50%;border:2px dashed #555;vertical-align:middle;"></span> 대략 위치(주소 기준)</span>
-          <span>📍 실선 테두리 = GPS 저장된 정확한 위치</span>
-          <span style="font-weight:800;color:#2E7D32;"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#2E7D32;box-shadow:0 0 0 2px #A5D6A7;vertical-align:middle;"></span> ✓ 한 달 안에 다녀온 곳</span>
-        </span>
+        <span id="patrol-map-legend" style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;align-items:center;"></span>
       </div>
-      <div id="patrol-shared-banner"></div>
-      <div style="display:flex;gap:10px;align-items:stretch;">
-        <div id="patrol-map" style="flex:1;min-width:0;height:calc(97vh - 150px);min-height:480px;border-radius:10px;border:1px solid var(--border);background:#E8EEF4;display:flex;align-items:center;justify-content:center;color:#666;">지도를 불러오는 중…</div>
-        <div id="patrol-map-side" style="flex:0 0 360px;height:calc(97vh - 150px);min-height:480px;overflow:auto;background:#F7F8FA;border:1px solid var(--border);border-radius:10px;padding:10px;">
-          <div style="font-size:14px;font-weight:900;color:#C62828;margin-bottom:6px;">🚐 출장 경로</div>
-          <div id="patrol-map-legs"></div>
-        </div>
-      </div>
+      <div id="patrol-map" style="height:calc(97vh - 150px);min-height:480px;border-radius:10px;border:1px solid var(--border);background:#E8EEF4;display:flex;align-items:center;justify-content:center;color:#666;">지도를 불러오는 중…</div>
       <div id="patrol-map-unknown" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
       <div class="modal-actions" style="margin-top:10px;"><button class="btn primary" onclick="closePatrolMapModal()">닫기</button></div>
     </div>
@@ -7589,7 +7577,6 @@ async function openPatrolMapModal(){
   _patrolMap = L.map(el, {zoomControl:true}).setView([36.35, 127.8], 7);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '&copy; OpenStreetMap'}).addTo(_patrolMap);
   drawPatrolMap(true);
-  patrolCheckSharedRoute();
 }
 function closePatrolMapModal(){
   if(_patrolMap){ try{ _patrolMap.remove(); }catch(e){} _patrolMap = null; _patrolMapLayer = null; }
@@ -7777,46 +7764,14 @@ function drawPatrolMap(fit){
   const shown = sites.filter(st=>st.gps || st.approx);
   _patrolMapSiteList = shown;
   _patrolMarkers = {};
-  // 직접 정한 출장 순서 (지금 출고중이 아닌 현장은 자동으로 정리)
-  const shownKeys = new Set(shown.map(st=>st.key));
-  // 출장 순서 = 🚐 출장 선택과 하나로 맞춥니다.
-  //  - 정비 표에서 🚐 체크를 푼 현장은 순서에서 빠지고
-  //  - 정비 표에서 🚐 체크한(또는 예전에 선택해둔) 현장은 순서 뒤에 차례로 붙습니다
-  const selNow = patrolRouteSelected();
-  const siteByKey = {}; shown.forEach(st=>{ siteByKey[st.key] = st; });
-  let manual = patrolManualOrder().filter(k=>shownKeys.has(k) && siteByKey[k].gens.some(g=>selNow.has(g.id)));
-  [...selNow].forEach(id=>{
-    const st = shown.find(x=>x.gens.some(g=>g.id===id));
-    if(st && !manual.includes(st.key)) manual.push(st.key);
-  });
-  if(JSON.stringify(manual) !== JSON.stringify(patrolManualOrder())) savePatrolManualOrder(manual);
-  const manualNo = {}; manual.forEach((k,i)=>{ manualNo[k] = i+1; });
+  const manualNo = {}; // 출장 순서 기능은 지도에서 뺐음 (2026-12-18)
   const unknown = sites.filter(st=>!st.gps && !st.approx);
   const bounds = [];
-  // 출발지
-  const baseName = _patrolStart ? _patrolStart.name : patrolRouteBase();
-  const base = _patrolStart ? _patrolStart.pos : CITY_COORDS[baseName];
   if(_patrolMyPos){
     L.marker(_patrolMyPos, {icon: L.divIcon({className:'', html:`<div style="width:18px;height:18px;border-radius:50%;background:#1E88E5;border:3px solid #fff;box-shadow:0 0 0 4px rgba(30,136,229,.3),0 1px 4px rgba(0,0,0,.5);"></div>`, iconSize:[18,18], iconAnchor:[9,9]}), title:'내 위치'}).bindTooltip('📍 내 위치').addTo(_patrolMapLayer);
   }
-  if(_patrolStart && _patrolStart.pos) bounds.push(_patrolStart.pos);
-  if(base && !_patrolStart){
-    L.marker(base, {icon: L.divIcon({className:'', html:`<div style="background:#212121;color:#fff;font-weight:800;font-size:11px;padding:3px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4);">🏁 ${escR(baseName)}(출발)</div>`, iconSize:null, iconAnchor:[30,12]})}).addTo(_patrolMapLayer);
-    bounds.push(base);
-  }
-  // 선택된 현장 동선 (지역별, 동선 카드와 같은 순서)
   const selSites = shown.filter(st=>st.gens.some(g=>sel.has(g.id)));
-  const orderNo = {};
-  if(false){ // 지도에서는 자동 지역별 동선을 그리지 않음 (동그라미를 누른 순서 1,2,3…만 사용)
-    const byRegion = {};
-    selSites.forEach(st=>{ const r = routeGroupOf(st.addr); (byRegion[r] = byRegion[r]||[]).push({...st, coord: st.gps||st.approx}); });
-    const colors = ['#C62828','#6A1B9A','#00838F','#EF6C00','#2E7D32','#AD1457','#283593'];
-    Object.keys(byRegion).forEach((r,ri)=>{
-      const route = shortestRouteOrder(base, byRegion[r]);
-      route.forEach((s,i)=>{ orderNo[s.key] = `${r} ${i+1}`; });
-      L.polyline([base, ...route.map(s=>s.coord), base], {color: colors[ri%colors.length], weight:3, opacity:.75, dashArray:'6 6'}).addTo(_patrolMapLayer);
-    });
-  }
+  const usedModels = {};
   shown.forEach(st=>{
     const pos = st.gps || st.approx;
     bounds.push(pos);
@@ -7830,10 +7785,13 @@ function drawPatrolMap(fit){
     const visit = siteLastVisitDate(st);
     const visitDays = visit ? Math.round((new Date(toLocalDateStr(new Date())+'T00:00:00') - new Date(visit+'T00:00:00'))/86400000) : null;
     const recentVisit = visitDays!=null && visitDays <= 30;
-    // 색: 정비 초과 = 빨강, 곧 도래 = 주황, 한 달 안에 다녀옴 = 초록, 나머지 = 남색 · 출장 순서는 굵은 검정 테두리 + 번호
-    const color = alOver ? '#C62828' : (alSoon ? '#EF6C00' : (recentVisit ? '#2E7D32' : '#2C4A66'));
-    const sz = ordNo ? 32 : (recentVisit ? 30 : 26);
-    const html = `<div style="position:relative;width:${sz}px;height:${sz}px;border-radius:50%;background:${color};color:#fff;font-weight:800;font-size:${ordNo? '16px' : '12px'};display:flex;align-items:center;justify-content:center;border:${st.gps? '2.5px solid #fff' : '2.5px dashed #fff'};box-shadow:${ordNo? '0 0 0 3px #111,0 1px 4px rgba(0,0,0,.5)' : (recentVisit? '0 0 0 3px #A5D6A7,0 1px 4px rgba(0,0,0,.5)' : '0 1px 4px rgba(0,0,0,.5)')};">${ordNo? ordNo : (recentVisit? `✓${n}` : n)}${ordNo? `<span style="position:absolute;top:-9px;right:-14px;background:#fff;color:#C62828;border:1.5px solid #C62828;border-radius:8px;font-size:10px;font-weight:900;padding:0 4px;line-height:13px;white-space:nowrap;">${n}대</span>`:''}${(recentVisit && ordNo)? `<span title="한 달 안에 방문" style="position:absolute;bottom:-6px;right:-8px;width:16px;height:16px;border-radius:50%;background:#2E7D32;color:#fff;border:2px solid #fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;">✓</span>`:''}${alTags.length? `<span style="position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);background:${alOver?'#C62828':'#EF6C00'};color:#fff;border-radius:6px;font-size:11.5px;font-weight:800;padding:2px 6px;line-height:14px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4);z-index:2;">${escR(alTags.join('·'))}</span>`:''}</div>`;
+    // 동그라미 색 = 발전기 색(기종 색 / 발전기별 고정색) · 여러 대가 다른 색이면 나눠서 칠함
+    // 테두리: 빨강 = 가야 할 곳(정비알림 있음) · 검정 = 한 달 안에 다녀온 곳 · 없음 = 그 외
+    const gcols = [...new Set(st.gens.map(g=>{ const c = patrolGenColor(g); usedModels[(DB.genColorOverrides && DB.genColorOverrides[g.id])? g.id+' (고정색)' : (g.model||'기종 미설정')] = c; return c; }))];
+    const fill = gcols.length>1 ? `conic-gradient(${gcols.map((c,i)=>`${c} ${Math.round(i*100/gcols.length)}% ${Math.round((i+1)*100/gcols.length)}%`).join(',')})` : gcols[0];
+    const ring = alSoon ? '#E53935' : (recentVisit ? '#111' : null);
+    const sz = ring ? 30 : 26;
+    const html = `<div style="position:relative;width:${sz}px;height:${sz}px;border-radius:50%;background:${fill};color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;font-weight:900;font-size:12.5px;display:flex;align-items:center;justify-content:center;border:${st.gps? '2px solid #fff' : '2px dashed #fff'};box-shadow:${ring? `0 0 0 3.5px ${ring},0 1px 4px rgba(0,0,0,.5)` : '0 1px 4px rgba(0,0,0,.5)'};">${n}${alTags.length? `<span style="position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);background:${alOver?'#C62828':'#EF6C00'};color:#fff;text-shadow:none;border-radius:6px;font-size:11.5px;font-weight:800;padding:2px 6px;line-height:14px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4);z-index:2;">${escR(alTags.join('·'))}</span>`:''}</div>`;
     const genLines = st.gens.map(g=>{
       const rem = patrolGenRemain(g);
       const gAl = maGenAlerts(g, true);
@@ -7859,7 +7817,7 @@ function drawPatrolMap(fit){
       ${phoneRow}
       <div style="color:#555;margin:6px 0 4px;">${escR(st.addr||'-')}</div>
       ${visit? `<div style="font-size:11.5px;font-weight:800;margin-bottom:3px;color:${recentVisit?'#2E7D32':'#777'};">${recentVisit?'✓ ':''}최근 방문 ${visit.slice(2).replace(/-/g,'.')} (${visitDays===0?'오늘':visitDays+'일 전'})${recentVisit?' · 한 달 안에 다녀옴':''}</div>` : `<div style="font-size:11.5px;color:#B23A34;font-weight:700;margin-bottom:3px;">이번 현장 방문 기록 없음</div>`}
-      <div style="font-size:11px;color:${st.gps?'#1565C0':'#888'};margin-bottom:4px;">${st.gps? '📍 GPS 저장된 정확한 위치' : '대략 위치 (주소의 시·군 기준)'}${ordNo? ` · 🚐 출장 ${ordNo}번` : ''}</div>
+      <div style="font-size:11px;color:${st.gps?'#1565C0':'#888'};margin-bottom:4px;">${st.gps? '📍 GPS 저장된 정확한 위치' : '대략 위치 (주소의 시·군 기준)'}</div>
       ${genLines}
       <div style="margin-top:8px;display:flex;gap:6px;">
         <a href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener" style="${popBtn}color:#fff;background:#03C75A;border:1.5px solid #03C75A;">🧭 네이버지도</a>
@@ -7867,35 +7825,27 @@ function drawPatrolMap(fit){
           ? `<a href="#" data-addr="${escR(st.addr||'')}" data-name="${escR((st.customer||st.addr||'목적지'))}" ${st.gps? `data-lat="${Number(st.gps[0])}" data-lng="${Number(st.gps[1])}"` : ''} onclick="event.preventDefault();event.stopPropagation();kakaoNaviGo(this.dataset.addr, this.dataset.lat, this.dataset.lng, this.dataset.name);" style="${popBtn}color:#FEE500;background:#1E1E1E;border:1.5px solid #FEE500;">🚗 카카오내비</a>`
           : `<a href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener" style="${popBtn}color:#3C1E1E;background:#FEE500;border:1.5px solid #E6CF00;">K 카카오맵</a>`}
       </div>
-      <div style="margin-top:6px;display:flex;gap:6px;">
-        ${ordNo
-          ? `<span style="${popBtn}flex:0 0 auto;color:#fff;background:#C62828;border:1.5px solid #C62828;cursor:default;">🚐 ${ordNo}번</span>
-             <button type="button" onclick="patrolMapSetOrder(${shown.indexOf(st)}, '')" style="${popBtn}color:#C62828;background:#fff;border:1.5px solid #C62828;">순서에서 빼기</button>`
-          : `<button type="button" onclick="patrolMapSetOrder(${shown.indexOf(st)}, '${manual.length+1}')" style="${popBtn}color:#C62828;background:#fff;border:1.5px solid #C62828;">🚐 출장 순서에 넣기</button>`}
-      </div>
     </div>`;
     const mk = L.marker(pos, {icon: L.divIcon({className:'', html, iconSize:[sz,sz], iconAnchor:[sz/2,sz/2]}), title: `${st.customer||''} ${st.gens.map(g=>g.id).join(',')}`});
     _patrolMarkers[st.key] = mk;
-    if(ordNo || !_patrolOrderOn){
-      // 이미 번호가 있는 곳, 또는 출장순서 OFF: 누르면 정보창
-      mk.bindPopup(popup, {autoPanPaddingTopLeft:[56,12], autoPanPaddingBottomRight:[12,12], maxWidth:320});
-    } else {
-      // 번호 없는 곳: 누르면 바로 다음 번호(1,2,3…)로 출장 순서에 넣고, 동그라미 안에 큰 번호로 보여줍니다. (정보창은 번호 붙은 동그라미를 다시 누르면 열림)
-      // (누르는 도중에 지도를 다시 그리면 폰에서 터치 처리가 꼬일 수 있어서 한 박자 늦게 처리)
-      const k = st.key, idx = shown.indexOf(st), next = String(manual.length+1);
-      mk.on('click', ()=>{ setTimeout(()=>{ patrolMapSetOrder(idx, next); }, 0); });
-    }
+    mk.bindPopup(popup, {autoPanPaddingTopLeft:[56,12], autoPanPaddingBottomRight:[12,12], maxWidth:320});
     if(!L.Browser || !L.Browser.mobile) mk.bindTooltip(`${escR(st.customer||'')} · ${st.gens.map(g=>escR(g.id)).join(', ')}`, {direction:'top', offset:[0,-12]});
     mk.addTo(_patrolMapLayer);
   });
-  drawPatrolManualRoute(base, baseName, manual.map(k=>{ const st = shown.find(x=>x.key===k); return {st, pos: st.gps||st.approx}; }));
   const cnt = document.getElementById('patrol-map-count');
   const visitedCnt = shown.filter(st=>{ const v = siteLastVisitDate(st); return v && (new Date(toLocalDateStr(new Date())+'T00:00:00') - new Date(v+'T00:00:00'))/86400000 <= 30; }).length;
-  if(cnt) cnt.textContent = `현장 ${shown.length}곳 · 발전기 ${shown.reduce((t,s)=>t+s.gens.length,0)}대 · ✓ 한 달 안에 방문 ${visitedCnt}곳 / 미방문 ${shown.length-visitedCnt}곳${sel.size? ` · 🚐 출장 선택 ${selSites.length}곳`:''}`;
+  if(cnt) cnt.textContent = `현장 ${shown.length}곳 · 발전기 ${shown.reduce((t,s)=>t+s.gens.length,0)}대 · ✓ 한 달 안에 방문 ${visitedCnt}곳 / 미방문 ${shown.length-visitedCnt}곳`;
+  const lg = document.getElementById('patrol-map-legend');
+  if(lg){
+    const dot = (c, ring, dash)=>`<span style="display:inline-block;width:13px;height:13px;border-radius:50%;background:${c};vertical-align:middle;${ring?`box-shadow:0 0 0 2.5px ${ring};`:''}${dash?'border:2px dashed #555;box-sizing:border-box;':''}"></span>`;
+    lg.innerHTML = Object.keys(usedModels).sort().map(m=>`<span style="white-space:nowrap;">${dot(usedModels[m])} ${escR(m)}</span>`).join('')
+      + `<span style="white-space:nowrap;font-weight:800;color:#C62828;">${dot('#fff','#E53935')} 빨강 테두리 = 가야 할 곳(정비알림)</span>`
+      + `<span style="white-space:nowrap;font-weight:800;">${dot('#fff','#111')} 검정 테두리 = 한 달 안에 다녀온 곳</span>`
+      + `<span style="white-space:nowrap;color:#666;">${dot('#ccc',null,true)} 점선 = 대략 위치 · 숫자 = 대수</span>`;
+  }
   const un = document.getElementById('patrol-map-unknown');
   if(un) un.innerHTML = unknown.length ? `📌 주소로 위치를 알 수 없어 지도에 못 찍은 발전기: ${unknown.map(st=>st.gens.map(g=>`${escR(g.id)}(${escR((st.addr||'주소없음').slice(0,18))})`).join(', ')).join(', ')}` : '';
   if(fit && bounds.length) _patrolMap.fitBounds(bounds, {padding:[30,30], maxZoom: 11});
-  if(_patrolShared) patrolRenderSharedBanner(_patrolShared, false);
   setTimeout(()=>{ try{ _patrolMap.invalidateSize(); }catch(e){} }, 150);
 }
 
@@ -7908,7 +7858,6 @@ function initPatrolMapIn(el){
   _patrolMap = L.map(el, {zoomControl:true}).setView([36.35, 127.8], 7);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '&copy; OpenStreetMap'}).addTo(_patrolMap);
   drawPatrolMap(true);
-  patrolCheckSharedRoute();
 }
 async function openQmPatrolMap(){
   pwGateShow(`
@@ -7918,21 +7867,13 @@ async function openQmPatrolMap(){
         <div style="font-size:18px;font-weight:900;color:#C62828;">🗺 출고중 지도 <span style="font-size:10px;color:#aaa;font-weight:400;">v1111k</span></div>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;align-items:center;">
-        <span style="font-size:13px;font-weight:700;">출발지</span>
-        <button type="button" id="qm-start-company" onclick="qmSetPatrolStart(false)" style="padding:7px 10px;font-size:13px;font-weight:800;border-radius:10px;border:2px solid #1B5E20;background:${_patrolStart?'#fff':'#1B5E20'};color:${_patrolStart?'#1B5E20':'#fff'};">🏁 회사(${escR(patrolRouteBase())})</button>
-        <button type="button" id="qm-start-me" onclick="qmSetPatrolStart(true)" style="padding:7px 10px;font-size:13px;font-weight:800;border-radius:10px;border:2px solid #1E88E5;background:${_patrolStart?'#1E88E5':'#fff'};color:${_patrolStart?'#fff':'#1E88E5'};">📍 내 위치</button>
         <button type="button" onclick="qmCenterMyPos()" style="padding:7px 10px;font-size:13px;font-weight:700;border-radius:10px;border:1.5px solid #888;background:#fff;color:#333;">◎ 내 위치 보기</button>
-        ${patrolOrderToggleHtml()}
       </div>
       <div id="qm-map-msg" style="display:none;font-size:12.5px;font-weight:700;margin-bottom:6px;"></div>
       <div id="patrol-map-count" style="font-size:12.5px;color:#555;margin-bottom:4px;"></div>
-      <div style="font-size:11px;color:#666;margin-bottom:6px;line-height:1.5;">
-        <span style="color:#2C4A66;">●</span> 출고중 <span style="color:#C62828;">●</span> 정비 초과 <span style="color:#EF6C00;">●</span> 곧 도래(밑에 항목) · 검정 테두리 큰 숫자 = 출장 순서 · 숫자=대수 · 점선 테두리=대략 위치 <br><span style="color:#2E7D32;font-weight:900;">● ✓초록 = 한 달 안에 다녀온 곳</span>
-      </div>
-      <div id="patrol-shared-banner"></div>
+      <div id="patrol-map-legend" style="display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:#444;margin-bottom:6px;line-height:1.5;align-items:center;"></div>
       <div id="patrol-map" style="height:76vh;min-height:420px;border-radius:12px;border:1px solid #ccc;background:#E8EEF4;display:flex;align-items:center;justify-content:center;color:#666;">지도를 불러오는 중…</div>
       <div id="patrol-map-unknown" style="font-size:11.5px;color:#888;margin-top:6px;"></div>
-      <div id="patrol-map-legs" style="margin-top:8px;"></div>
     </div>`);
   try{
     if(!DB.gens || !DB.gens.length) await qmLoadMaintData();
@@ -18950,7 +18891,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-16n';
+const APP_BUILD = '2026-12-18a';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
