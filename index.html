@@ -7855,7 +7855,7 @@ function drawPatrolMap(fit){
         out.push(`<div style="display:flex;gap:6px;align-items:center;margin-top:5px;"><a href="tel:${d}" onclick="event.stopPropagation();" style="${popBtn}color:#fff;background:#1565C0;border:1.5px solid #1565C0;">📞 전화${rt.manager && !/확인불가/.test(rt.manager)? ' '+escR(rt.manager):''}</a>${isPhone? `<button type="button" data-p="${d}" data-c="${escR(rt.customer||st.customer||'')}" data-m="${escR(rt.manager||'')}" onclick="event.stopPropagation();qmSaveContact(this.dataset.p,this.dataset.c,this.dataset.m)" style="${popBtn}flex:0 0 auto;color:#2E7D32;background:#E8F5E9;border:1.5px solid #66BB6A;">📇 저장</button>` : ''}</div>`); });
       return out.length? out.join('') : '<div style="font-size:11px;color:#999;font-weight:600;margin-top:3px;">(연락처 없음)</div>';
     })();
-    const popup = `<div style="min-width:230px;font-size:12px;line-height:1.4;">
+    const popup = `<div style="min-width:240px;font-size:12px;line-height:1.45;zoom:${isPhone? 1.12 : 1.35};">
       <div style="font-weight:900;font-size:15px;">${escR(st.customer||'거래처 미기재')}</div>
       ${phoneRow}
       <div style="color:#555;margin:6px 0 4px;">${escR(st.addr||'-')}</div>
@@ -7871,7 +7871,7 @@ function drawPatrolMap(fit){
     </div>`;
     const mk = L.marker(pos, {icon: L.divIcon({className:'', html, iconSize:[sz,sz], iconAnchor:[sz/2,sz/2]}), title: `${st.customer||''} ${st.gens.map(g=>g.id).join(',')}`});
     _patrolMarkers[st.key] = mk;
-    mk.bindPopup(popup, {autoPanPaddingTopLeft:[56,12], autoPanPaddingBottomRight:[12,12], maxWidth:320});
+    mk.bindPopup(popup, {autoPanPaddingTopLeft:[56,12], autoPanPaddingBottomRight:[12,12], maxWidth: isPhone? 360 : 480, minWidth: isPhone? 260 : 330});
     if(!L.Browser || !L.Browser.mobile) mk.bindTooltip(`${escR(st.customer||'')} · ${st.gens.map(g=>escR(g.id)).join(', ')}`, {direction:'top', offset:[0,-12]});
     mk.addTo(_patrolMapLayer);
   });
@@ -18936,7 +18936,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-18f';
+const APP_BUILD = '2026-12-18g';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
