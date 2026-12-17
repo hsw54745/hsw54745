@@ -1894,7 +1894,7 @@ async function renderQmMaintList(){
       <div style="text-align:center;margin-bottom:10px;">
         <div style="font-size:22px;font-weight:800;color:#00796B;">🔧 정비관리 (출장용)</div>
         <div style="font-size:15px;color:#555;margin-top:4px;">발전기를 찾아서 "정비등록"을 누르세요</div>
-        <button type="button" onclick="openQmPatrolMap()" style="margin-top:10px;width:100%;padding:12px;font-size:16px;font-weight:800;background:#C62828;color:#fff;border:none;border-radius:12px;cursor:pointer;">🗺 지도로 보기 · 출장 순서/거리</button>
+        <button type="button" onclick="openQmPatrolMap()" style="margin-top:10px;width:100%;padding:12px;font-size:16px;font-weight:800;background:#C62828;color:#fff;border:none;border-radius:12px;cursor:pointer;">🗺 지도로 보기</button>
       </div>
       <div id="qm-maint-body"><div style="text-align:center;color:#999;font-size:15px;padding:20px 0;">불러오는 중...</div></div>
     </div>`);
@@ -6401,7 +6401,6 @@ function renderMaintTab(){
     ${outPrepListHtml()}
     <div class="section-title">🔧 정비 주기 현황 <span class="cnt" id="maint-list-cnt"></span></div>
     <div id="maint-list-wrap"></div>
-    <div id="patrol-route-wrap">${patrolRouteCardHtml()}</div>
   `;
 }
 // ===================== 🔔 정비알림 (2026-12-15) =====================
@@ -7545,6 +7544,23 @@ function siteLastVisitDate(st){
   });
   return last;
 }
+// 지도 보기 필터: all / old(구형만) / 50(50kW만) - 기기마다 기억
+let _patrolMapFilter = (function(){ try{ return localStorage.getItem('gen-map-filter-v1')||'all'; }catch(e){ return 'all'; } })();
+function patrolMapFilterPass(g){
+  if(_patrolMapFilter==='old') return /구형/.test(g.model||'');
+  if(_patrolMapFilter==='50') return capacityOf(g)===50;
+  return true;
+}
+function setPatrolMapFilter(v){
+  _patrolMapFilter = v; try{ localStorage.setItem('gen-map-filter-v1', v); }catch(e){}
+  if(_patrolMap){ try{ _patrolMap.closePopup(); }catch(e){} drawPatrolMap(true); }
+}
+function patrolMapFilterHtml(){
+  const q = isQuickMode();
+  const b = (v, label)=>{ const on = _patrolMapFilter===v;
+    return `<button type="button" onclick="setPatrolMapFilter('${v}')" style="padding:${q?'7px 11px':'5px 10px'};font-size:${q?'13.5px':'12.5px'};font-weight:800;border-radius:10px;border:2px solid #2C4A66;background:${on?'#2C4A66':'#fff'};color:${on?'#fff':'#2C4A66'};cursor:pointer;white-space:nowrap;">${label}</button>`; };
+  return b('all','전체') + b('old','🔧 구형만') + b('50','50kW만');
+}
 function patrolGenColor(g){
   const c = (DB.genColorOverrides && DB.genColorOverrides[g.id]) || (g.model && DB.modelColors ? DB.modelColors[g.model] : null);
   return c || '#9E9E9E';
@@ -7559,13 +7575,14 @@ async function openPatrolMapModal(){
   <div class="overlay" onclick="backdropClick(this,event,closePatrolMapModal)">
     <div class="modal modal-wide" style="text-align:left;max-width:none;width:98vw;max-height:97vh;padding:12px 14px;">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-        <h3 style="margin:0;">🗺 출고중 발전기 지도 <span style="font-size:10px;color:#aaa;font-weight:400;">v1111k</span></h3>
+        <h3 style="margin:0;">🗺 출고중 발전기 지도</h3>
         <span id="patrol-map-count" class="muted" style="font-size:12.5px;"></span>
-        <span id="patrol-map-legend" style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;align-items:center;"></span>
+        <span id="patrol-map-filter" style="display:flex;gap:6px;"></span>
+        <button class="btn primary" style="margin-left:auto;" onclick="closePatrolMapModal()">✕ 지도 닫기</button>
       </div>
+      <div id="patrol-map-legend" style="display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;align-items:center;margin-bottom:6px;"></div>
       <div id="patrol-map" style="height:calc(97vh - 150px);min-height:480px;border-radius:10px;border:1px solid var(--border);background:#E8EEF4;display:flex;align-items:center;justify-content:center;color:#666;">지도를 불러오는 중…</div>
       <div id="patrol-map-unknown" class="muted" style="font-size:11.5px;margin-top:6px;"></div>
-      <div class="modal-actions" style="margin-top:10px;"><button class="btn primary" onclick="closePatrolMapModal()">닫기</button></div>
     </div>
   </div>`;
   try{ await loadLeaflet(); }
@@ -7760,7 +7777,8 @@ function drawPatrolMap(fit){
   if(_patrolMapLayer){ _patrolMapLayer.remove(); }
   _patrolMapLayer = L.layerGroup().addTo(_patrolMap);
   const sel = patrolRouteSelected();
-  const sites = patrolMapSites();
+  const fb = document.getElementById('patrol-map-filter'); if(fb) fb.innerHTML = patrolMapFilterHtml();
+  const sites = patrolMapSites().map(st=>({...st, gens: st.gens.filter(patrolMapFilterPass)})).filter(st=>st.gens.length);
   const shown = sites.filter(st=>st.gps || st.approx);
   _patrolMapSiteList = shown;
   _patrolMarkers = {};
@@ -7834,7 +7852,7 @@ function drawPatrolMap(fit){
   });
   const cnt = document.getElementById('patrol-map-count');
   const visitedCnt = shown.filter(st=>{ const v = siteLastVisitDate(st); return v && (new Date(toLocalDateStr(new Date())+'T00:00:00') - new Date(v+'T00:00:00'))/86400000 <= 30; }).length;
-  if(cnt) cnt.textContent = `현장 ${shown.length}곳 · 발전기 ${shown.reduce((t,s)=>t+s.gens.length,0)}대 · ✓ 한 달 안에 방문 ${visitedCnt}곳 / 미방문 ${shown.length-visitedCnt}곳`;
+  if(cnt) cnt.textContent = `${_patrolMapFilter==='old'?'🔧 구형만 · ':(_patrolMapFilter==='50'?'50kW만 · ':'')}현장 ${shown.length}곳 · 발전기 ${shown.reduce((t,s)=>t+s.gens.length,0)}대 · ✓ 한 달 안에 방문 ${visitedCnt}곳 / 미방문 ${shown.length-visitedCnt}곳`;
   const lg = document.getElementById('patrol-map-legend');
   if(lg){
     const dot = (c, ring, dash)=>`<span style="display:inline-block;width:13px;height:13px;border-radius:50%;background:${c};vertical-align:middle;${ring?`box-shadow:0 0 0 2.5px ${ring};`:''}${dash?'border:2px dashed #555;box-sizing:border-box;':''}"></span>`;
@@ -7863,10 +7881,11 @@ async function openQmPatrolMap(){
   pwGateShow(`
     <div style="background:#F4F6F5;border-radius:16px;padding:12px 10px;max-width:900px;width:100%;max-height:96vh;overflow:auto;">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-        <button type="button" onclick="qmClosePatrolMap()" style="background:#fff;border:2px solid #2C4A66;color:#2C4A66;font-size:15px;font-weight:700;padding:7px 14px;border-radius:10px;">← 뒤로</button>
-        <div style="font-size:18px;font-weight:900;color:#C62828;">🗺 출고중 지도 <span style="font-size:10px;color:#aaa;font-weight:400;">v1111k</span></div>
+        <div style="font-size:18px;font-weight:900;color:#C62828;">🗺 출고중 지도</div>
+        <button type="button" onclick="qmClosePatrolMap()" style="margin-left:auto;background:#2C4A66;border:2px solid #2C4A66;color:#fff;font-size:15px;font-weight:800;padding:7px 14px;border-radius:10px;">✕ 닫기</button>
       </div>
       <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;align-items:center;">
+        <span id="patrol-map-filter" style="display:flex;gap:6px;"></span>
         <button type="button" onclick="qmCenterMyPos()" style="padding:7px 10px;font-size:13px;font-weight:700;border-radius:10px;border:1.5px solid #888;background:#fff;color:#333;">◎ 내 위치 보기</button>
       </div>
       <div id="qm-map-msg" style="display:none;font-size:12.5px;font-weight:700;margin-bottom:6px;"></div>
@@ -8069,6 +8088,7 @@ function renderMaintList(){
       <button class="btn sm${maintCapacityFilter==null?' primary':''}" onclick="clearMaintCapacityFilter()">전체</button>
       ${capacityEntries.map(([cap,cnt])=>`<button class="btn sm${maintCapacityFilter===cap?' primary':''}" onclick="viewCapacityMaintList(${cap})">${cap}kW <span class="muted" style="font-size:11px;">(${cnt})</span></button>`).join('')}
       <span class="muted" style="margin-left:6px;padding-left:10px;border-left:1px solid var(--border);font-size:12px;">정비주기·임박 기준(${DB.warnThreshold||50}h 전)은 <a href="#" onclick="event.preventDefault();maGoSettings()" style="font-weight:700;">🔔 정비알림 → 알림 설정</a>에서</span>
+      <button class="btn sm primary" style="margin-left:auto;" onclick="openPatrolMapModal()">🗺 지도로 보기</button>
     </div>`;
 
   const rowHtml = {};
@@ -8090,7 +8110,6 @@ function renderMaintList(){
     return `<tr>
       <td class="gid">${g.id}</td>
       <td class="wrap-ok">${displayModel(g)}</td>
-      <td style="text-align:center;">${(g.status==='out' && g.rental) ? `<input type="checkbox" style="width:18px;height:18px;cursor:pointer;" title="출장 동선에 넣기" ${patrolRouteSelected().has(g.id)?'checked':''} onchange="togglePatrolRouteGen('${g.id}', this.checked)">` : ''}</td>
       <td class="wrap-ok" style="font-size:12px;min-width:150px;max-width:220px;line-height:1.35;">${(g.status==='out' && g.rental) ? (()=>{ const rt = g.rental;
         return `<b style="font-size:12.5px;">${escR(rt.customer||'-')}</b>${rt.site && rt.site!==rt.customer? ` <span class="muted" style="font-size:11px;">(${escR(rt.site)})</span>`:''}
         ${(rt.manager||rt.phone)? `<div style="font-size:11.5px;margin-top:2px;">${rt.manager? '👤 '+escR(rt.manager)+' ':''}${rt.phone? telLinkHtml(rt.phone):''}</div>`:''}
@@ -8126,7 +8145,7 @@ function renderMaintList(){
     ${sortBarHtml}
     ${sorted.length===0 ? `<div class="empty">${maintCapacityFilter!=null? `${maintCapacityFilter}kW 용량의 발전기가 없습니다.` : '검색 결과가 없습니다.'}</div>` : `
     <div class="table-scroll"><table>
-      <thead><tr><th>번호</th><th>모델</th><th title="체크한 출고중 발전기만 아래 출장 동선에 들어갑니다">🚐 출장</th><th>거래처 · 담당자 · 주소</th><th>출고지역</th><th title="출고일 · 출고일 포함 사용일수">출고일</th><th>순회점검</th><th>탱크청소</th><th>엔진오일양</th><th title="부하 50%~70% 기준 시간당 연료">연비(L/h)</th><th>탱크용량</th><th>총중량</th><th>현황</th><th>정비 주기</th><th>상태</th><th></th></tr></thead>
+      <thead><tr><th>번호</th><th>모델</th><th>거래처 · 담당자 · 주소</th><th>출고지역</th><th title="출고일 · 출고일 포함 사용일수">출고일</th><th>순회점검</th><th>탱크청소</th><th>엔진오일양</th><th title="부하 50%~70% 기준 시간당 연료">연비(L/h)</th><th>탱크용량</th><th>총중량</th><th>현황</th><th>정비 주기</th><th>상태</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`}`;
 }
@@ -9867,7 +9886,7 @@ function renderManualTab(){
       ['도·시별 묶기', '엔진오일·출장점검처럼 출장 가서 하는 항목은 카드를 펼치면 위에 도(권역) 버튼(전체 / 경기남부 3 / 충청도 1 / 입고 2 …)이 나오고, 목록은 도 → 시 순서로 "📍 경기남부 · 화성 2대" 제목 아래 묶여 나옵니다. 도 버튼을 누르면 그 도만 보입니다. 공장 작업 항목은 묶지 않습니다.'],
       ['🚐 현장 도착 점검 안내 (폰)', '퀵메뉴 정비알림 카드에서 네이버/카카오로 길찾기를 하면 목적지가 기억됩니다. 출발 후 12시간 안에 현장에서 앱을 다시 열면(위치 권한 필요, 현장 GPS 저장된 곳 1.5km·주소만 있으면 시·군 기준 8km 안) "현장 도착" 창이 뜨고 음성으로 "명문산업 현장입니다. S9번 발전기. 엔진오일 교체, 냉각계통 체크, 누적시간 확인, 팬벨트 점검. 오일은 11리터예요. 수고하세요."처럼 발전기별 점검 항목을 읽어줍니다. 엔진오일은 교체 시기(초과·곧 도래)면 "교체", 아니면 "점검"이고, 나머지 항목은 [🔔 정비알림 → 알림 설정]의 "📋 현장 도착 점검 항목"에서 쉼표로 구분해 고칠 수 있습니다. 창의 항목에는 체크칸이 있어 하나씩 체크하며 볼 수 있습니다(저장은 안 됨). 음성이 안 나오면 "🔊 다시 듣기"를 누르세요.'],
       ['🏭 공장 작업 항목', '수분체크·냉각계통 교환(부동액·워터펌프·텐셔너·서모스탯)·탱크청소처럼 출장 가서 못 하는 작업은 알림 설정의 "🏭 공장 작업"에 체크되어 있습니다(미리 알림 기본 100h 전). 이 항목들은 정비지도에서 빠지고, 알림 목록에서는 "🏭 공장 작업" 표시와 함께 지금 입고되어 있는 발전기가 "입고 중 · 지금 작업 가능"(초록)으로 맨 위에 나옵니다. 출고중인 발전기는 "입고되면"으로 표시되어 들어올 때 미리 준비할 수 있습니다. 체크를 바꾸면 다른 항목도 공장 작업으로 돌릴 수 있습니다.'],
-      ['정비지도 색', '출고중 지도의 동그라미가 정비 초과면 빨강, 곧 도래면 주황으로 바뀌고 동그라미 밑에 해야 할 항목 이름(오일·점검 등, 공장 작업 항목은 제외)이 붙습니다. 한 달 안에 다녀온 곳은 초록, 출장 순서는 검정 테두리 + 큰 숫자입니다.'],
+      ['정비지도 색', '출고중 지도(정비관리 → 🗺 지도로 보기, 퀵메뉴 정비관리 → 🗺 지도로 보기)의 동그라미는 발전기 색(기종 색 / 발전기별 고정색)으로 칠해지고, 안의 숫자는 대수입니다. 빨강 테두리 = 가야 할 곳(정비알림 있음, 밑에 항목 이름 · 공장 작업 항목 제외), 검정 테두리 = 한 달 안에 다녀온 곳, 점선 = 대략 위치입니다. 위쪽 [전체 / 🔧 구형만 / 50kW만]으로 골라 볼 수 있습니다. 출장 순서·동선 기능은 없앴습니다.'],
       ['퀵메뉴 🔔 정비알림', '폰 퀵메뉴 첫 화면 버튼(예전 "부자재만 출고/회수" 자리)입니다. 괄호 숫자가 알림 걸린 발전기 대수이고, 누르면 정비 종류별 카드가 나오고, 카드를 누르면 해당 발전기 목록이 펼쳐집니다. 부자재만 출고는 사무실 [출고중] 화면의 "📦 부자재만 출고" 버튼으로 합니다.']
     ])}
 
@@ -18891,7 +18910,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-18a';
+const APP_BUILD = '2026-12-18b';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
