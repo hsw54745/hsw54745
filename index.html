@@ -4784,6 +4784,12 @@ function dow(dateStr){
   return `${dateStr}(${days[d.getDay()]})`;
 }
 // 날짜와 임박 상태를 한 줄로 합쳐서 보여줄 때 사용 (열 헤더가 "입고예정일"이므로 여기선 접두어 없이 날짜+상태만 표기)
+// "이성웅(해성발전기 퀵메뉴)"처럼 이름 뒤 괄호는 아래 줄에 작게 (표 칸을 좁게)
+function personNameStackHtml(v){
+  const t = String(v||'').trim(); if(!t) return '-';
+  const m = t.match(/^([^(]+)\((.+)\)$/);
+  return m ? `${escR(m[1].trim())}<div style="font-size:10px;opacity:.8;">(${escR(m[2])})</div>` : escR(t);
+}
 function inDateSuffix(dateStr){
   const diff = daysFromToday(dateStr);
   return diff===0? '오늘' : (diff<0? '지연' : `${diff}일전`);
@@ -6215,7 +6221,7 @@ function renderOutList(){
       <td><input type="checkbox" class="bulk-in-chk" data-gid="${g.id}" ${bulkInSelection.has(g.id)?'checked':''} onchange="toggleBulkInSelect('${g.id}', this.checked)"></td>
       <td class="gid">${g.id}</td>
       <td class="wrap-ok" style="min-width:190px;word-break:keep-all;">${displayModel(g)}${genLengthHtml(g)}${outPatrolHtml(g)}${usableCapacityHtml(g)}${(rt.fuelRequested!=null||rt.fuelActual!=null)? ` <span class="pill" style="color:var(--primary-dark);border-color:var(--primary);background:var(--primary-tint);" title="출고시 연료를 넣어드렸으니 입고시 잔량을 확인해주세요.">⛽ 기름체크 필요</span>`:''}${rt.forcedOut? `<div><span class="pill danger">🚨 미입금 출고</span></div><div class="muted" style="font-size:11px;color:var(--danger);">사유: ${escR(rt.forceReason||'-')}${rt.forcedBy? ` (${escR(rt.forcedBy)})`:''}</div>`:''}</td>
-      <td class="muted" style="font-size:11px;">${rt.loadConfirmedBy? escR(rt.loadConfirmedBy) : (rt.outProcessedBy? escR(rt.outProcessedBy) : '-')}</td>
+      <td class="muted" style="font-size:11px;white-space:nowrap;">${personNameStackHtml(rt.loadConfirmedBy || rt.outProcessedBy)}</td>
       <td>${(()=>{ const v=g.voltage||rt.voltage; const c=voltageColor(v); return v? `<span style="${c?`color:${c};font-weight:700;`:''}">${escR(v)}</span>` : '<span class="muted">-</span>'; })()}</td>
       <td style="white-space:nowrap;">${(()=>{ const c = cityOf(rt.address||rt.site||''); return c? `<span class="pill" style="background:#E8EEF4;color:#5B7FA6;border-color:#5B7FA6;">${escR(c)}</span>` : '<span class="muted" style="font-size:11.5px;">-</span>'; })()}</td>
       <td class="wrap-ok">
@@ -19147,7 +19153,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-22h';
+const APP_BUILD = '2026-12-22i';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
