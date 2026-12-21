@@ -1411,6 +1411,10 @@ async function openQmOutDetail(id){
       ['임대 일수', r.outDate? {raw: `<span style="color:#C0392B;">${rentalUsedDaysInclusive({outDate: r.outDate, inDate: todayStr()})||'-'}일째</span>`} : null],
       
       ['출고시 누적사용시간', hoursDisplay],
+      ...(g.hoursKnown? (()=>{ const ri = maReadInfo(g); const out = [];
+        if(ri.read) out.push(['현장확인 누적', `${ri.read.h.toLocaleString()}h (${fmtDateKR(ri.read.d)})`]);
+        out.push(['예상 누적(추정)', {raw: `${Math.round(estCurrentHours(g)).toLocaleString()}h <span style="font-size:.85em;font-weight:700;color:#8A6D00;background:#FFF4CC;border-radius:4px;padding:0 4px;">추정</span>`}]);
+        return out; })() : []),
             ['연료 요청/실제(L)', (r.fuelRequested!=null || r.fuelActual!=null) ? `요청 ${r.fuelRequested!=null?r.fuelRequested:'-'} / 실제 ${r.fuelActual!=null?r.fuelActual:'-'}` : null],
       ['부자재', r.supplies],
       ['비고', r.note]
@@ -6599,10 +6603,37 @@ function maLastHtml(it, r, g, big){
 }
 // 엔진오일: 출고시 누적 · 나간 일수 · 현재 추정 누적 (입고면 현재 누적)
 // 누적시간 한 줄: 출고중은 추정값(🔮 … 추정), 입고는 현재 누적. 누적 모르는 발전기는 표시 안 함
+// 출고중 발전기의 실측 정보: 출고시 누적, 출고 뒤 현장에서 계기를 읽은 값(있으면)
+function maReadInfo(g){
+  const rt = g && g.rental; if(!rt) return {start:null, read:null};
+  const start = (rt.startHours!=null && rt.startHours!=='') ? Number(rt.startHours) : null;
+  const estStart = (typeof transferChainStartDate==='function' ? transferChainStartDate(g) : null) || rt.outDate || '';
+  const read = (g.hoursReadDate && g.hoursReadDate > estStart) ? {h: Number(g.hours)||0, d: g.hoursReadDate} : null;
+  return {start, read};
+}
+function maShortDate(d){ return d? String(d).slice(5).replace('-','.') : ''; }
+// 누적시간 한 줄: 출고중은 출고시 누적 · 현장확인(있으면) · 예상 누적(추정), 입고는 현재 누적. 누적 모르는 발전기는 표시 안 함
 function maHoursText(g){
   if(!g.hoursKnown) return '';
-  if(g.status==='out' && g.rental) return `🔮 예상 누적 <b>${Math.round(estCurrentHours(g)).toLocaleString()}h</b> <span style="font-size:.85em;font-weight:700;color:#8A6D00;background:#FFF4CC;border-radius:4px;padding:0 4px;">추정</span>`;
+  if(g.status==='out' && g.rental){
+    const {start, read} = maReadInfo(g);
+    const parts = [];
+    if(start!=null) parts.push(`🚚 출고시 <b>${start.toLocaleString()}h</b>`);
+    if(read) parts.push(`📟 현장확인 <b>${read.h.toLocaleString()}h</b> <span style="color:#888;">(${maShortDate(read.d)})</span>`);
+    parts.push(`🔮 예상 <b>${Math.round(estCurrentHours(g)).toLocaleString()}h</b> <span style="font-size:.85em;font-weight:700;color:#8A6D00;background:#FFF4CC;border-radius:4px;padding:0 4px;">추정</span>`);
+    return parts.join(' · ');
+  }
   return `⏱ 현재 누적 <b>${(Number(g.hours)||0).toLocaleString()}h</b> <span style="font-size:.85em;color:#2E7D32;">(입고)</span>`;
+}
+// 사무실 전체표 칸용: 예상(추정)을 크게, 출고시·현장확인은 아래 작게
+function maHoursCell(g){
+  if(!g.hoursKnown) return '';
+  if(g.status==='out' && g.rental){
+    const {start, read} = maReadInfo(g);
+    const sub = [start!=null? `출고 ${start.toLocaleString()}h` : '', read? `현장 ${read.h.toLocaleString()}h(${maShortDate(read.d)})` : ''].filter(Boolean).join(' · ');
+    return `<b>${Math.round(estCurrentHours(g)).toLocaleString()}h</b> <span style="font-size:.85em;font-weight:700;color:#8A6D00;background:#FFF4CC;border-radius:4px;padding:0 4px;">추정</span>${sub? `<div style="font-size:10.5px;color:#888;">${sub}</div>`:''}`;
+  }
+  return `<b>${(Number(g.hours)||0).toLocaleString()}h</b> <span style="font-size:.85em;color:#2E7D32;">(입고)</span>`;
 }
 function maHoursHtml(g, big){
   const t = maHoursText(g); if(!t) return '';
@@ -6625,7 +6656,7 @@ function maOilInfoHtml(g, big){
   if(g.status==='out' && rt){
     const days = rt.outDate ? daysSinceDate(rt.outDate)+1 : null;
     const sh = (rt.startHours!=null && rt.startHours!=='') ? Number(rt.startHours).toLocaleString()+'h' : '확인불가';
-    rows = [row('🛢 엔진오일양', oilTxt), row('⏱ 출고시 누적', sh), row('📅 출고일', rt.outDate? `${String(rt.outDate).slice(2).replace(/-/g,'.')} (${days}일째)` : '미기재'), row('🔮 예상 누적', Math.round(estCurrentHours(g)).toLocaleString()+'h <span style="font-size:.85em;font-weight:700;color:#8A6D00;background:#FFF4CC;border-radius:4px;padding:0 4px;">추정</span>')];
+    rows = [row('🛢 엔진오일양', oilTxt), row('⏱ 출고시 누적', sh), row('📅 출고일', rt.outDate? `${String(rt.outDate).slice(2).replace(/-/g,'.')} (${days}일째)` : '미기재'), ...(maReadInfo(g).read? [row('📟 현장확인', maReadInfo(g).read.h.toLocaleString()+'h ('+maShortDate(maReadInfo(g).read.d)+')')] : []), row('🔮 예상 누적', Math.round(estCurrentHours(g)).toLocaleString()+'h <span style="font-size:.85em;font-weight:700;color:#8A6D00;background:#FFF4CC;border-radius:4px;padding:0 4px;">추정</span>')];
   } else rows = [row('🛢 엔진오일양', oilTxt), row('⏱ 현재 누적', (Number(g.hours)||0).toLocaleString()+'h (입고)')];
   return big
     ? `<div style="font-size:${fs};color:#2C4A66;background:#EEF3F8;border-radius:8px;padding:6px 10px;margin-top:6px;">${rows.join('')}</div>`
@@ -7102,7 +7133,7 @@ function renderAlertsTab(){
       <summary style="cursor:pointer;font-weight:800;font-size:14px;">📋 전체 발전기 정비 한눈에 보기 (${gensAll.length}대)</summary>
       <div class="table-wrap" style="margin-top:6px;"><table>
         <thead><tr><th>번호</th><th>모델</th><th>지역</th><th>위치</th><th style="white-space:nowrap;">누적시간</th>${items.map(it=>`<th style="white-space:nowrap;" title="${escR(it.desc||'')}">${escR(it.name)}<div style="font-size:10px;font-weight:400;color:#888;">${it.builtin? '정비주기' : (it.basis==='d'? it.cycle+'일마다' : it.cycle.toLocaleString()+'h마다')}</div></th>`).join('')}</tr></thead>
-        <tbody>${maOfficeGrouped(gensAll.map(g=>({g}))).map(x=> x.header ? `<tr><td colspan="${5+items.length}" style="background:${x.header==='입고'?'#E8F5E9':'#EEF3F8'};color:#2C4A66;font-weight:800;font-size:12.5px;padding:5px 10px;">${x.header==='입고'?'🏭':'📍'} ${escR(x.header)} <span class="muted" style="font-weight:600;">${x.n}대</span></td></tr>` : (g=>`<tr><td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td><td style="white-space:nowrap;font-size:12px;">${escR(g.model||'')}</td><td style="white-space:nowrap;">${maCityPill(g)}</td><td style="font-size:11.5px;max-width:180px;" class="wrap-ok">${escR(maWhereText(g))}</td><td style="white-space:nowrap;font-size:12px;">${maHoursText(g).replace(/🔮 예상 누적 |⏱ 현재 누적 /,'') || '<span class="muted">확인불가</span>'}</td>${items.map(it=>cell(it,g)).join('')}</tr>`)(x.g)).join('')}</tbody>
+        <tbody>${maOfficeGrouped(gensAll.map(g=>({g}))).map(x=> x.header ? `<tr><td colspan="${5+items.length}" style="background:${x.header==='입고'?'#E8F5E9':'#EEF3F8'};color:#2C4A66;font-weight:800;font-size:12.5px;padding:5px 10px;">${x.header==='입고'?'🏭':'📍'} ${escR(x.header)} <span class="muted" style="font-weight:600;">${x.n}대</span></td></tr>` : (g=>`<tr><td style="font-weight:800;white-space:nowrap;">${escR(g.id)}</td><td style="white-space:nowrap;font-size:12px;">${escR(g.model||'')}</td><td style="white-space:nowrap;">${maCityPill(g)}</td><td style="font-size:11.5px;max-width:180px;" class="wrap-ok">${escR(maWhereText(g))}</td><td style="white-space:nowrap;font-size:12px;">${maHoursCell(g) || '<span class="muted">확인불가</span>'}</td>${items.map(it=>cell(it,g)).join('')}</tr>`)(x.g)).join('')}</tbody>
       </table></div>
       <div class="muted" style="font-size:11px;margin-top:4px;">"-" = 대상 아님(모델 제외·입고중인 날짜 항목) · "누적없음" = 누적시간 확인불가 발전기(계기 달면 자동 계산)</div>
     </details>
@@ -18998,7 +19029,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-19c';
+const APP_BUILD = '2026-12-22a';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
