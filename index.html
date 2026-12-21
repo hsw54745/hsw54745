@@ -9970,7 +9970,7 @@ function renderManualTab(){
       ['인수증 미리보기', '실제 출고 처리 없이 인수증만 미리 보기 · 🖨 인쇄하기로 바로 인쇄 · 파일 다운로드 · 공유'],
       ['입고 처리', '반납받을 때 눌러서 입고 처리합니다(누적시간, 연료 측정 등 입력). 연료를 넣어드린 발전기인데 실제로 손도 안 대고 그대로 반납된 경우는 "⛽ 연료사용안함" 버튼을 누르면 높이 측정 없이 그렇게 기록되고, [입고] 목록의 "남은연료" 칸에도 "연료사용안함"으로 표시됩니다(다른 측정값처럼 "초기화" 버튼으로 지울 수 있습니다).'],
       ['⚡ 강제입고', '발전기를 새로 등록해서 시스템을 처음 시작할 때 쓰는 기능입니다. 거래처 등 정보 입력 없이 바로 [입고] 상태로 전환되고, 이번 출고 이력은 남기지 않습니다. 누적 사용시간은 여기서 입력되지 않으므로, 실제 값은 [설정 → 발전기 모델 설정 → 관리]에서 직접 입력해야 합니다. 평소 운영 중 실수로 출고 처리한 걸 되돌리는 용도가 아니라, 초기 세팅 때 주로 사용합니다.'],
-      ['🚫 출고취소', '실제로 출고 나갔다가 취소된 건에 사용합니다. 거래처 등 정보 입력 없이 바로 [입고] 상태로 전환되지만, 취소 사유와 "비용발생"/"비용발생 안함"을 반드시 선택해야 하며 이 내용은 기록으로 남습니다.'],
+      ['🚫 출고취소', '실제로 출고 나갔다가 취소된 건에 사용합니다. 거래처 등 정보 입력 없이 바로 [입고] 상태로 전환되지만, 취소 사유와 "비용발생"/"비용발생 안함"을 반드시 선택해야 하며 이 내용은 기록으로 남습니다. 상차완료를 실수로 눌렀으면 같은 창의 [↩ 출고대기로 되돌리기]를 누르면 거래처·현장·부자재·문자오더가 그대로 [출고 대기]로 돌아갑니다. 발전기를 잘못 보냈거나 다른 발전기로 바뀌었으면 [🔁 다른 발전기로 교체]에서 입고중인 발전기를 골라 누르면, 임대 정보는 그대로 두고 발전기만 바뀝니다(전압이 다르면 새 발전기 전압을 현장 요청 전압으로 기록, 배차 운임 연결도 옮김).'],
       ['한번에 입고', '왼쪽 체크박스로 여러 대를 선택하면 뜨는 "한번에 입고" 버튼으로, 여러 대를 한 번에 정상입고 처리합니다. 발전기별 입고시 누적 사용시간을 대별로 각각 입력합니다. (고장 등록이 필요하거나 연료 높이 측정이 필요한 경우는 개별 "입고 처리"를 이용해주세요)'],
       ['입금 확인', '🚨 미입금 출고 건의 입금 확인 처리.'],
       ['🔻 철수(회수) 요청', '퀵메뉴에서 등록된 철수 요청 문자가 [출고중] 화면 맨 위에 빨간 카드로 표시됩니다. 새로 등록되면 문자오더와 마찬가지로 30초 이내에 음성 알림("철수요청이 등록되었습니다")이 울립니다(음성 알림 사용 시간대 안일 때만). 다 처리했으면 "🗑 삭제"로 지우면 됩니다. 철수 문자의 연락처·주소가 지금 출고중인 발전기 중 하나와 일치하면, [출고중] 목록에서 그 발전기 줄이 주황색 배경으로 강조되고 "🔻 철수오더확인" 버튼이 자동으로 뜹니다 — 누르면 문자 원문과 함께, 문자에서 인식한 회수예정일(오늘/내일/"OO일 후"/특정 날짜 "18일" 등)을 보여주고, "이 날짜로 반납예정일에 적용" 버튼으로 바로 그 발전기의 반납예정일(사용일수)에 반영할 수 있습니다. 배경 강조는 해당 철수요청을 삭제하거나(위 카드에서), 그 발전기가 실제로 입고 처리되면 자동으로 사라집니다.'],
@@ -15277,6 +15277,18 @@ function cancelOutPrompt(id){
         <button class="btn primary" style="width:100%;font-size:16px;padding:12px;" onclick="revertOutToPending('${id}')">↩ 출고대기로 되돌리기</button>
         <div class="hint" style="margin-top:6px;">거래처·현장·연료·부자재 정보와 문자오더가 그대로 [출고 대기]에 다시 올라갑니다. 부자재 재고도 되돌려집니다.</div>
       </div>
+      ${(()=>{ const reserved = new Set((DB.reservations||[]).map(r=>r.genId));
+        const cands = activeGens().filter(x=>x.id!==g.id && x.status==='in' && !x.underRepair && !x.external && !reserved.has(x.id)).sort(sortByIdNatural);
+        return `<div style="background:#EEF3F8;border:2px solid #2C4A66;border-radius:12px;padding:12px;margin:0 0 14px;">
+        <div style="font-weight:800;color:#2C4A66;margin-bottom:6px;text-align:center;">🔁 다른 발전기로 교체</div>
+        <select id="f-swap-gen" onchange="swapGenVoltHint('${id}')" style="width:100%;font-size:14px;padding:7px;">
+          <option value="">교체할 발전기 선택 (입고중 ${cands.length}대)</option>
+          ${cands.map(x=>`<option value="${x.id}">${genPickOptionLabel(x)}</option>`).join('')}
+        </select>
+        <div id="f-swap-hint" class="hint" style="margin-top:6px;"></div>
+        <button class="btn" style="width:100%;margin-top:8px;font-weight:800;border-color:#2C4A66;color:#2C4A66;" onclick="swapOutGenerator('${id}')">이 발전기로 교체하기</button>
+        <details class="info-toggle" style="margin-top:4px;"><summary></summary><p class="muted" style="font-size:12px;">거래처·현장·출고일·연료·부자재·비고·문자오더는 그대로 두고 발전기만 바꿉니다. ${escR(g.id)}는 입고 상태로 돌아가고(이번 출고 기록은 남지 않음, 출고취소 이력에 "발전기 교체"로 남김), 새 발전기는 지금 누적시간으로 출고됩니다. 배차 운임 연결도 새 발전기로 옮깁니다.</p></details>
+      </div>`; })()}
       <div class="modal-sub">아예 취소하는 경우: 이번 출고 이력(임대 기록)은 남기지 않고 바로 창고 재고로 전환됩니다. 취소 사유와 비용 발생 여부를 남겨주세요.</div>
       <div class="field"><label>취소 사유</label><textarea id="f-cancelout-reason" placeholder="예: 고객 단순 변심, 중복 출고 등"></textarea></div>
       <div id="f-cancelout-err" class="err" style="display:none;"></div>
@@ -15287,6 +15299,52 @@ function cancelOutPrompt(id){
       </div>
     </div>
   </div>`;
+}
+function swapGenVoltHint(oldId){
+  const el = document.getElementById('f-swap-hint'); if(!el) return;
+  const o = findGen(oldId), n = findGen((document.getElementById('f-swap-gen')||{}).value);
+  if(!o || !n){ el.innerHTML = ''; return; }
+  const want = (o.rental && o.rental.voltage) || o.voltage || '';
+  el.innerHTML = (want && normVoltage(n.voltage)!==normVoltage(want))
+    ? `<span style="color:var(--danger);font-weight:700;">⚠ ${escR(n.id)} 지금 전압 ${escR(n.voltage||'미설정')} · 현장 요청 ${escR(want)} → 교체하면 ${escR(n.id)} 전압을 ${escR(want)}(으)로 바꿔 기록합니다.</span>`
+    : `전압 ${escR(n.voltage||'미설정')} · 현장 요청과 같음`;
+}
+async function swapOutGenerator(oldId){
+  const o = findGen(oldId);
+  const newId = (document.getElementById('f-swap-gen')||{}).value;
+  const n = findGen(newId);
+  if(!o || o.status!=='out' || !o.rental){ closeModal(); return; }
+  if(!n){ const h = document.getElementById('f-swap-hint'); if(h) h.innerHTML = '<span style="color:var(--danger);font-weight:700;">교체할 발전기를 골라주세요.</span>'; return; }
+  if(n.status!=='in' || n.underRepair || (DB.reservations||[]).some(r=>r.genId===n.id)){ showInfoModal(`${n.id}는 지금 교체할 수 없는 상태입니다(출고중·수리중·출고대기 등록).`); return; }
+  const rt = o.rental;
+  const who = DB.currentUserName||null, at = nowDateTimeStr();
+  const want = rt.voltage || o.voltage || '';
+  let voltFrom = null;
+  if(want && normVoltage(n.voltage)!==normVoltage(want)){ voltFrom = n.voltage||''; n.voltage = want; n.voltageUpdatedAt = at; n.voltageUpdatedAtMs = Date.now(); n.voltageUpdatedBy = who; }
+  n.rental = Object.assign({}, rt, {
+    startHours: n.hoursKnown ? (n.hours||0) : (rt.startHours!=null? rt.startHours : 0),
+    swappedFrom: o.id, swappedAt: at, swappedBy: who
+  });
+  n.status = 'out';
+  o.status = 'in'; o.rental = null;
+  DB.cancelOutHistory = DB.cancelOutHistory || [];
+  DB.cancelOutHistory.push({ id: uid(), genId: o.id, customer: rt.customer||'', site: rt.address||rt.site||'', outDate: rt.outDate||'',
+    reason: `발전기 교체 → ${n.id}`, costIncurred: false, cancelledAt: at, cancelledBy: who, swappedTo: n.id });
+  closeModal();
+  await saveGens();
+  try{ await saveCancelOutHistory(); }catch(e){}
+  if(voltFrom!==null){ try{ await logVoltageChangeMaint(n.id, voltFrom, want); }catch(e){} }
+  // 배차 운임: 옛 발전기 키로 직접 연결된 기록을 새 발전기로 옮깁니다
+  try{
+    const oldKey = freightRentalKey(o.id, rt.outDate), newKey = freightRentalKey(n.id, rt.outDate);
+    const cur = await window.storage.get('gen-freight-log-v1', true);
+    let fl = cur ? (JSON.parse(cur.value)||[]) : [];
+    let moved = 0;
+    fl.forEach(x=>{ if(x && Array.isArray(x.links)) x.links.forEach(l=>{ if(l.key===oldKey){ l.key = newKey; moved++; } }); });
+    if(moved){ await storageSetChecked('gen-freight-log-v1', JSON.stringify(fl), true); DB.freightLog = repairFreightList(fl); freightLinkCache = null; }
+  }catch(e){}
+  renderContent();
+  flash(`${o.id} → ${n.id} 발전기를 교체했습니다.${voltFrom!==null? ` (${n.id} 전압 ${want}로 기록)` : ''}`);
 }
 async function revertOutToPending(id){
   const g = findGen(id);
@@ -19083,7 +19141,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-22c';
+const APP_BUILD = '2026-12-22d';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
