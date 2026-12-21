@@ -4815,8 +4815,11 @@ function inDCountLabel(dateStr){
 // 출고중 발전기: 출고시 누적 · 현장확인 · 예상(추정)을 작은 한 줄로 (사무실 출고중·정비관리 표에 사용)
 function outHoursLineHtml(g){
   if(!(g && g.hoursKnown && g.status==='out' && g.rental)) return '';
-  const t = maHoursText(g); if(!t) return '';
-  return `<div style="font-size:11px;color:#2C4A66;margin-top:3px;line-height:1.45;">${t}</div>`;
+  const {start, read} = maReadInfo(g);
+  const l1 = [start!=null? `🚚 출고시 <b>${start.toLocaleString()}h</b>` : '', read? `📟 현장 <b>${read.h.toLocaleString()}h</b>(${maShortDate(read.d)})` : ''].filter(Boolean).join(' · ');
+  const rtx = estRateText(g);
+  const l2 = `🔮 예상 <b>${Math.round(estCurrentHours(g)).toLocaleString()}h</b>${rtx? ` <span style="color:#999;">(${rtx})</span>` : ''}`;
+  return `<div style="font-size:11px;color:#2C4A66;margin-top:3px;line-height:1.45;max-width:230px;white-space:normal;">${l1? `<div>${l1}</div>` : ''}<div>${l2}</div></div>`;
 }
 function lastMaintLineHtml(g){
   if(!g || !g.hoursKnown || !hasMaintBaseline(g)) return '';
@@ -19141,7 +19144,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-22d';
+const APP_BUILD = '2026-12-22e';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
