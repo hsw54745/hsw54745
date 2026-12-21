@@ -4784,6 +4784,10 @@ function dow(dateStr){
   return `${dateStr}(${days[d.getDay()]})`;
 }
 // 날짜와 임박 상태를 한 줄로 합쳐서 보여줄 때 사용 (열 헤더가 "입고예정일"이므로 여기선 접두어 없이 날짜+상태만 표기)
+function inDateSuffix(dateStr){
+  const diff = daysFromToday(dateStr);
+  return diff===0? '오늘' : (diff<0? '지연' : `${diff}일전`);
+}
 function inDateLabelFull(dateStr){
   const diff = daysFromToday(dateStr);
   const dateTxt = dow(dateStr);
@@ -6200,7 +6204,7 @@ function renderOutList(){
       // 실측치가 없는 경우입니다 - 계기가 없는 구형 모델과는 다른 상태이므로 문구를 다르게 표시합니다.
       predTxt = '<span style="font-size:12px;color:var(--ink-soft);">입고 시 확인</span>';
     }
-    if(isLT){ predTxt = pred.overdue ? '<span class="pill danger">정비 도래</span>' : `${dow(pred.date)} (약 ${pred.days}일 후)`; }
+    if(isLT){ predTxt = pred.overdue ? '<span class="pill danger">정비 도래</span>' : `${dow(pred.date)}<div class="muted" style="font-size:11px;">(약 ${pred.days}일 후)</div>`; }
     const expIn = expectedInDate(rt);
     const matchedReq = (DB.returnRequests||[]).find(r=>{
       const m = findMatchedGenForReturnRequest(r.text);
@@ -6233,7 +6237,7 @@ function renderOutList(){
       <td class="muted">${rt.outDate? `${daysSinceDate(rt.outDate)+1}일 사용중` : '-'}</td>
       <td>${isLT? gaugeHtml(el,rem,getCycle(g),true) + lastMaintLineHtml(g) : ((g.hoursKnown && hasRealBaseline)? '<span class="muted" style="font-size:12px;">반납 시 확인</span>' + lastMaintLineHtml(g) : (g.hoursKnown? '<span style="font-size:12px;color:var(--ink-soft);">입고 시 확인</span>' : '<span style="font-size:12px;color:var(--danger);font-weight:700;">누적시간 체크 불가 (관리제외)</span>'))}${outHoursLineHtml(g)}</td>
       <td style="font-size:12px;">${predTxt}</td>
-      <td style="font-size:12px;">${expIn? (()=>{ const diff = daysFromToday(expIn); const isLate = diff!=null && diff<0; const cls = isLate?'danger':(diff<=1?'danger':(diff<=3?'warn':'gray')); return `<span class="pill ${cls}">📅 ${inDateLabelFull(expIn)}</span>`; })() : '<span class="muted">-</span>'}</td>
+      <td style="font-size:12px;">${expIn? (()=>{ const diff = daysFromToday(expIn); const isLate = diff!=null && diff<0; const cls = isLate?'danger':(diff<=1?'danger':(diff<=3?'warn':'gray')); return `<span class="pill ${cls}">📅 ${dow(expIn)}</span><div style="font-size:11px;margin-top:2px;color:${isLate||diff<=1?'var(--danger)':'var(--ink-soft)'};">(${inDateSuffix(expIn)})</div>`; })() : '<span class="muted">-</span>'}</td>
       <td>
         <div class="out-act-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;width:224px;">
           ${rt.forcedOut? `<button class="btn sm primary" onclick="confirmOutPayment('${g.id}')" style="white-space:nowrap;grid-column:1 / -1;">입금 확인</button>`:''}
@@ -19143,7 +19147,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-22f';
+const APP_BUILD = '2026-12-22g';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
