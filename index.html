@@ -8931,8 +8931,9 @@ function renderHistoryTab(){
     <div class="btn-row" style="margin-bottom:10px;">
       <button class="btn sm${historyViewMode==='gen'?' primary':''}" onclick="switchHistoryView('gen')">발전기별 이력</button>
       <button class="btn sm${historyViewMode==='customer'?' primary':''}" onclick="switchHistoryView('customer')">거래처별 이력</button>
+      <button class="btn sm${historyViewMode==='search'?' primary':''}" onclick="switchHistoryView('search')">🔎 검색 · 월별 목록</button>
     </div>
-    ${historyViewMode==='gen' ? `
+    ${historyViewMode==='search' ? histSearchViewHtml() : historyViewMode==='gen' ? `
     <div class="section-title" style="margin-top:0;">🔍 발전기별 이력 조회</div>
     <div class="toolbar">
       <select id="hist-select" onchange="renderGenHistory()"></select>
@@ -8943,6 +8944,91 @@ function renderHistoryTab(){
     <div id="customer-history-wrap"></div>
     `}
   `;
+}
+// ---------- 임대이력: 검색(발전기번호·전화·주소·거래처) + 월별 입고/출고 목록 ----------
+let histSearchQ = '';
+let histMonth = '';
+let histMonthKind = 'all';
+function histAllRecords(){
+  const out = [];
+  (DB.rentals||[]).forEach(r=>{ if(r && r.genId) out.push({...r, st:'완료'}); });
+  (DB.gens||[]).forEach(g=>{ if(g && g.status==='out' && g.rental) out.push({...g.rental, genId:g.id, st:'출고중'}); });
+  return out;
+}
+function histSearchViewHtml(){
+  if(!histMonth) histMonth = todayStr().slice(0,7);
+  const kindBtn = (k,l)=>`<button type="button" class="btn sm${histMonthKind===k?' primary':''}" onclick="histMonthKind='${k}';renderHistMonthList()" data-hmk="${k}">${l}</button>`;
+  return `
+    <div class="section-title" style="margin-top:0;">🔎 임대이력 검색</div>
+    <div class="toolbar" style="gap:8px;align-items:center;">
+      <input id="hist-q" value="${escR(histSearchQ)}" placeholder="발전기번호(S-10) · 전화번호(뒷자리도 됨) · 주소 · 거래처 · 담당자" oninput="histSearchQ=this.value;clearTimeout(window.__hsT);window.__hsT=setTimeout(renderHistSearchResults,200)" style="flex:1;min-width:280px;max-width:560px;font-size:15px;padding:8px 10px;">
+      ${histSearchQ? `<button type="button" class="btn sm" onclick="histSearchQ='';document.getElementById('hist-q').value='';renderHistSearchResults()">지우기</button>`:''}
+    </div>
+    <div id="hist-search-result" style="margin-top:6px;">${histSearchResultsHtml()}</div>
+    <div class="section-title" style="margin-top:24px;">📅 월별 입고 · 출고 목록</div>
+    <div class="toolbar" style="gap:8px;align-items:center;flex-wrap:wrap;">
+      <button type="button" class="btn sm" onclick="histMoveMonth(-1)">◀</button>
+      <input type="month" id="hist-month" value="${escR(histMonth)}" onchange="histMonth=this.value;renderHistMonthList()" style="font-size:15px;padding:6px 8px;">
+      <button type="button" class="btn sm" onclick="histMoveMonth(1)">▶</button>
+      <span style="width:8px;"></span>
+      <span id="hist-kind-btns" style="display:inline-flex;gap:6px;">${kindBtn('all','전체')}${kindBtn('out','📤 출고')}${kindBtn('in','📥 입고')}</span>
+    </div>
+    <div id="hist-month-list" style="margin-top:6px;">${histMonthListHtml()}</div>
+  `;
+}
+function histMatch(r, q){
+  const t = q.trim().toLowerCase(); if(!t) return false;
+  const qd = t.replace(/\D/g,'');
+  if(/^[a-z]-?\d+$/i.test(t)){ const norm = t.replace(/^([a-z])-?/i,'$1-').toUpperCase(); if(String(r.genId||'').toUpperCase()===norm) return true; }
+  if(qd.length>=4 && String(r.phone||'').replace(/\D/g,'').includes(qd)) return true;
+  const hay = [r.genId, r.customer, r.manager, r.address, r.site, r.phone].map(x=>String(x||'').toLowerCase()).join(' | ');
+  return t.split(/\s+/).every(w=>hay.includes(w));
+}
+function histRowsHtml(rows, opts){
+  opts = opts||{};
+  if(!rows.length) return `<div class="muted" style="padding:10px 4px;">${opts.empty||'결과가 없습니다.'}</div>`;
+  return `<div class="table-wrap"><table>
+    <thead><tr>${opts.kind? '<th style="width:60px;">구분</th><th style="width:96px;">날짜</th>' : ''}<th style="width:70px;">발전기</th><th>거래처 · 담당자</th><th style="width:130px;">전화</th><th>주소 · 현장</th>${opts.kind? '' : '<th style="width:96px;">출고일</th><th style="width:96px;">입고일</th>'}<th style="width:70px;">상태</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr>
+      ${opts.kind? `<td><span class="pill ${r.kind==='out'?'warn':'ok'}" style="white-space:nowrap;">${r.kind==='out'?'📤 출고':'📥 입고'}</span></td><td style="white-space:nowrap;">${escR(dow(r.date))}</td>` : ''}
+      <td class="gid">${escR(r.genId||'')}</td>
+      <td class="wrap-ok" style="font-size:13px;"><b>${escR(r.customer||'-')}</b>${r.manager? ` <span class="muted">${escR(r.manager)}</span>`:''}</td>
+      <td style="white-space:nowrap;font-size:13px;">${r.phone? `<a href="tel:${escR(String(r.phone).replace(/\D/g,''))}" style="color:#1565C0;text-decoration:none;">${escR(r.phone)}</a>`:'-'}</td>
+      <td class="wrap-ok" style="font-size:12.5px;">${escR(r.address||r.site||'-')}</td>
+      ${opts.kind? '' : `<td style="white-space:nowrap;font-size:12.5px;">${escR(r.outDate||'-')}</td><td style="white-space:nowrap;font-size:12.5px;">${escR(r.inDate||(r.st==='출고중'?'':'-'))}</td>`}
+      <td>${r.st==='출고중'? '<span class="pill warn">출고중</span>' : '<span class="pill">완료</span>'}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+function histSearchResultsHtml(){
+  const q = String(histSearchQ||'').trim();
+  if(!q) return '<div class="muted" style="font-size:12.5px;padding:4px;">발전기번호, 전화번호(뒷자리 4자리도 됨), 주소, 거래처·담당자 이름으로 찾습니다. 띄어쓰기로 여러 단어를 넣으면 모두 들어간 기록만 나옵니다.</div>';
+  const rows = histAllRecords().filter(r=>histMatch(r,q)).sort((a,b)=>String(b.outDate||'').localeCompare(String(a.outDate||'')));
+  return `<div class="muted" style="font-size:12.5px;margin-bottom:4px;">"${escR(q)}" 검색 결과 <b>${rows.length}건</b> (최근 출고 순)</div>` + histRowsHtml(rows.slice(0,300), {empty:'찾는 기록이 없습니다.'}) + (rows.length>300? '<div class="muted" style="font-size:12px;">300건까지만 보여줍니다. 검색어를 더 넣어주세요.</div>' : '');
+}
+function renderHistSearchResults(){ const el = document.getElementById('hist-search-result'); if(el) el.innerHTML = histSearchResultsHtml(); }
+function histMonthListHtml(){
+  const m = histMonth || todayStr().slice(0,7);
+  const rows = [];
+  histAllRecords().forEach(r=>{
+    if((histMonthKind==='all'||histMonthKind==='out') && String(r.outDate||'').slice(0,7)===m) rows.push({...r, kind:'out', date:r.outDate});
+    if((histMonthKind==='all'||histMonthKind==='in') && r.inDate && String(r.inDate).slice(0,7)===m) rows.push({...r, kind:'in', date:r.inDate});
+  });
+  rows.sort((a,b)=> String(a.date).localeCompare(String(b.date)) || (a.kind===b.kind? 0 : (a.kind==='out'? -1 : 1)) || sortByIdNatural({id:a.genId},{id:b.genId}));
+  const outN = rows.filter(r=>r.kind==='out').length, inN = rows.length - outN;
+  const [y,mm] = m.split('-');
+  return `<div class="muted" style="font-size:12.5px;margin-bottom:4px;">${escR(y)}년 ${Number(mm)}월 · ${histMonthKind!=='in'? `출고 <b>${outN}</b>건`:''}${histMonthKind==='all'?' · ':''}${histMonthKind!=='out'? `입고 <b>${inN}</b>건`:''} (날짜 순)</div>` + histRowsHtml(rows, {kind:true, empty:'이 달에는 기록이 없습니다.'});
+}
+function renderHistMonthList(){
+  const el = document.getElementById('hist-month-list'); if(el) el.innerHTML = histMonthListHtml();
+  const kb = document.getElementById('hist-kind-btns');
+  if(kb) kb.querySelectorAll('[data-hmk]').forEach(b=>b.classList.toggle('primary', b.dataset.hmk===histMonthKind));
+  const mi = document.getElementById('hist-month'); if(mi && mi.value!==histMonth) mi.value = histMonth;
+}
+function histMoveMonth(d){
+  const [y,m] = (histMonth||todayStr().slice(0,7)).split('-').map(Number);
+  const dt = new Date(y, m-1+d, 1);
+  histMonth = dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0');
+  renderHistMonthList();
 }
 // 임대이력 통계 탭: 위쪽 이력조회와 아래 통계 사이 구분선
 function settlementDividerHtml(){ return `<div style="border-top:2px dashed var(--border);margin:28px 0 8px;"></div>`; }
@@ -10344,6 +10430,7 @@ function renderManualTab(){
       ['📝 정비 메모', '[정비관리] 각 줄의 "📝 메모" 버튼으로 발전기마다 메모를 남길 수 있습니다. 적은 메모는 그 발전기 줄 바로 밑에 엔진오일양 칸부터 옆으로 길게 보라색 칸으로 보이고, 카드를 누르면 바로 고칠 수 있습니다. 퀵메뉴 → 정비관리(출장용) 카드에도 같은 메모가 보이고, 카드의 "📝 메모" 버튼으로 거기서도 적고 고칠 수 있습니다. 출고·입고를 해도 지우기 전까지 남아 있고, 인수증·문자에는 나오지 않습니다. 내용을 다 지우고 저장하거나 "메모 삭제"를 누르면 없어집니다.'],
       ['⏱ 누적시간 입력', '[정비관리] 각 줄의 "⏱ 누적시간 입력" 버튼으로, 전화로 들은 값이나 현장에서 본 계기 누적시간만 바로 넣을 수 있습니다(정비 기록은 남기지 않음). 숫자를 넣으면 출고 뒤 며칠 동안 몇 시간 썼는지, 하루 몇 시간인지 바로 계산해서 보여주고, 하루 10시간 이상이면 과다사용으로 표시합니다. 저장하면 그 날짜·값부터 예상 누적을 다시 계산합니다. 마지막으로 아는 값보다 작게는 넣을 수 없습니다.'],
       ['정비주기', '각 줄의 "정비주기(○○h)" 버튼은 지금 적용 중인 엔진오일 주기를 보여줍니다. 주기와 정비 임박 경고 기준(h)은 [🔔 정비알림] → 알림 설정에서 용량 등급별로 정하고, 버튼을 누르면 그 설정 화면으로 이동합니다.'],
+      ['🔎 임대이력 검색 · 월별 목록', '[임대이력 통계] 위쪽 "🔎 검색 · 월별 목록" 버튼. 검색칸에 발전기번호(S-10), 전화번호(뒷자리 4자리도 됨), 주소, 거래처·담당자 이름을 넣으면 지난 임대이력과 지금 출고중 기록에서 바로 찾아 최근 출고 순으로 보여줍니다(띄어쓰기로 여러 단어 = 모두 들어간 것만). 아래 "월별 입고·출고 목록"은 달을 고르면(◀ ▶로 넘김) 그 달의 출고·입고를 날짜 순 목록으로만 보여주고, 전체/출고/입고로 거를 수 있습니다.'],
       ['발전기별 정비 이력', '발전기 번호를 선택하면 그 발전기 한 대의 정비 기록만 모아서 봅니다. "모델별 정비 이력" 바로 왼쪽에 같은 크기의 카드로 나란히 있습니다.'],
       ['모델별 정비 이력', '모델을 선택하면 그 모델을 쓴 발전기들의 정비 기록만 모아서 봅니다. 바로 아래에 "정비 임박 경고 기준"을 숫자로 직접 설정하는 칸이 있습니다(기본값 50h). 잔여시간이 그 값 이하면 "임박"으로 표시됩니다.'],
       ['용량별 보기 (정비 주기 현황)', '정비 주기 현황 목록 위에 자동으로 생기는 용량(kW) 버튼을 누르면 그 용량의 발전기만 걸러서 봅니다. "전체" 버튼으로 다시 전체 목록으로 돌아갑니다. [입고] 탭의 용량별 보기와 같은 방식입니다.'],
@@ -19502,7 +19589,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-23b';
+const APP_BUILD = '2026-12-23c';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
