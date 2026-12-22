@@ -13132,7 +13132,11 @@ function cableAddPrompt(){
 const PART_CATS = [ {key:'mat', label:'깔판', icon:'🟫', ph:'예: 고무깔판'}, {key:'panel', label:'가설분전반', icon:'🗄', ph:'예: 3상 100A'} ];
 function partCardHtml(catKey){
   const cat = PART_CATS.find(c=>c.key===catKey);
-  const list = (DB.partStock||[]).filter(x=>x.cat===catKey).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko')||String(a.spec||'').localeCompare(String(b.spec||''),'ko'));
+  const sizeRank = n=>{ const m=String(n||'').match(/^(소형|중형|대형)/); return m? ['소형','중형','대형'].indexOf(m[1]) : 9; };
+  const tailNo = n=>{ const m=String(n||'').match(/-(\d+)\s*$/); return m? Number(m[1]) : 999; };
+  const list = (DB.partStock||[]).filter(x=>x.cat===catKey).sort((a,b)=> catKey==='panel'
+    ? (sizeRank(a.name)-sizeRank(b.name)) || (tailNo(a.name)-tailNo(b.name)) || String(a.name).localeCompare(String(b.name),'ko',{numeric:true})
+    : String(a.name).localeCompare(String(b.name),'ko',{numeric:true})||String(a.spec||'').localeCompare(String(b.spec||''),'ko'));
   const total = list.reduce((a,x)=>a+(Number(x.qty)||0),0);
   const rows = list.map(x=>{
     const q=Number(x.qty)||0, low=q<=0?' style="color:var(--danger);"':'';
@@ -19627,7 +19631,7 @@ async function renderQmCableStock(){
         ${total!=null? `<span>총 ${total.toLocaleString()}m</span>`:''}
         ${c.pallet? `<span>📦 ${escR(c.pallet)}</span>`:''}
       </div>
-      ${c.note? `<div style="font-size:13px;color:#888;margin-top:2px;">${escR(c.note)}</div>`:''}
+      ${c.note? `<div style="font-size:14px;color:#8A4B00;background:#FFF4E0;border-radius:6px;padding:3px 8px;margin-top:5px;font-weight:700;">📝 ${escR(c.note)}</div>`:''}
     </div>`;
   }).join('');
   pwGateShow(`
@@ -19715,7 +19719,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-23h';
+const APP_BUILD = '2026-12-23i';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
