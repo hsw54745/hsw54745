@@ -6180,11 +6180,21 @@ function outPrepListHtml(){
       <div class="prep-col-head"><span>${gr.title}</span><span>${gr.list.length}대</span></div>
       <div class="prep-col-body">${gr.list.length? gr.list.map(cardHtml).join('') : `<div class="prep-col-empty">${gr.empty}</div>`}</div>
     </div>`).join('')}</div>`;
+  const hidden = outPrepHidden();
+  const toggleBtn = `<button type="button" class="btn sm" onclick="toggleOutPrepHidden()" style="margin-left:4px;font-size:11.5px;color:var(--ink-soft);">${hidden? '▼ 펼치기' : '▲ 숨기기'}</button>`;
+  if(hidden) return `
+    <div id="out-prep-anchor" class="section-title">🔧 출고중 정비 준비 리스트 <span class="cnt">${prepList.length}대</span>${toggleBtn}</div>`;
   return `
-    <div id="out-prep-anchor" class="section-title">🔧 출고중 정비 준비 리스트 <span class="cnt">${prepList.length}대</span>${prepList.length>0? ` <button type="button" class="btn sm" onclick="downloadOutPrepFile()">🖨 인쇄</button>`:''}</div>
+    <div id="out-prep-anchor" class="section-title">🔧 출고중 정비 준비 리스트 <span class="cnt">${prepList.length}대</span>${prepList.length>0? ` <button type="button" class="btn sm" onclick="downloadOutPrepFile()">🖨 인쇄</button>`:''}${toggleBtn}</div>
     <details class="info-toggle"><summary></summary><p class="muted">출고중인 발전기를 하루 예상 사용시간을 기준으로 정비가 필요한(초과) 것과 곧 필요한(임박) 것만 나눠 급한 순으로 보여줍니다. 방문 정비시 챙길 자재(엔진오일량·필터 품명/규격/수량)가 함께 표시됩니다.</p></details>
     ${candList.length===0? `<div class="empty">정비주기를 추정할 출고중 발전기가 없습니다.</div>` : prepList.length===0? `<div class="empty">정비가 임박하거나 초과된 출고중 발전기가 없습니다. (${candList.length}대 모두 정상)</div>` : colsHtml}
   `;
+}
+function outPrepHidden(){ try{ return localStorage.getItem('hs-outprep-hidden')==='1'; }catch(e){ return !!window.__outPrepHidden; } }
+function toggleOutPrepHidden(){
+  const v = !outPrepHidden();
+  try{ localStorage.setItem('hs-outprep-hidden', v? '1':'0'); }catch(e){ window.__outPrepHidden = v; }
+  renderContent();
 }
 function renderOutList(){
   const allOutGens = activeGens().filter(g=>g.status==='out');
@@ -10242,7 +10252,7 @@ function renderManualTab(){
 
     ${manualSection('🔔','정비알림', false,
       '항목별 정비 주기를 정해두면, 시기가 지났거나 곧 돌아오는 발전기를 알려줍니다. 알림만 주는 곳이고, 정비를 한 뒤 등록은 [🔧 정비 관리]에서 합니다.', [
-      ['알림 카드', '맨 위에 정비 종류별 카드(엔진오일·부동액교환·출장점검 등)가 대수와 함께 나옵니다. 빨강 카드는 초과가 있는 것, 주황 카드는 곧 도래만 있는 것입니다. 카드를 누르면 그 종류에 걸린 발전기 목록(번호·모델·위치·상태)이 펼쳐지고, 다시 누르거나 "접기"로 닫습니다. 위의 전체/초과/곧 도래 버튼으로 걸러 볼 수 있고, 탭 이름 옆 숫자는 알림이 걸린 발전기 대수입니다. 퀵메뉴 🔔 정비알림도 같은 카드 모양입니다.'],
+      ['알림 카드', '맨 위에 정비 종류별 카드(엔진오일·부동액교환·출장점검 등)가 대수와 함께 나옵니다. 빨강 카드는 초과가 있는 것, 주황 카드는 곧 도래만 있는 것입니다. 카드를 누르면 그 종류에 걸린 발전기 목록(번호·모델·위치·상태)이 펼쳐지고, 다시 누르거나 "접기"로 닫습니다. 위의 전체/초과/곧 도래 버튼으로 걸러 볼 수 있고, 탭 이름 옆 숫자는 알림이 걸린 발전기 대수입니다. 퀵메뉴 🔔 정비알림도 같은 카드 모양입니다. 제목 옆 "▲ 숨기기"를 누르면 제목만 남기고 접어 둘 수 있고, "▼ 펼치기"로 다시 봅니다. 접어 둔 상태는 그 컴퓨터(브라우저)에 기억됩니다.'],
       ['마지막 정비 · 과거 이력 있음', '펼친 목록의 "마지막 정비" 칸에 그 항목을 마지막으로 등록한 날짜·누적시간이 나옵니다(출장점검은 마지막 점검일, 없으면 출고일부터). 기록이 없는 시간 기준 항목은 "☑ 과거 이력 있음" 버튼이 나오는데, 예전에 했지만 기록만 없는 경우 누르면 지금 걸린 알림(지난 것이든 곧 도래하는 것이든)을 한 것으로 보고 꺼지며, 누적시간 기준 다음 주기에 미리 알림 시간만큼 앞서 다시 알려줍니다(예: 부동액 1만h 주기·미리 알림 50h·지금 13,749h → 20,000h 교체, 19,950h부터 알림 / 지금 9,960h → 10,000h를 한 것으로 보고 20,000h). 확인창에 지금 누적(출고중이면 예상시간)·다음 교체·다시 알림 시간이 나옵니다. 나중에 정비관리에서 실제 정비를 등록하면 그 기록이 우선합니다. 체크한 칸은 "전체 발전기 한눈에 보기" 표에 "☑ 과거이력"으로 표시되고, 누르면 체크를 취소할 수 있습니다.'],
       ['지난 기록 · 엔진오일 정보 · 길찾기', '"📜 정비이력 N건" 버튼을 누르면 그 발전기의 정비이력 전체(날짜·누적시간·정비자·유형·내용)가 최근 순으로 뜨고, 지금 보고 있는 항목의 기록은 노란색으로 표시됩니다. 옆에는 그 항목의 마지막 정비(날짜·누적시간)가 나옵니다. 엔진오일 묶음에는 엔진오일양(자재관리 모델별 값)과, 출고중이면 출고시 누적 · 출고일(며칠째) · 예상시간(하루평균 사용시간으로 추정한 지금 누적)이, 입고면 현재 누적시간이 함께 나옵니다. 출고중 발전기는 위치 밑에 네이버·카카오 버튼이 있어 바로 길찾기를 할 수 있습니다(현장 GPS를 저장한 곳은 바로 경로안내, 아니면 주소로 검색). 옆의 "📋 임대정보"를 누르면 거래처·담당자·연락처(누르면 전화)·주소·현장·출고일·출고시 누적·연료·부자재·비고가 뜨고, "📇 연락처 저장"으로 폰 연락처에 바로 저장할 수 있습니다.'],
       ['전체 발전기 한눈에 보기', '모든 발전기 × 모든 알림 항목을 한 표로 보여줍니다. "-"는 대상이 아닌 항목(대상 모델에서 빠졌거나, 날짜 기준 항목인데 입고 상태), "누적없음"은 누적시간 확인불가 발전기입니다(계기를 달아 누적시간이 생기면 자동 계산).'],
@@ -19392,7 +19402,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-22p';
+const APP_BUILD = '2026-12-22q';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
