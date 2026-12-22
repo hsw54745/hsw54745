@@ -544,8 +544,20 @@ let pendingWrites = {};
     if(raw) pendingWrites = JSON.parse(raw) || {};
   }catch(e){ pendingWrites = {}; }
 })();
+// 휴대폰·브라우저 저장공간(약 5MB)이 전압변경 사진 캐시로 꽉 차서, 다른 데이터의 임시저장·보류 저장까지 안 되던 문제 방지:
+// 사진 데이터는 로컬 임시저장에 넣지 않고(인터넷에서 다시 받음), 공간이 모자라면 사진 캐시부터 지우고 한 번 더 저장합니다.
+function isBigCacheKey(k){ return /^gen-cache-.*photo/i.test(String(k||'')); }
+function purgeBigCaches(){
+  try{ const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(isBigCacheKey(k)) ks.push(k); } ks.forEach(k=>localStorage.removeItem(k)); return ks.length; }catch(e){ return 0; }
+}
+function safeLocalSet(k, v){
+  if(isBigCacheKey(k)){ try{ localStorage.removeItem(k); }catch(e){} return false; }
+  try{ localStorage.setItem(k, v); return true; }
+  catch(e){ purgeBigCaches(); try{ localStorage.setItem(k, v); return true; }catch(e2){ return false; } }
+}
+try{ purgeBigCaches(); }catch(e){}
 function persistPendingWrites(){
-  try{ localStorage.setItem(PENDING_WRITES_KEY, JSON.stringify(pendingWrites)); }catch(e){}
+  safeLocalSet(PENDING_WRITES_KEY, JSON.stringify(pendingWrites));
 }
 function pendingWriteKey(key, shared){ return (shared?'s':'p')+':'+key; }
 function addPendingWrite(key, shared, value){
@@ -600,7 +612,7 @@ window.storage = {
       if(!res.ok) throw new Error('네트워크 오류');
       const data = await res.json();
       if(data === null) throw new Error('키 없음');
-      try{ localStorage.setItem(cacheKey, JSON.stringify({v:data})); }catch(e2){}
+      safeLocalSet(cacheKey, JSON.stringify({v:data}));
       updateConnStatus(false);
       return {key, value: data, shared};
     }catch(e){
@@ -616,7 +628,7 @@ window.storage = {
   },
   async set(key, value, shared){
     const cacheKey = 'gen-cache-'+(shared?'s-':'p-')+key;
-    try{ localStorage.setItem(cacheKey, JSON.stringify({v:value})); }catch(e2){}
+    safeLocalSet(cacheKey, JSON.stringify({v:value}));
     const path = (shared ? 'shared/' : 'personal/') + fbKey(key);
     try{
       const authQ = await getAuthQuery();
@@ -6190,10 +6202,11 @@ function outPrepListHtml(){
     ${candList.length===0? `<div class="empty">정비주기를 추정할 출고중 발전기가 없습니다.</div>` : prepList.length===0? `<div class="empty">정비가 임박하거나 초과된 출고중 발전기가 없습니다. (${candList.length}대 모두 정상)</div>` : colsHtml}
   `;
 }
-function outPrepHidden(){ try{ return localStorage.getItem('hs-outprep-hidden')==='1'; }catch(e){ return !!window.__outPrepHidden; } }
+function outPrepHidden(){ if(typeof window.__outPrepHidden==='boolean') return window.__outPrepHidden; try{ return localStorage.getItem('hs-outprep-hidden')==='1'; }catch(e){ return false; } }
 function toggleOutPrepHidden(){
   const v = !outPrepHidden();
-  try{ localStorage.setItem('hs-outprep-hidden', v? '1':'0'); }catch(e){ window.__outPrepHidden = v; }
+  window.__outPrepHidden = v;
+  safeLocalSet('hs-outprep-hidden', v? '1':'0');
   renderContent();
 }
 function renderOutList(){
@@ -19402,7 +19415,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-22q';
+const APP_BUILD = '2026-12-22r';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
