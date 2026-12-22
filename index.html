@@ -9077,14 +9077,14 @@ function histRowsHtml(rows, opts){
   opts = opts||{};
   if(!rows.length) return `<div class="muted" style="padding:10px 4px;">${opts.empty||'결과가 없습니다.'}</div>`;
   return `<div class="table-wrap"><table>
-    <thead><tr>${opts.kind? '<th style="width:60px;">구분</th><th style="width:96px;">날짜</th>' : ''}<th style="width:70px;">발전기</th><th>거래처 · 담당자</th><th style="width:130px;">전화</th><th>주소 · 현장</th>${opts.kind? '' : '<th style="width:60px;">전압</th><th style="width:96px;">출고일</th><th style="width:96px;">입고일</th><th>부자재</th><th>비고</th>'}<th style="width:70px;">상태</th></tr></thead>
+    <thead><tr>${opts.kind? '<th style="width:60px;">구분</th><th style="width:96px;">날짜</th>' : ''}<th style="width:70px;">발전기</th><th>거래처 · 담당자</th><th style="width:130px;">전화</th><th>주소 · 현장</th><th style="width:60px;">전압</th><th style="width:96px;">출고일</th><th style="width:96px;">입고일</th><th>부자재</th><th>비고</th><th style="width:70px;">상태</th></tr></thead>
     <tbody>${rows.map(r=>`<tr>
       ${opts.kind? `<td><span class="pill ${r.kind==='out'?'warn':'ok'}" style="white-space:nowrap;">${r.kind==='out'?'📤 출고':'📥 입고'}</span></td><td style="white-space:nowrap;">${escR(dow(r.date))}</td>` : ''}
       <td class="gid">${escR(r.genId||'')}</td>
       <td class="wrap-ok" style="font-size:13px;"><b>${escR(r.customer||'-')}</b>${r.manager? ` <span class="muted">${escR(r.manager)}</span>`:''}</td>
       <td style="white-space:nowrap;font-size:13px;">${r.phone? `<a href="tel:${escR(String(r.phone).replace(/\D/g,''))}" style="color:#1565C0;text-decoration:none;">${escR(r.phone)}</a>`:'-'}</td>
       <td class="wrap-ok" style="font-size:12.5px;">${escR(r.address||r.site||'-')}</td>
-      ${opts.kind? '' : `<td style="white-space:nowrap;font-size:12.5px;">${escR(r.voltage||'-')}</td><td style="white-space:nowrap;font-size:12.5px;">${escR(r.outDate||'-')}</td><td style="white-space:nowrap;font-size:12.5px;">${escR(r.inDate||(r.st==='출고중'?'':'-'))}</td><td class="wrap-ok" style="font-size:12px;max-width:220px;">${escR(histSupText(r)||'-')}</td><td class="wrap-ok" style="font-size:12px;max-width:240px;white-space:pre-wrap;">${escR(String(r.note||'').trim()||'-')}</td>`}
+      ${`<td style="white-space:nowrap;font-size:12.5px;">${escR(r.voltage||'-')}</td><td style="white-space:nowrap;font-size:12.5px;">${escR(r.outDate||'-')}</td><td style="white-space:nowrap;font-size:12.5px;">${escR(r.inDate||(r.st==='출고중'?'':'-'))}</td><td class="wrap-ok" style="font-size:12px;max-width:220px;">${escR(histSupText(r)||'-')}</td><td class="wrap-ok" style="font-size:12px;max-width:240px;white-space:pre-wrap;">${escR(String(r.note||'').trim()||'-')}</td>`}
       <td>${r.st==='출고중'? '<span class="pill warn">출고중</span>' : '<span class="pill">완료</span>'}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -10520,7 +10520,7 @@ function renderManualTab(){
       ['⏱ 누적시간 입력', '[정비관리] 각 줄의 "⏱ 누적시간 입력" 버튼으로, 전화로 들은 값이나 현장에서 본 계기 누적시간만 바로 넣을 수 있습니다(정비 기록은 남기지 않음). 숫자를 넣으면 출고 뒤 며칠 동안 몇 시간 썼는지, 하루 몇 시간인지 바로 계산해서 보여주고, 하루 10시간 이상이면 과다사용으로 표시합니다. 저장하면 그 날짜·값부터 예상 누적을 다시 계산합니다. 마지막으로 아는 값보다 작게는 넣을 수 없습니다.'],
       ['정비주기', '각 줄의 "정비주기(○○h)" 버튼은 지금 적용 중인 엔진오일 주기를 보여줍니다. 주기와 정비 임박 경고 기준(h)은 [🔔 정비알림] → 알림 설정에서 용량 등급별로 정하고, 버튼을 누르면 그 설정 화면으로 이동합니다.'],
       ['정비 계산 기준 (정비관리 기록)', '엔진오일 정비주기, 정비알림(배터리·팬벨트·탱크청소 등), 출고중 정비 준비 리스트, 퀵메뉴 정비 표시는 모두 [정비관리]에 등록한 정비 기록으로 계산합니다. 정비 유형뿐 아니라 내용에 "배터리 교체", "엔진오일교체", "연료통 청소"처럼 적은 것도 그 정비를 한 것으로 봅니다(배터리교환=배터리교체). 기록이 없는 발전기·항목은 계산하지 않고 "기록없음"으로 보여주며, 정비 등록을 하면 그때부터 계산합니다. 배터리처럼 90일 이상 긴 날짜 항목은 입고·출고 상관없이 마지막 기록일부터 셉니다.'],
-      ['🔎 임대이력 검색 · 월별 목록', '[임대이력 통계] 위쪽 "🔎 검색 · 월별 목록" 버튼. 검색칸에 발전기번호(S-10), 전화번호(뒷자리 4자리도 됨), 주소, 거래처·담당자 이름, 전압, 부자재, 비고 글자를 넣으면 지난 임대이력과 지금 출고중 기록에서 바로 찾아 최근 출고 순으로 보여줍니다. 결과에는 전압·출고일·입고일·부자재·비고까지 같이 나옵니다(띄어쓰기로 여러 단어 = 모두 들어간 것만). 아래 "월별 입고·출고 목록"은 달을 고르면(◀ ▶로 넘김) 그 달의 출고·입고를 날짜 순 목록으로만 보여주고, 전체/출고/입고로 거를 수 있습니다.'],
+      ['🔎 임대이력 검색 · 월별 목록', '[임대이력 통계] 위쪽 "🔎 검색 · 월별 목록" 버튼. 검색칸에 발전기번호(S-10), 전화번호(뒷자리 4자리도 됨), 주소, 거래처·담당자 이름, 전압, 부자재, 비고 글자를 넣으면 지난 임대이력과 지금 출고중 기록에서 바로 찾아 최근 출고 순으로 보여줍니다. 결과에는 전압·출고일·입고일·부자재·비고까지 같이 나옵니다(띄어쓰기로 여러 단어 = 모두 들어간 것만). 아래 "월별 입고·출고 목록"은 달을 고르면(◀ ▶로 넘김) 그 달의 출고·입고를 날짜 순 목록으로 보여주고(전압·출고일·입고일·부자재·비고까지), 전체/출고/입고로 거를 수 있습니다.'],
       ['발전기별 정비 이력', '발전기 번호를 선택하면 그 발전기 한 대의 정비 기록만 모아서 봅니다. "모델별 정비 이력" 바로 왼쪽에 같은 크기의 카드로 나란히 있습니다.'],
       ['모델별 정비 이력', '모델을 선택하면 그 모델을 쓴 발전기들의 정비 기록만 모아서 봅니다. 바로 아래에 "정비 임박 경고 기준"을 숫자로 직접 설정하는 칸이 있습니다(기본값 50h). 잔여시간이 그 값 이하면 "임박"으로 표시됩니다.'],
       ['용량별 보기 (정비 주기 현황)', '정비 주기 현황 목록 위에 자동으로 생기는 용량(kW) 버튼을 누르면 그 용량의 발전기만 걸러서 봅니다. "전체" 버튼으로 다시 전체 목록으로 돌아갑니다. [입고] 탭의 용량별 보기와 같은 방식입니다.'],
@@ -19715,7 +19715,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-23g';
+const APP_BUILD = '2026-12-23h';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
