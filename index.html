@@ -15758,7 +15758,9 @@ async function submitOutInfoEdit(id){
     startHours: isNaN(startHours) ? (g.rental.startHours||0) : startHours
   };
   if(newVoltageVal) g.voltage = newVoltageVal;
-  if(!isNaN(startHours)) g.hours = startHours;
+  // 출고시 누적시간을 고쳤을 때만, 그리고 지금 누적시간보다 클 때만 올립니다.
+  // (예전엔 정보 수정만 눌러도 현장에서 확인한 누적시간이 출고시 값으로 되돌아갔음 - 12/22 S-23 999h → 729h)
+  if(startHoursChanged && !isNaN(startHours) && startHours > (Number(g.hours)||0)) g.hours = startHours;
   // 같은 묶음으로 같이 출고된 다른 발전기들에도 거래처 관련 정보(거래처명·주소·담당자·연락처)만 똑같이 반영합니다.
   // 부자재·연료·전압·출고시 누적시간처럼 발전기마다 다를 수 있는 항목은 각자 값을 그대로 둡니다.
   // 거래처명이 비어 있던 건(정보 없이 강제출고·이력 없이 출고된 발전기)은 서로 묶인 게 아니므로 같이 바꾸지 않습니다.
@@ -19733,7 +19735,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-23l';
+const APP_BUILD = '2026-12-23m';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
