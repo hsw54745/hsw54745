@@ -7585,7 +7585,7 @@ function renderAlertsTab(){
     if(r.nolast) return '<td style="text-align:center;color:#999;font-size:11px;" title="[정비관리]에 이 정비 기록이 없습니다">기록없음</td>';
     const bg = r.level==='over' ? '#FDECEC' : (r.level==='soon' ? '#FFF3E0' : '');
     const c = r.level==='over' ? '#C62828' : (r.level==='soon' ? '#E65100' : '#444');
-    return `<td style="text-align:center;white-space:nowrap;background:${bg};color:${c};font-weight:${r.level==='ok'?'500':'800'};font-size:12px;">${maRemText(it, r)}${r.ack? `<div><a href="#" onclick="event.preventDefault();maUnack('${g.id}','${it.id}')" title="과거 이력 있음 체크 (${escR(r.ack.date||'')}) · 누르면 취소" style="font-size:10px;color:#2E7D32;font-weight:700;text-decoration:none;">☑ 과거이력</a></div>` : ''}</td>`;
+    return `<td style="text-align:center;white-space:nowrap;background:${bg};color:${c};font-weight:${r.level==='ok'?'500':'800'};font-size:12px;">${maRemText(it, r)}${r.lastDate? `<div style="font-size:10px;color:#8a94a0;font-weight:500;line-height:1.2;" title="마지막 작업일">${escR(String(r.lastDate).slice(2).replace(/-/g,'.'))}</div>` : ''}${r.ack? `<div><a href="#" onclick="event.preventDefault();maUnack('${g.id}','${it.id}')" title="과거 이력 있음 체크 (${escR(r.ack.date||'')}) · 누르면 취소" style="font-size:10px;color:#2E7D32;font-weight:700;text-decoration:none;">☑ 과거이력</a></div>` : ''}</td>`;
   };
   return `
     <div class="section-title">🔔 정비알림 <span class="cnt" style="background:#FDECEC;color:#C62828;border-color:#C62828;">초과 ${overN}건</span> <span class="cnt" style="background:#FFF3E0;color:#E65100;border-color:#E65100;">곧 도래 ${soonN}건</span></div>
@@ -19719,7 +19719,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-23i';
+const APP_BUILD = '2026-12-23j';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
