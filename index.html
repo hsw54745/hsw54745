@@ -15741,17 +15741,13 @@ async function submitOutInfoEdit(id){
   const usageDays = Number(document.getElementById('f-oie-usagedays').value)||null;
   const oldUsageDays = g.rental.usageDays||null;
   const usageChanged = usageDays !== oldUsageDays;
-  // 통화 입고예정이 걸려 있으면 그 날짜가 반납예정일보다 우선이라, 반납예정일만 바꾸면 목록이 안 바뀝니다 → 같이 바꿀지 묻습니다
-  let movePlanned = null, clearUndecided = false;
-  if(usageChanged && g.rental.plannedInUndecided){
-    clearUndecided = confirm(`이 발전기는 "철수일 미정"(연기) 상태라 입고예정 목록에 안 나옵니다.\n미정을 풀고 바꾼 반납예정일로 할까요?\n\n[확인] 미정 풀기  [취소] 사용일수만 바꿈(계속 미정)`);
-  }
-  if(usageChanged && g.rental.plannedInDate){
-    const nrd = expectedInDate({outDate: document.getElementById('f-oie-outdate').value || g.rental.outDate, usageDays});
-    if(nrd && nrd!==g.rental.plannedInDate){
-      movePlanned = confirm(`통화 입고예정(${g.rental.plannedInDate})이 반납예정일보다 우선입니다.\n입고예정도 ${nrd}로 같이 바꿀까요?\n\n[확인] 같이 바꿈  [취소] 사용일수만 바꿈`) ? nrd : null;
-    }
-  }
+  // 정비관리에서 넣은 입고예정(날짜 또는 철수일 미정)이 있으면 그게 우선이라, 사용일수만 바꿔도 입고예정 목록은 안 바뀝니다.
+  // 수정은 그대로 하고, 저장 후 안내 메시지만 띄웁니다.
+  const plannedNotice = (usageChanged && (g.rental.plannedInDate || g.rental.plannedInUndecided))
+    ? (g.rental.plannedInUndecided
+        ? `${g.id}은(는) 정비관리에서 "철수일 미정"으로 해둔 발전기입니다.\n사용일수는 저장했지만, 입고예정 목록에는 계속 안 나옵니다.\n날짜를 정하려면 정비관리 → 📅 입고예정에서 바꿔주세요.`
+        : `${g.id}은(는) 정비관리에서 넣은 입고예정일(${dow(g.rental.plannedInDate)})이 있습니다.\n사용일수는 저장했지만, 입고예정 목록에는 정비관리 날짜가 우선으로 나옵니다.\n입고예정일을 바꾸려면 정비관리 → 📅 입고예정에서 바꿔주세요.`)
+    : '';
 
   const oldVoltage = g.voltage||'';
   const newVoltageVal = document.getElementById('f-oie-voltage').value.trim();
@@ -15792,8 +15788,6 @@ async function submitOutInfoEdit(id){
   if(usageChanged){
     g.rental.usageDaysLog = [...(g.rental.usageDaysLog||[]), {from: oldUsageDays, to: usageDays, at: nowDateTimeStr(), by: DB.currentUserName||null}].slice(-20);
   }
-  if(clearUndecided){ delete g.rental.plannedInUndecided; }
-  if(movePlanned){ g.rental.plannedInDate = movePlanned; g.rental.plannedInAt = nowDateTimeStr(); g.rental.plannedInBy = DB.currentUserName||null; }
   // 출고시 누적시간을 고쳤을 때만, 그리고 지금 누적시간보다 클 때만 올립니다.
   // (예전엔 정보 수정만 눌러도 현장에서 확인한 누적시간이 출고시 값으로 되돌아갔음 - 12/22 S-23 999h → 729h)
   if(startHoursChanged && !isNaN(startHours) && startHours > (Number(g.hours)||0)) g.hours = startHours;
@@ -15822,6 +15816,8 @@ async function submitOutInfoEdit(id){
   flash(batchSiblings.length>0 ? `출고 정보가 저장되었습니다 (같이 나간 ${batchSiblings.length}대에도 거래처 정보 반영됨)` : '출고 정보가 저장되었습니다');
   saveWithRetry(saveGens);
   maybeLogVoltageChange(id, oldVoltage, newVoltageVal);
+  // 전압 변경 확인창이 떠 있으면 그 창을 덮지 않도록 짧은 알림으로만 보여줍니다
+  if(plannedNotice){ if(newVoltageVal && (oldVoltage||'').trim()!==newVoltageVal) flash(plannedNotice.split('\n')[0]+' 입고예정 목록은 정비관리 날짜가 우선입니다'); else showInfoModal(plannedNotice); }
 }
 function quickForceOutPrompt(id){
   const g = findGen(id);
@@ -19772,7 +19768,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-24c';
+const APP_BUILD = '2026-12-24d';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
