@@ -1317,7 +1317,7 @@ async function renderQmSoonInListInner(){
             <span style="font-size:16px;font-weight:800;color:#2C4A66;">${escR(g.id)}</span>
             <span style="font-size:15px;color:#333;margin-left:6px;">${escR(g.model||'')}</span>
           </div>
-          <span style="background:${labelColor};color:#fff;font-weight:800;font-size:14px;padding:6px 10px;border-radius:14px;white-space:nowrap;flex-shrink:0;">${inDCountLabel(x.date)}</span>
+          <span onclick="openPlannedInModal('${g.id}', true)" style="cursor:pointer;background:${labelColor};color:#fff;font-weight:800;font-size:14px;padding:6px 10px;border-radius:14px;white-space:nowrap;flex-shrink:0;">${inDCountLabel(x.date)} ✎</span>
         </div>
         ${qmGenSpecHtml(g)}
         <div style="font-size:15px;color:#555;margin-top:5px;">${escR(g.rental.customer||g.rental.site||'거래처 미기재')} · <b style="color:#2C4A66;">입고예정 ${fmtDateKR(x.date)}</b></div>
@@ -5538,7 +5538,7 @@ function renderDashboard(){
       <td>${voltagePillHtml(x.g.id, x.g.voltage)}</td>
       <td class="muted" style="font-size:12px;">${dow(rt.outDate)||'-'}</td>
       <td class="muted" style="font-size:12px;">${rt.usageDays? `${rt.usageDays}일` : '-'}</td>
-      <td><span class="pill ${diff<=0?'warn':'gray'}">${inDCountLabel(x.date)}</span></td>
+      <td><span class="pill ${diff<=0?'warn':'gray'}" style="cursor:pointer;" title="누르면 입고예정일 변경" onclick="openPlannedInModal('${x.g.id}')">${inDCountLabel(x.date)}</span>${rt.plannedInDate? `<div style="font-size:10.5px;color:#00796B;font-weight:700;">📞 통화</div>`:''}</td>
     </tr>`;
   }).join('');
 
@@ -6330,7 +6330,7 @@ function renderOutList(){
       <td class="muted" style="white-space:nowrap;">${rt.outDate? `${daysSinceDate(rt.outDate)+1}일<div style="font-size:11px;">사용중</div>` : '-'}</td>
       <td>${isLT? gaugeHtml(el,rem,getCycle(g),true) + lastMaintLineHtml(g) : ((g.hoursKnown && hasRealBaseline)? '<span class="muted" style="font-size:12px;">반납 시 확인</span>' + lastMaintLineHtml(g) : (g.hoursKnown? '<span style="font-size:12px;color:var(--ink-soft);">입고 시 확인</span>' : '<span style="font-size:12px;color:var(--danger);font-weight:700;">누적시간 체크 불가 (관리제외)</span>'))}${outHoursLineHtml(g)}</td>
       <td style="font-size:12px;">${predTxt}</td>
-      <td style="font-size:12px;">${expIn? (()=>{ const diff = daysFromToday(expIn); const isLate = diff!=null && diff<0; const cls = isLate?'danger':(diff<=1?'danger':(diff<=3?'warn':'gray')); return `<span class="pill ${cls}">📅 ${dow(expIn)}</span><div style="font-size:11px;margin-top:2px;color:${isLate||diff<=1?'var(--danger)':'var(--ink-soft)'};">(${inDateSuffix(expIn)})</div>${rt.plannedInDate? `<div style="font-size:10.5px;color:#00796B;font-weight:700;white-space:nowrap;" title="${escR(rt.plannedInNote||'')}">📞 통화 입고예정</div>`:''}`; })() : '<span class="muted">-</span>'}</td>
+      <td style="font-size:12px;">${expIn? (()=>{ const diff = daysFromToday(expIn); const isLate = diff!=null && diff<0; const cls = isLate?'danger':(diff<=1?'danger':(diff<=3?'warn':'gray')); return `<span class="pill ${cls}" style="cursor:pointer;" title="누르면 입고예정일 변경" onclick="openPlannedInModal('${g.id}')">📅 ${dow(expIn)}</span><div style="font-size:11px;margin-top:2px;color:${isLate||diff<=1?'var(--danger)':'var(--ink-soft)'};">(${inDateSuffix(expIn)})</div>${rt.plannedInDate? `<div style="font-size:10.5px;color:#00796B;font-weight:700;white-space:nowrap;" title="${escR(rt.plannedInNote||'')}">📞 통화 입고예정</div>`:''}`; })() : '<span class="muted">-</span>'}</td>
       <td>
         <div class="out-act-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;width:224px;">
           ${rt.forcedOut? `<button class="btn sm primary" onclick="confirmOutPayment('${g.id}')" style="white-space:nowrap;grid-column:1 / -1;">입금 확인</button>`:''}
@@ -6423,7 +6423,7 @@ function renderOutList(){
             <td>${(()=>{ const v=x.g.voltage||rt.voltage; const c=voltageColor(v); return v? `<span style="${c?`color:${c};font-weight:700;`:''}">${escR(v)}</span>` : '<span class="muted">-</span>'; })()}</td>
             <td class="muted">${dow(rt.outDate)||'-'}</td>
             <td class="muted">${rt.usageDays? `${rt.usageDays}일` : '-'}</td>
-            <td><span class="pill ${diff<=1?'danger':'warn'}">📅 ${inDateLabelFull(x.date)}</span></td>
+            <td><span class="pill ${diff<=1?'danger':'warn'}" style="cursor:pointer;" title="누르면 입고예정일 변경" onclick="openPlannedInModal('${x.g.id}')">📅 ${inDateLabelFull(x.date)}</span>${rt.plannedInDate? `<div style="font-size:10.5px;color:#00796B;font-weight:700;">📞 통화</div>`:''}</td>
           </tr>`;
         }).join('')}</tbody>
       </table></div>
@@ -6894,7 +6894,8 @@ function openPlannedInModal(id, qm){
     <div class="modal" style="max-width:420px;">
       <h3>📅 ${escR(g.id)} 입고예정</h3>
       <div class="modal-sub">${escR(rt.customer||'거래처 미기재')}${rt.outDate? ` · ${escR(rt.outDate)} 출고`:''}${auto? ` · 사용일수 기준 ${escR(dow(auto))}`:''}</div>
-      <div class="field"><label>입고예정일</label><input type="date" id="f-pin-date" value="${escR(rt.plannedInDate||tmr)}" min="${escR(rt.outDate||'')}" style="font-size:17px;font-weight:800;"></div>
+      <div class="field"><label>입고예정일</label><input type="date" id="f-pin-date" value="${escR(rt.plannedInDate||tmr)}" min="${escR(rt.outDate||'')}" style="font-size:17px;font-weight:800;">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;">${[['내일',1],['3일 뒤',3],['1주 뒤',7],['2주 뒤',14],['1달 뒤',30]].map(([l,n])=>`<button type="button" class="btn sm" style="font-size:11.5px;padding:3px 8px;" onclick="pinQuickDate(${n})">${l}</button>`).join('')}</div></div>
       <div class="field"><label>통화 내용 <span class="muted" style="font-weight:400;">(선택)</span></label><input id="f-pin-note" value="${escR(rt.plannedInNote||'')}" placeholder="예: 진정언 이사 통화, 금요일 오전 철수"></div>
       ${rt.plannedInAt? `<div class="muted" style="font-size:12px;margin-bottom:6px;">마지막 수정 ${escR(rt.plannedInAt)}${rt.plannedInBy? ' ('+escR(rt.plannedInBy)+')':''}</div>`:''}
       <div id="f-pin-err" class="err" style="display:none;"></div>
@@ -6906,6 +6907,12 @@ function openPlannedInModal(id, qm){
       </div>
     </div>
   </div>`;
+}
+// 입고예정 창의 [내일][3일 뒤]… 버튼: 오늘 기준으로 날짜만 바꿔 넣습니다(저장은 [저장] 버튼)
+function pinQuickDate(n){
+  const el = document.getElementById('f-pin-date'); if(!el) return;
+  const d = new Date(todayStr()+'T00:00:00'); d.setDate(d.getDate()+Number(n||0));
+  el.value = toLocalDateStr(d);
 }
 async function savePlannedIn(id, del, qm){
   const g = findGen(id); if(!g) return;
@@ -6931,6 +6938,7 @@ async function savePlannedIn(id, del, qm){
     }catch(e){ flash('저장하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러주세요.'); return; }
     closeModal();
     if(document.getElementById('qm-maint-body')) qmRenderMaintBody();
+    if(document.getElementById('qm-soon-list')) renderQmSoonInListInner();
     flash(del? `${id} 입고예정 취소` : `${id} 입고예정 ${dow(d)}`);
     return;
   }
@@ -15722,6 +15730,16 @@ async function submitOutInfoEdit(id){
     errEl.style.display='block'; return;
   }
   const usageDays = Number(document.getElementById('f-oie-usagedays').value)||null;
+  const oldUsageDays = g.rental.usageDays||null;
+  const usageChanged = usageDays !== oldUsageDays;
+  // 통화 입고예정이 걸려 있으면 그 날짜가 반납예정일보다 우선이라, 반납예정일만 바꾸면 목록이 안 바뀝니다 → 같이 바꿀지 묻습니다
+  let movePlanned = null;
+  if(usageChanged && g.rental.plannedInDate){
+    const nrd = expectedInDate({outDate: document.getElementById('f-oie-outdate').value || g.rental.outDate, usageDays});
+    if(nrd && nrd!==g.rental.plannedInDate){
+      movePlanned = confirm(`통화 입고예정(${g.rental.plannedInDate})이 반납예정일보다 우선입니다.\n입고예정도 ${nrd}로 같이 바꿀까요?\n\n[확인] 같이 바꿈  [취소] 사용일수만 바꿈`) ? nrd : null;
+    }
+  }
 
   const oldVoltage = g.voltage||'';
   const newVoltageVal = document.getElementById('f-oie-voltage').value.trim();
@@ -15758,6 +15776,11 @@ async function submitOutInfoEdit(id){
     startHours: isNaN(startHours) ? (g.rental.startHours||0) : startHours
   };
   if(newVoltageVal) g.voltage = newVoltageVal;
+  // 사용일수(반납예정일)를 바꾼 기록을 남겨둡니다 - 나중에 되돌릴 때 원래 값을 알 수 있게
+  if(usageChanged){
+    g.rental.usageDaysLog = [...(g.rental.usageDaysLog||[]), {from: oldUsageDays, to: usageDays, at: nowDateTimeStr(), by: DB.currentUserName||null}].slice(-20);
+  }
+  if(movePlanned){ g.rental.plannedInDate = movePlanned; g.rental.plannedInAt = nowDateTimeStr(); g.rental.plannedInBy = DB.currentUserName||null; }
   // 출고시 누적시간을 고쳤을 때만, 그리고 지금 누적시간보다 클 때만 올립니다.
   // (예전엔 정보 수정만 눌러도 현장에서 확인한 누적시간이 출고시 값으로 되돌아갔음 - 12/22 S-23 999h → 729h)
   if(startHoursChanged && !isNaN(startHours) && startHours > (Number(g.hours)||0)) g.hours = startHours;
@@ -15778,6 +15801,7 @@ async function submitOutInfoEdit(id){
     og.rental.arriveTime = document.getElementById('f-oie-arrivetime').value.trim() || null;
     og.rental.loadDate = document.getElementById('f-oie-loaddate').value || null;
     og.rental.freightBearer = document.getElementById('f-oie-freight').value;
+    if((og.rental.usageDays||null)!==usageDays) og.rental.usageDaysLog = [...(og.rental.usageDaysLog||[]), {from: og.rental.usageDays||null, to: usageDays, at: nowDateTimeStr(), by: DB.currentUserName||null}].slice(-20);
     og.rental.usageDays = usageDays;
   });
   closeModal();
@@ -19735,7 +19759,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-23m';
+const APP_BUILD = '2026-12-24a';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
