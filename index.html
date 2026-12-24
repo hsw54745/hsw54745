@@ -1278,7 +1278,7 @@ async function renderQmSoonInListInner(){
     let gens = [];
     try{ gens = cur ? JSON.parse(cur.value) : []; }catch(e){ gens = []; }
     if(!Array.isArray(gens)) gens = [];
-    const soonGens = gens.filter(g=>g && !g.retired && g.status==='out' && g.rental && expectedInDate(g.rental))
+    const soonGens = gens.filter(g=>g && !g.retired && g.status==='out' && g.rental && expectedInDate(g.rental) && !returnUndecided(g.rental))
       .map(g=>({g, date: expectedInDate(g.rental)}))
       .filter(x=>daysFromToday(x.date)<=7)
       .sort((a,b)=>a.date.localeCompare(b.date));
@@ -4734,6 +4734,15 @@ function expectedInDate(rt){
   d.setDate(d.getDate()+days);
   return toLocalDateStr(d);
 }
+// 철수일 미정: 직접 "⏸ 철수일 미정"을 눌렀거나, 입고예정일이 2일 이상 지났는데 입고가 안 된 경우(철수 문자 오기 전까지 언제 들어올지 모름)
+// → 입고예정 목록(전체현황·출고중·퀵메뉴)에서 빼고, 출고중 표에 "⏸ 철수일 미정"으로 보여줍니다. 데이터는 바꾸지 않고 화면에서만 판단합니다.
+const RETURN_UNDECIDED_LATE_DAYS = 2;
+function returnUndecided(rt){
+  if(!rt) return false;
+  if(rt.plannedInUndecided) return true;
+  const e = expectedInDate(rt);
+  return !!(e && daysFromToday(e) <= -RETURN_UNDECIDED_LATE_DAYS);
+}
 function daysFromToday(dateStr){
   const d = new Date(dateStr+'T00:00:00');
   const t = new Date(todayStr()+'T00:00:00');
@@ -5524,7 +5533,7 @@ function renderDashboard(){
   }).join('');
 
   // 입고 예정 (기본 7일 이내, 직접 며칠까지 볼지 조절 가능 - 1일 ~ 365일 / 목록은 최대 10대까지만 표시)
-  const soonListAll = active.filter(g=>g.status==='out' && g.rental && expectedInDate(g.rental))
+  const soonListAll = active.filter(g=>g.status==='out' && g.rental && expectedInDate(g.rental) && !returnUndecided(g.rental))
     .map(g=>({g, date: expectedInDate(g.rental)}))
     .filter(x=>daysFromToday(x.date)<=dashboardSoonDays)
     .sort((a,b)=>a.date.localeCompare(b.date));
@@ -6332,7 +6341,7 @@ function renderOutList(){
       <td class="muted" style="white-space:nowrap;">${rt.outDate? `${daysSinceDate(rt.outDate)+1}일<div style="font-size:11px;">사용중</div>` : '-'}</td>
       <td>${isLT? gaugeHtml(el,rem,getCycle(g),true) + lastMaintLineHtml(g) : ((g.hoursKnown && hasRealBaseline)? '<span class="muted" style="font-size:12px;">반납 시 확인</span>' + lastMaintLineHtml(g) : (g.hoursKnown? '<span style="font-size:12px;color:var(--ink-soft);">입고 시 확인</span>' : '<span style="font-size:12px;color:var(--danger);font-weight:700;">누적시간 체크 불가 (관리제외)</span>'))}${outHoursLineHtml(g)}</td>
       <td style="font-size:12px;">${predTxt}</td>
-      <td style="font-size:12px;">${expIn? (()=>{ const diff = daysFromToday(expIn); const isLate = diff!=null && diff<0; const cls = isLate?'danger':(diff<=1?'danger':(diff<=3?'warn':'gray')); return `<span class="pill ${cls}" style="cursor:pointer;" title="누르면 입고예정일 변경" onclick="openPlannedInModal('${g.id}')">📅 ${dow(expIn)}</span><div style="font-size:11px;margin-top:2px;color:${isLate||diff<=1?'var(--danger)':'var(--ink-soft)'};">(${inDateSuffix(expIn)})</div>${rt.plannedInDate? `<div style="font-size:10.5px;color:#00796B;font-weight:700;white-space:nowrap;" title="${escR(rt.plannedInNote||'')}">📞 통화 입고예정</div>`:''}`; })() : (rt.plannedInUndecided? `<span class="pill" style="cursor:pointer;background:#EFEBE9;color:#6D4C41;border:1px solid #8D6E63;" title="${escR(rt.plannedInNote||'누르면 입고예정일 변경')}" onclick="openPlannedInModal('${g.id}')">⏸ 철수일 미정</span>` : '<span class="muted">-</span>')}</td>
+      <td style="font-size:12px;">${(expIn && daysFromToday(expIn) <= -RETURN_UNDECIDED_LATE_DAYS)? `<span class="pill" style="cursor:pointer;background:#EFEBE9;color:#6D4C41;border:1px solid #8D6E63;" title="입고예정일이 지나 철수일 미정으로 넘어감 · 누르면 날짜 변경" onclick="openPlannedInModal('${g.id}')">⏸ 철수일 미정</span><div style="font-size:10.5px;margin-top:2px;color:var(--ink-soft);white-space:nowrap;">예정 ${escR(qmShortDate(expIn))} · ${-daysFromToday(expIn)}일 지남</div>` : expIn? (()=>{ const diff = daysFromToday(expIn); const isLate = diff!=null && diff<0; const cls = isLate?'danger':(diff<=1?'danger':(diff<=3?'warn':'gray')); return `<span class="pill ${cls}" style="cursor:pointer;" title="누르면 입고예정일 변경" onclick="openPlannedInModal('${g.id}')">📅 ${dow(expIn)}</span><div style="font-size:11px;margin-top:2px;color:${isLate||diff<=1?'var(--danger)':'var(--ink-soft)'};">(${inDateSuffix(expIn)})</div>${rt.plannedInDate? `<div style="font-size:10.5px;color:#00796B;font-weight:700;white-space:nowrap;" title="${escR(rt.plannedInNote||'')}">📞 통화 입고예정</div>`:''}`; })() : (rt.plannedInUndecided? `<span class="pill" style="cursor:pointer;background:#EFEBE9;color:#6D4C41;border:1px solid #8D6E63;" title="${escR(rt.plannedInNote||'누르면 입고예정일 변경')}" onclick="openPlannedInModal('${g.id}')">⏸ 철수일 미정</span>` : '<span class="muted">-</span>')}</td>
       <td>
         <div class="out-act-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;width:224px;">
           ${rt.forcedOut? `<button class="btn sm primary" onclick="confirmOutPayment('${g.id}')" style="white-space:nowrap;grid-column:1 / -1;">입금 확인</button>`:''}
@@ -6403,7 +6412,7 @@ function renderOutList(){
       </div>
     </div>`;
   // 문자오더/철수요청 카드 밑에, [전체현황]에 있는 것과 같은 "입고예정 발전기" 목록을 여기서도 바로 볼 수 있게 넣습니다.
-  const embeddedSoonList = allOutGens.filter(g=>g.rental && expectedInDate(g.rental))
+  const embeddedSoonList = allOutGens.filter(g=>g.rental && expectedInDate(g.rental) && !returnUndecided(g.rental))
     .map(g=>({g, date: expectedInDate(g.rental)}))
     .filter(x=>daysFromToday(x.date)<=dashboardSoonDays)
     .sort((a,b)=>a.date.localeCompare(b.date));
@@ -6891,7 +6900,7 @@ function openPlannedInModal(id, qm){
   const g = findGen(id); if(!g || g.status!=='out' || !g.rental) return;
   const rt = g.rental;
   const tmr = (()=>{ const d=new Date(todayStr()+'T00:00:00'); d.setDate(d.getDate()+1); return toLocalDateStr(d); })();
-  const auto = (()=>{ const x = {...rt}; delete x.plannedInDate; return expectedInDate(x); })();
+  const auto = (()=>{ const x = {...rt}; delete x.plannedInDate; delete x.plannedInUndecided; return expectedInDate(x); })();
   document.getElementById('modal-root').innerHTML = `
   <div class="overlay" onclick="backdropClick(this,event,closeModal)">
     <div class="modal" style="max-width:420px;">
@@ -10537,7 +10546,7 @@ function renderManualTab(){
       ['이력조회', '해당 발전기의 [이력 조회] 탭으로 이동합니다.'],
       ['직접수정', '모델·셋팅 전압·누적시간·마지막 정비시점·마지막 정비일자를 직접 입력·조정하는 곳입니다. 발전기를 처음 등록할 때도 여기서 초기값을 넣고, 데이터 오류 수정도 여기서 합니다. 마지막 정비시 누적시간이 현재 누적시간보다 크면 저장되지 않습니다. 여기서 값을 고치면 정비이력에는 남기지 않고 조용히 반영됩니다 — 실제 현장에서 전압을 바꾼 경우는 [입고] 목록 전압 클릭이나 출고/입고 처리 화면을 이용하면 정비이력에 자동으로 기록됩니다. 연료통 기준높이는 [설정 → 발전기별 탱크 규격·기준높이]에서 따로 관리합니다.'],
       ['📇 거래처 연락처 내보내기', '[퀵메뉴] 맨 아래 "📇 거래처 연락처 폰에 저장 🔒" 버튼(폰에서 쓰는 기능이라 사무실 화면에는 없음). 퀵메뉴 사용자를 홍승우로 골랐을 때만 버튼이 보이고, 누르면 관리자 비밀번호를 한 번 더 묻습니다(5분 동안은 다시 안 물음). 출고 기록(출고중 + 지난 임대이력)의 거래처·담당자·전화번호를 번호 기준으로 모아 연락처 파일(.vcf)로 내려받습니다. 이름은 "거래처_업체명 담당자", 메모에 마지막 출고일·발전기·현장 주소가 들어갑니다. 폰에서 파일을 열고 연락처로 가져오기를 누르면 한 번에 저장됩니다. 두 번째부터는 "새로 생긴 번호만"으로 지난번 이후 새 거래처만 받을 수 있습니다(기기마다 따로 기억).'],
-      ['📅 입고예정 (통화)', '[정비관리]·[퀵메뉴 정비관리] 출고중인 발전기 줄의 "📅 입고예정" 버튼으로, 전화로 정한 입고 날짜와 통화 내용을 넣을 수 있습니다. 넣은 날짜는 그 발전기 줄 바로 밑(엔진오일양 칸부터, 메모가 있으면 메모 왼쪽에 나란히. 퀵메뉴는 카드 중간)에 초록색으로 "입고예정 날짜 (N일전/오늘/지연)"로 보이고, 출고중 "입고예정일"(📞 통화 입고예정 표시), 전체현황·퀵메뉴 입고예정 목록, 접속할 때 뜨는 입고예정 안내에도 그대로 쓰입니다(출고할 때 적은 사용일수보다 우선). 입고처리하면 이번 출고와 함께 끝나고, "예정 취소"를 누르면 원래 사용일수 기준으로 돌아갑니다. 입고예정일이 지났는데 언제 철수할지 모르면 "⏸ 철수일 미정"을 누르면 됩니다. 입고예정 목록에서 빠지고 출고중·정비관리에 "⏸ 철수일 미정"으로 표시되며, 철수 문자를 받으면 날짜를 넣으면 됩니다. 출고중·전체현황·퀵메뉴 입고예정 목록의 날짜를 눌러도 이 창이 바로 뜹니다. [정비알림]에도 그 발전기 줄 밑에 입고예정과 📝 메모가 한 줄로 나란히 나옵니다.'],
+      ['📅 입고예정 (통화)', '[정비관리]·[퀵메뉴 정비관리] 출고중인 발전기 줄의 "📅 입고예정" 버튼으로, 전화로 정한 입고 날짜와 통화 내용을 넣을 수 있습니다. 넣은 날짜는 그 발전기 줄 바로 밑(엔진오일양 칸부터, 메모가 있으면 메모 왼쪽에 나란히. 퀵메뉴는 카드 중간)에 초록색으로 "입고예정 날짜 (N일전/오늘/지연)"로 보이고, 출고중 "입고예정일"(📞 통화 입고예정 표시), 전체현황·퀵메뉴 입고예정 목록, 접속할 때 뜨는 입고예정 안내에도 그대로 쓰입니다(출고할 때 적은 사용일수보다 우선). 입고처리하면 이번 출고와 함께 끝나고, "예정 취소"를 누르면 원래 사용일수 기준으로 돌아갑니다. 입고예정일이 2일 이상 지나도 입고가 안 되면 자동으로 "⏸ 철수일 미정"으로 넘어가고, 미리 알면 이 창에서 "⏸ 철수일 미정"을 눌러도 됩니다. 입고예정 목록에서 빠지고 출고중·정비관리에 "⏸ 철수일 미정"으로 표시되며, 철수 문자를 받으면 날짜를 넣으면 됩니다. 출고중·전체현황·퀵메뉴 입고예정 목록의 날짜를 눌러도 이 창이 바로 뜹니다. [정비알림]에도 그 발전기 줄 밑에 입고예정과 📝 메모가 한 줄로 나란히 나옵니다.'],
       ['📝 정비 메모', '[정비관리] 각 줄의 "📝 메모" 버튼으로 발전기마다 메모를 남길 수 있습니다. 적은 메모는 그 발전기 줄 바로 밑에 엔진오일양 칸부터 옆으로 길게 보라색 칸으로 보이고, 카드를 누르면 바로 고칠 수 있습니다. 퀵메뉴 → 정비관리(출장용) 카드에도 같은 메모가 보이고, 카드의 "📝 메모" 버튼으로 거기서도 적고 고칠 수 있습니다. 출고·입고를 해도 지우기 전까지 남아 있고, 인수증·문자에는 나오지 않습니다. 내용을 다 지우고 저장하거나 "메모 삭제"를 누르면 없어집니다.'],
       ['⏱ 누적시간 입력', '[정비관리] 각 줄의 "⏱ 누적시간 입력" 버튼으로, 전화로 들은 값이나 현장에서 본 계기 누적시간만 바로 넣을 수 있습니다(정비 기록은 남기지 않음). 숫자를 넣으면 출고 뒤 며칠 동안 몇 시간 썼는지, 하루 몇 시간인지 바로 계산해서 보여주고, 하루 10시간 이상이면 과다사용으로 표시합니다. 저장하면 그 날짜·값부터 예상 누적을 다시 계산합니다. 마지막으로 아는 값보다 작게는 넣을 수 없습니다.'],
       ['정비주기', '각 줄의 "정비주기(○○h)" 버튼은 지금 적용 중인 엔진오일 주기를 보여줍니다. 주기와 정비 임박 경고 기준(h)은 [🔔 정비알림] → 알림 설정에서 용량 등급별로 정하고, 버튼을 누르면 그 설정 화면으로 이동합니다.'],
@@ -19763,7 +19772,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-24b';
+const APP_BUILD = '2026-12-24c';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
