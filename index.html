@@ -6318,10 +6318,17 @@ function renderOutList(){
       // 예전 기록이라 시각이 없으면 출고일(날짜)로 대신 비교합니다.
       return ((b.rental&&b.rental.outDate)||'').localeCompare((a.rental&&a.rental.outDate)||'');
     });
-  // 같은 곳(거래처+주소)에 나가 있는 발전기는 출고일이 달라도 위아래로 붙여서 보여줍니다. (예: 에스디글로벌 L-13 10/31 + S-23 11/16)
+  // 같은 곳(거래처+도시)에 나가 있는 발전기는 출고일이 달라도 위아래로 붙여서 보여줍니다. (예: 에스디글로벌 L-13 10/31 + S-23 11/16)
   // 묶음은 그중 가장 위에 올 발전기 자리에 모이고, 묶음 안 순서는 위 정렬 그대로입니다.
   {
-    const keyOf = g=>{ const rt=g.rental||{}; const c=(rt.customer||'').replace(/\s+/g,''); if(!c) return 'solo:'+g.id; return [c, (rt.address||rt.site||'').replace(/\s+/g,'')].join('|'); };
+    // 주소는 적는 방식이 제각각이라("아산" / "아산시 탕정면 …") 도시 이름 앞 두 글자로만 비교합니다.
+    // 예: 수영로지콘 아산 3대 묶음, 윤익건설 과천·평택은 따로
+    const cityKey = addr=>{
+      let t = String(addr||'').replace(/(특별자치시|특별자치도|특별시|광역시)/g,' ').replace(/(경기도|강원도|충청북도|충청남도|전라북도|전라남도|경상북도|경상남도|제주도|충북|충남|전북|전남|경북|경남)\s/g,' ').trim();
+      const tok = (t.split(/\s+/)[0]||'').replace(/[()]/g,'');
+      return tok.slice(0,2);
+    };
+    const keyOf = g=>{ const rt=g.rental||{}; const c=(rt.customer||'').replace(/\s+/g,''); if(!c) return 'solo:'+g.id; return [c, cityKey(rt.address||rt.site||'')].join('|'); };
     const groups = new Map();
     list.forEach(g=>{ const k=keyOf(g); if(!groups.has(k)) groups.set(k, []); groups.get(k).push(g); });
     const grouped = [].concat(...groups.values());
@@ -19850,7 +19857,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-28e';
+const APP_BUILD = '2026-12-28f';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
