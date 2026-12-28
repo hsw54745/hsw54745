@@ -1524,7 +1524,7 @@ async function openQmInProcess(id){
       </div>` : ''}
       <div style="background:#fff;border:1px solid #ddd;border-radius:12px;padding:16px;margin-bottom:10px;">
         <label style="display:block;font-size:15px;font-weight:800;color:#333;margin-bottom:6px;">입고일</label>
-        <input type="date" id="qmin-date" value="${today}" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:2px solid #ccc;box-sizing:border-box;">
+        <input type="date" id="qmin-date" value="${today}" max="${today}" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:2px solid #ccc;box-sizing:border-box;">
       </div>
       <div style="background:#fff;border:1px solid #ddd;border-radius:12px;padding:16px;margin-bottom:10px;">
         <label style="display:block;font-size:15px;font-weight:800;color:#333;margin-bottom:6px;">입고 전압 확인</label>
@@ -1656,6 +1656,7 @@ async function submitQmInProcess(id, voltageAcked){
     const endHoursEl = document.getElementById('qmin-endhours');
     const endHours = endHoursEl ? (endHoursEl.value==='' ? null : Number(endHoursEl.value)) : null;
 
+    { const _p = inDateProblem(inDate, r.outDate); if(_p){ showErr(_p); return; } }
     if(!inDate || (g.hoursKnown && (endHours===null || isNaN(endHours) || endHours < (r.startHours||0)))){
       showErr('입고일과 누적 사용시간을 확인해주세요. (출고시 누적시간보다 작을 수 없습니다)');
       return;
@@ -8850,6 +8851,13 @@ function openAdjustModal(id){
 // [직접수정]·[임대발전기 등록]에서 "마지막 정비(엔진오일)" 값을 넣으면 정비관리에도 엔진오일교체 기록을 같이 남깁니다.
 // 정비 계산은 정비관리 기록만 보기 때문에(12/23~), 발전기 칸에만 값이 있으면 "기록없음"으로 나오는 문제가 있었습니다(S-32·S-18·S-29·S-35).
 // 같은 날짜의 엔진오일교체 기록이 이미 있으면 새로 만들지 않고 그 기록의 누적시간만 고칩니다.
+// 입고일 확인: 오늘보다 뒤 날짜나 출고일보다 앞 날짜는 저장하지 않습니다 (S-38 세종이엔씨 입고일이 2027-01-31로 잘못 저장된 일 재발 방지)
+function inDateProblem(inDate, outDate){
+  if(!inDate) return '입고일을 확인해주세요.';
+  if(inDate > todayStr()) return `입고일(${inDate})이 오늘보다 뒤입니다. 날짜를 다시 확인해주세요.`;
+  if(outDate && inDate < outDate) return `입고일(${inDate})이 출고일(${outDate})보다 앞입니다. 날짜를 다시 확인해주세요.`;
+  return '';
+}
 function syncOilRecFromEdit(g, date, hours, via){
   if(!g) return false;
   const d = /^\d{4}-\d{2}-\d{2}$/.test(date||'') ? date : todayStr();
@@ -16755,7 +16763,7 @@ function openBulkInModal(){
       <div class="modal-sub">모두 정상입고로 처리됩니다. 고장/수리 등록이 필요한 발전기는 목록에서 개별로 "입고 처리"를 이용해주세요.</div>
       <div class="field-row">
         <div class="field"><label>입고일</label>
-          <input type="date" id="fbi-indate" value="${todayStr()}">
+          <input type="date" id="fbi-indate" value="${todayStr()}" max="${todayStr()}">
           ${dateQuickButtonsPastHtml('setBulkInDate')}
         </div>
       </div>
@@ -16796,6 +16804,8 @@ async function submitBulkIn(){
     errEl.style.display='block'; return;
   }
   const gens = ids.map(findGen).filter(Boolean);
+  { const _bad = gens.map(g=>[g, inDateProblem(inDate, g.rental && g.rental.outDate)]).find(x=>x[1]);
+    if(_bad){ errEl.textContent = `${_bad[0].id}: ${_bad[1]}`; errEl.style.display='block'; return; } }
   const suppliesGens = gens.filter(g=>g.rental && g.rental.supplies);
   if(suppliesGens.length>0){
     const confirmedEl = document.getElementById('fbi-supplies-confirmed');
@@ -17724,7 +17734,7 @@ function openInModal(id, isTransfer){
         </div></div>
         <div class="field f-sm"><div class="out-card">
           <label>입고일</label>
-          <input type="date" id="f-indate" value="${todayStr()}" oninput="updateInUsagePreview(${g.rental.startHours||0}, '${rt.outDate||''}')">
+          <input type="date" id="f-indate" value="${todayStr()}" max="${todayStr()}" min="${escR(rt.outDate||'')}" oninput="updateInUsagePreview(${g.rental.startHours||0}, '${rt.outDate||''}')">
         </div></div>
         ${g.hoursKnown? `<div class="field f-md"><div class="out-card">
           <label>입고시(반납) 누적 사용시간(h)</label>
@@ -17947,6 +17957,7 @@ async function submitIn(id, isTransfer){
   }
   // 누적시간 확인불가은 입력을 생략할 수 있습니다. (설정 → 발전기 모델 설정에서 지정)
   // 현장이동(공장 미경유)은 계기판을 직접 볼 수 없는 경우가 많아, 누적시간 입력을 필수로 강제하지 않습니다.
+  { const _p = inDateProblem(inDate, g.rental && g.rental.outDate); if(_p){ errEl.textContent = _p; errEl.style.display='block'; return; } }
   if(!inDate || (g.hoursKnown && !isTransfer && (endHours===null || isNaN(endHours) || endHours < g.rental.startHours))){
     errEl.textContent = '입고일과 누적 사용시간을 확인해주세요. (출고시 누적시간보다 작을 수 없습니다)';
     errEl.style.display='block';
@@ -19830,7 +19841,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-28b';
+const APP_BUILD = '2026-12-28c';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
