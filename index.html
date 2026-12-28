@@ -6104,7 +6104,7 @@ function renderInList(){
       <td class="muted" style="font-size:11px;">${(()=>{ const lr = lastInRecord(g.id); return lr && lr.inProcessedBy ? escR(lr.inProcessedBy) : '-'; })()}</td>
       <td style="font-size:12.5px;">${fuelCell}</td>
       <td>${g.hoursKnown && !oilKnown(g) && g.newGen!==true && hasMaintBaseline(g)? '<span style="font-size:12px;color:#777;">엔진오일 교체 기록없음</span>' : g.hoursKnown? gaugeHtml(el,r,getCycle(g)) : (g.lastOilChangeDate? `<span style="font-size:12px;color:var(--warn);font-weight:700;">마지막 엔진오일교체후 ${daysSinceDate(g.lastOilChangeDate)}일 초과</span>` : '<span style="font-size:12px;color:var(--danger);font-weight:700;">누적시간 체크 불가 (관리제외)</span>')}</td>
-      <td>${isBroken? '<span class="pill danger">수리중</span> ' : ''}${hoursStatus(g)==='known'? (oilKnown(g)? pillHtml(maintStatus(r)) : oilNoRecPillHtml()) : '<span class="pill danger">확인불가</span>'}</td>
+      <td>${isBroken? `<span class="pill danger" title="${escR((g.repairSince? g.repairSince+' ':'')+(g.repairNote||''))}">수리중</span> ` : ''}${hoursStatus(g)==='known'? (oilKnown(g)? pillHtml(maintStatus(r)) : oilNoRecPillHtml()) : '<span class="pill danger">확인불가</span>'}${(!isBroken && !isPendingOut)? `<div><button class="btn sm" style="font-size:10.5px;padding:1px 6px;margin-top:3px;color:#a33;border-color:#e0b4b4;" title="고장으로 바꾸기 (내용·날짜 기록, 정비관리에 등록)" onclick="openReportBreakdownModal('${g.id}')">🛠 고장</button></div>` : ''}</td>
       <td><div class="btn-row" style="flex-wrap:nowrap;">
         ${isBroken
           ? `<button class="btn sm danger" onclick="openMaintModal('${g.id}', null, true)" style="white-space:nowrap;">수리 완료 처리</button>`
@@ -10685,7 +10685,7 @@ function renderManualTab(){
       '[임대이력 통계] 탭 맨 위에서 "발전기별 이력"과 "거래처별 이력" 중 골라서 볼 수 있습니다. 그 아래에 임대율 통계가 이어집니다.', [
       ['발전기별 이력', '발전기 하나를 선택해서 그 발전기의 임대·정비 이력을 전부 확인합니다. 드롭다운에서 번호를 고르면 아래에 상세 정보가 뜹니다.'],
       ['정보 수정', '모델, 년식, 사용률 등 기본 정보를 고칩니다.'],
-      ['고장 등록 / 수리 완료 처리', '고장이 났을 때 등록하고, 수리가 끝나면 완료 처리합니다.'],
+      ['고장 등록 / 수리 완료 처리', '고장이 났을 때 등록하고, 수리가 끝나면 완료 처리합니다. [입고] 탭 상태 칸의 "🛠 고장" 버튼으로도 바로 등록할 수 있습니다. 고장 내용·날짜를 적으면 [정비관리]에 "고장 접수" 기록이 남고, 수리 내용은 나중에 [수리 완료 처리]에서 적습니다.'],
       ['CSV 내보내기', '임대 이력·정비 이력을 엑셀에서 열 수 있는 파일로 내려받습니다.'],
       ['삭제', '잘못 입력된 임대/정비 기록을 지웁니다(부품 재고는 자동 복원됩니다).'],
       ['거래처별 이력 · 주의사항', '지금까지 거래한 모든 업체 목록과 임대 건수를 보여줍니다 (임대 건수가 많은 순으로 정렬됩니다). 업체를 클릭하면 "입금 문제", "장비 관리 불량", "회수일자 지연" 같은 주의 태그를 선택하고, 목록에 없는 태그는 직접 입력해서 추가할 수도 있습니다. 메모도 자유롭게 남길 수 있습니다. 태그·메모가 있는 업체는 목록에서 빨간색으로 표시됩니다. 이렇게 설정해두면, 나중에 출고하기 화면에서 그 거래처명을 입력할 때 주의사항이 자동으로 빨간 박스로 함께 뜹니다. 아래 임대 이력에는 완료·진행중·예약/상차대기 상태와 함께 발전기 번호·모델, 임대기간과 임대사용시간(그 임대 건 동안 실제로 돌아간 총 시간 = 입고시 누적시간 − 출고시 누적시간), 담당자·연락처, 현장주소, 전압·부자재·연료·비고까지 출고시 입력된 내용이 카드 형태로 전부 표시됩니다. "🖨 인쇄" 버튼으로 이 거래처의 주의 태그·메모와 임대 이력 전체를 인쇄용 파일로 받을 수 있습니다.']
@@ -18093,10 +18093,13 @@ async function submitInFinish(id, isTransfer, vals){
   g.status = 'in';
   g.voltage = voltage;
   g.rental = null;
+  let faultRecAdded = false;
   if(condition==='broken'){
     g.underRepair = true;
     g.repairNote = repairNote;
     g.repairSince = inDate;
+    addFaultReportRec(g, inDate, repairNote, '입고 처리');
+    faultRecAdded = true;
   } else {
     g.underRepair = false;
     g.repairNote = '';
@@ -18114,6 +18117,7 @@ async function submitInFinish(id, isTransfer, vals){
   const externalReturned = !!(g.external && !isTransfer);
   if(externalReturned) DB.gens = DB.gens.filter(x=>x.id!==g.id);
   await saveGens();
+  if(faultRecAdded) await saveMaint();
   await saveRentals();
   await autoClearMatchedReturnRequests(rt); // 이 임대가 어떤 식으로 끝나든(현장이동/일반 입고), 매칭되는 철수요청은 이제 처리된 것이니 자동으로 지웁니다.
   if(isTransfer && condition!=='broken'){
@@ -18259,6 +18263,14 @@ function openReportBreakdownModal(id){
   </div>`;
 }
 let breakdownPhotoPendingDataUrl = null;
+// 고장 판단(접수)을 정비관리에도 기록으로 남깁니다. 수리 내용은 나중에 [수리 완료 처리](정비 등록)에서 따로 적습니다.
+function addFaultReportRec(g, date, note, via){
+  if(!g) return;
+  DB.maint = DB.maint || [];
+  DB.maint.push({ id: uid(), genId: g.id, model: g.model||'', date: date || todayStr(), hours: g.hoursKnown? (g.hours||0) : 0,
+    content: `🛠 고장 접수: ${note}`, contentItems: [], contentEtc: note, technician: DB.currentUserName||'', partsUsed: [],
+    type: '고장수리', types: ['고장수리'], faultReport: true, faultVia: via||'' });
+}
 async function previewBreakdownPhoto(){
   const input = document.getElementById('f-brk-photo');
   const file = input && input.files && input.files[0];
@@ -18282,7 +18294,9 @@ async function submitReportBreakdown(id){
   g.repairSince = date || todayStr();
   g.repairPhoto = breakdownPhotoPendingDataUrl || null;
   breakdownPhotoPendingDataUrl = null;
+  addFaultReportRec(g, g.repairSince, note, '고장 등록');
   await saveGens();
+  await saveMaint();
   closeModal();
   renderContent();
   flash('고장 등록되었습니다. 수리 완료 처리 전까지 출고가 제한됩니다.');
@@ -19866,7 +19880,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-28g';
+const APP_BUILD = '2026-12-28h';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
