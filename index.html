@@ -943,13 +943,16 @@ async function renderQmStockListInner(){
   const wrap = document.getElementById('qm-stock-list');
   try{
     await qmEnsureMaterials();
-    const [cur, curThresh, curRentals] = await Promise.all([
+    const [cur, curThresh, curRentals, curMaint] = await Promise.all([
       window.storage.get('gen-fleet-v2', true),
       window.storage.get('gen-warn-threshold-v1', true).catch(()=>null),
-      window.storage.get('gen-rentals-v2', true).catch(()=>null)
+      window.storage.get('gen-rentals-v2', true).catch(()=>null),
+      window.storage.get('gen-maintenance-v2', true).catch(()=>null)
     ]);
     let warnThreshold = 50;
     try{ warnThreshold = curThresh ? (JSON.parse(curThresh.value)||50) : 50; }catch(e){ warnThreshold = 50; }
+    DB.warnThreshold = warnThreshold; // 📊 정비주기 막대 색 기준 (읽기 전용)
+    try{ const mm = curMaint ? JSON.parse(curMaint.value) : null; if(Array.isArray(mm)) DB.maint = mm; }catch(e){} // 엔진오일 교체 기록 (막대 계산용, 읽기 전용)
     let rentals = [];
     try{ rentals = curRentals ? JSON.parse(curRentals.value) : []; }catch(e){ rentals = []; }
     if(!Array.isArray(rentals)) rentals = [];
@@ -1003,10 +1006,7 @@ async function renderQmStockListInner(){
         : `border:1px solid #ccc;color:#888;background:#f2f2f2;`;
       let maintPill;
       if(g.hoursKnown){
-        const elapsed = elapsedHours(g);
-        const remaining = getCycle(g) - elapsed;
-        const mColor = remaining<=0 ? '#C23B3B' : (remaining<=warnThreshold ? '#C97A1E' : '#2C6E49');
-        maintPill = `<span style="border:1px solid ${mColor};color:${mColor};background:${mColor}15;font-weight:800;font-size:12.5px;padding:6px 10px;border-radius:20px;white-space:nowrap;">마지막 오일교환 후 ${Math.round(elapsed).toLocaleString()}h 사용</span>`;
+        maintPill = qmMaintStatusHtml(g);
       } else {
         maintPill = `<span style="border:1px solid #C23B3B;color:#C23B3B;background:#C23B3B15;font-weight:800;font-size:12.5px;padding:6px 10px;border-radius:20px;white-space:nowrap;">확인불가</span>`;
       }
@@ -1909,14 +1909,23 @@ async function qmLoadMaintData(){
   DB.rentals = parse(rc2, []); // 현장이동으로 이어진 출고의 사용시간 추정(이전 현장부터 이어서)에 필요 - 읽기 전용
   qmMaterialsLoadedAt = Date.now();
 }
+// 📊 정비주기 막대 (퀵메뉴·지도용) - 사무실 프로그램 정비관리 막대와 같은 계산(출고중은 하루평균 추정)
+function qmMaintGaugeHtml(g, small){
+  const out = g.status==='out';
+  const cyc = getCycle(g) || DEFAULT_CYCLE;
+  const el = Math.max(0, out ? estElapsed(g) : elapsedHours(g));
+  const rem = Math.round(cyc - el);
+  const pct = Math.min(100, Math.max(0, el/cyc*100));
+  const c = rem<=0 ? '#C23B3B' : (rem<=(DB.warnThreshold||50) ? '#C97A1E' : '#2C6E49');
+  const est = out && effEstDaily(g)>0 ? ' <span style="font-weight:600;font-size:0.85em;opacity:.85;">(추정)</span>' : '';
+  const txt = rem<=0 ? `⚠️ ${Math.abs(rem).toLocaleString()}h 초과` : `${rem.toLocaleString()}h 남음`;
+  const fs = small ? 11 : 13;
+  return `<div style="flex-basis:100%;width:100%;min-width:0;margin-top:${small?2:4}px;"><div style="display:flex;align-items:center;gap:6px;"><div style="flex:1;min-width:40px;height:${small?6:8}px;border-radius:5px;background:#E8ECEA;border:1px solid #D5DBD8;overflow:hidden;"><div style="height:100%;width:${pct}%;background:${c};"></div></div><span style="font-size:${fs}px;font-weight:800;color:${c};white-space:nowrap;">${txt}${est}</span></div>${small? '' : `<div style="font-size:11.5px;color:#888;margin-top:1px;">오일교환 후 ${Math.round(el).toLocaleString()}h 사용 · 주기 ${cyc.toLocaleString()}h</div>`}</div>`;
+}
 function qmMaintStatusHtml(g){
   if(g.hoursKnown && hasMaintBaseline(g) && !oilKnown(g)) return `<span style="font-size:13px;font-weight:800;color:#888;">정비 기록없음</span>`;
   if(!(g.hoursKnown && oilKnown(g))) return `<span style="font-size:13px;font-weight:800;color:#888;">정비 확인불가</span>`;
-  const rem = Math.round(g.status==='out' ? estRemaining(g) : remainingHours(g));
-  const est = g.status==='out' && effEstDaily(g)>0 ? ' (추정)' : '';
-  if(rem<=0) return `<span style="font-size:13.5px;font-weight:800;color:#C23B3B;">⚠️ 정비 ${Math.abs(rem).toLocaleString()}h 초과${est}</span>`;
-  const c = rem<=(DB.warnThreshold||50) ? '#C97A1E' : '#2C6E49';
-  return `<span style="font-size:13.5px;font-weight:800;color:${c};">정비까지 ${rem.toLocaleString()}h${est}</span>`;
+  return qmMaintGaugeHtml(g);
 }
 async function renderQmMaintList(){
   pwGateShow(`
@@ -2006,8 +2015,8 @@ function qmRenderMaintBody(){
           }
           return `<div style="font-size:14px;color:#2C4A66;margin-top:6px;">📟 현재 누적 <b>${(g.hours||0).toLocaleString()}h</b></div>`;
         })() : ''}
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;">
-          ${qmMaintStatusHtml(g)}
+        <div style="margin-top:6px;">${qmMaintStatusHtml(g)}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px;">
           <span style="font-size:13.5px;font-weight:800;color:${patrolDone?'#5E35B1':'#999'};">${patrolDone? `✅ 순회점검 ${pd.slice(5).replace('-','/')}` : '순회점검 미실시'}</span>
           <span style="font-size:13.5px;color:#666;">탱크청소 ${tank? tank.slice(2).replace(/-/g,'.') : '미실시'}</span>
         </div>
@@ -2133,7 +2142,7 @@ function openQmMaintForm(id){
       <div style="text-align:center;margin-bottom:12px;">
         <div style="font-size:24px;font-weight:900;color:#2C4A66;">${escR(g.id)}</div>
         <div style="font-size:15px;color:#555;">${escR(g.model||'')}${g.status==='out'&&g.rental? ' · '+escR(g.rental.customer||''):''}</div>
-        <div style="margin-top:4px;">${qmMaintStatusHtml(g)}</div>
+        <div style="margin-top:4px;text-align:left;">${qmMaintStatusHtml(g)}</div>
       </div>
       <div style="background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;margin-bottom:10px;">
         <div style="font-size:16px;font-weight:800;margin-bottom:8px;">정비 유형 <span style="font-weight:400;font-size:14px;color:#888;">(여러 개 선택 가능)</span></div>
@@ -7927,6 +7936,7 @@ function qmRenderAlertBody(){
         </div>
         <div style="font-size:15px;color:#333;margin-top:4px;">📍 ${escR(maWhereText(g))}</div>
         ${maFactoryBadge(grp.it, g, true)}
+        ${grp.it.builtin && g.hoursKnown && oilKnown(g)? qmMaintGaugeHtml(g) : ''}
         ${grp.it.builtin? maOilInfoHtml(g, true) : (grp.it.basis==='h'? maHoursHtml(g, true) : '')}
         <div style="margin-top:6px;">${maLastHtml(grp.it, r, g, true)}</div>
         ${maQuickBtnGrid(g, grp.it, r)}
@@ -8447,7 +8457,7 @@ function drawPatrolMap(fit){
     const genLines = st.gens.map(g=>{
       const rem = patrolGenRemain(g);
       const gAl = maGenAlerts(g, true);
-      const remTxt = gAl.length ? `<div>${gAl.map(x=>maPillHtml(x.it, x.r)).join('')}</div>` + (gAl.some(x=>x.it.builtin) || rem==null ? '' : `오일까지 ${rem}h`) : (rem==null ? '' : `정비까지 ${rem}h`);
+      const remTxt = (gAl.length ? `<div>${gAl.filter(x=>!(x.it.builtin && rem!=null)).map(x=>maPillHtml(x.it, x.r)).join('')}</div>` : '') + (rem==null ? '' : qmMaintGaugeHtml(g, true));
       const pd = lastPatrolDate(g.id);
       const rt = g.rental || {};
       const useD = rt.outDate ? (daysSinceDate(rt.outDate)+1) : null;
@@ -10612,7 +10622,7 @@ function renderManualTab(){
 
     ${manualSection('📱','문자 간편등록 (퀵메뉴)', false,
       '문자로 오더를 주시는 분(예: 이영숙님)이 사무실 프로그램 로그인 없이 스마트폰에서 바로 문자를 등록할 수 있는 전용 화면입니다. [설정 → 📱 문자 간편등록 QR코드]로 QR을 찍거나, 앱 주소 뒤에 <code>?quick=1</code>을 붙여서 접속하면 이 화면만 뜹니다. 처음 접속하면 사무실 프로그램처럼 사용자 선택 화면이 먼저 뜨고, 한 번 고른 이름은 그 폰에 저장되어 다음에 열 때는 바로 메뉴로 들어갑니다(왼쪽 위 이름 버튼으로 언제든 변경 가능). 여기서 등록·처리한 모든 내용에는 선택한 이름이 그대로 남습니다.', [
-      ['📦 입고된 발전기 리스트 보기', '지금 입고 상태인 발전기를 용량(kW)별로 몇 대 있는지 간단히 볼 수 있고, 각 발전기의 셋팅전압을 눌러 바로 수정할 수도 있습니다. "마지막 정비 후 OOOh 사용" 표시는 사무실 프로그램과 똑같은 정비주기 기준(임박·초과시 색이 바뀝니다)으로 함께 보여지며, 누적시간을 확인할 수 없는 발전기는 빨간 "확인불가"로 표시됩니다. 옆의 빈 체크박스는 저장되지 않는 눈으로만 확인하는 용도로, 공장 현장에서 실물을 하나씩 확인할 때 체크해가며 쓰시면 됩니다.'],
+      ['📦 입고된 발전기 리스트 보기', '지금 입고 상태인 발전기를 용량(kW)별로 몇 대 있는지 간단히 볼 수 있고, 각 발전기의 셋팅전압을 눌러 바로 수정할 수도 있습니다. 정비주기는 사무실 프로그램 정비관리처럼 막대로 "OOOh 남음/초과"가 보이고(임박·초과시 색이 바뀝니다, 퀵메뉴 정비관리·정비등록·정비알림·지도에도 같은 막대), 누적시간을 확인할 수 없는 발전기는 빨간 "확인불가"로 표시됩니다. 옆의 빈 체크박스는 저장되지 않는 눈으로만 확인하는 용도로, 공장 현장에서 실물을 하나씩 확인할 때 체크해가며 쓰시면 됩니다.'],
       ['🚚 출고중 발전기 리스트 보기', '지금 출고중인 발전기를 지역별로 몇 대 있는지 볼 수 있습니다. 목록에는 번호·모델·전압·지역이 나오고, "상세보기"를 누르면 업체명·담당자·연락처·주소·출고일·임대구분·연료 등 출고 내용 전체를 확인할 수 있습니다. "📥 입고처리" 버튼을 누르면 사무실 프로그램과 똑같은 방식으로 입고일·누적시간·전압·연료 확인·부자재 회수 여부를 입력해 바로 입고 처리할 수 있고, 처리 즉시 사무실 화면에도 반영됩니다.'],
       ['⏳ 출고대기 리스트 보기', '지금 출고대기 중인 건을 출고일 순서로 보여줍니다. 발전기가 아직 안 정해졌으면 "🔧 발전기 배정"으로 지금 입고 상태인 발전기 중에서 바로 골라 배정할 수 있고, 이미 배정되어 있으면 "🚚 상차완료"로 실제 싣고 나갈 때 사무실 프로그램과 똑같이 처리할 수 있습니다(연료 넣기로 되어 있으면 확인 체크 필요). "내용보기/수정"으로 거래처·주소·전압·연료·부자재 등 등록된 내용을 언제든 고칠 수 있고, "출고취소/예약취소"로 건 자체를 지울 수 있습니다. 여기서 한 처리는 모두 사무실 화면에 실시간으로 반영됩니다.'],
       ['📝 문자 등록하기 (출고/철수)', '위에서 "📤 출고"/"🔻 철수"를 선택한 뒤, 문자 앱에서 오더 내용을 복사해 "📋 복사한 문자 붙여넣기"를 누르면 바로 채워집니다. "등록하기"를 누르면 출고는 사무실 [출고 대기] 화면 상단 "📩 문자오더 원문" 카드로, 철수는 [출고중] 화면 상단 철수요청 카드로 곧바로 올라갑니다.'],
@@ -19921,7 +19931,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-28k';
+const APP_BUILD = '2026-12-31a';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
