@@ -1226,11 +1226,11 @@ function qmOutRenderList(){
   {
     const outGens = qmOutGensCache || [];
     let filtered = qmOutRegionFilter==null ? outGens : outGens.filter(g=>regionOf((g.rental&&(g.rental.address||g.rental.site))||'')===qmOutRegionFilter);
-    const q = String(qmOutSearch||'').trim().toLowerCase().replace(/\s+/g,'');
+    const q = String(qmOutSearch||'').trim().toLowerCase().replace(/[\s\-]+/g,'');
     if(q){
       const qd = q.replace(/\D/g,'');
       filtered = filtered.filter(g=>{ const rt = g.rental||{};
-        const hay = [g.id, g.model, rt.customer, rt.site, rt.manager, rt.address, rt.phone].filter(Boolean).join(' ').toLowerCase().replace(/\s+/g,'');
+        const hay = [g.id, g.model, rt.customer, rt.site, rt.manager, rt.address, rt.phone].filter(Boolean).join(' ').toLowerCase().replace(/[\s\-]+/g,'');
         return hay.includes(q) || (qd.length>=4 && String(rt.phone||'').replace(/\D/g,'').includes(qd));
       });
     }
@@ -19951,7 +19951,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-31b';
+const APP_BUILD = '2026-12-31c';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
