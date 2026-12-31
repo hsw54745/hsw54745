@@ -2180,7 +2180,7 @@ function openQmMaintForm(id){
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">${MAINT_NOTE_TYPES.map(tBtn).join('')}</div>
         ${onSiteAskHtml('qmm', true)}
       </div>
-      <div id="qmm-note-wrap" style="display:none;background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;margin-bottom:10px;">
+      <div id="qmm-note-wrap" style="display:${maintNeedsNote(qmMaintTypesSel)?'block':'none'};background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;margin-bottom:10px;">
         <div style="font-size:16px;font-weight:800;margin-bottom:6px;">내용</div>
         <textarea id="qmm-etc" placeholder="점검·수리한 내용을 적어주세요" style="width:100%;min-height:80px;font-size:16px;padding:10px;border-radius:10px;border:2px solid #ccc;box-sizing:border-box;"></textarea>
         <div style="font-size:16px;font-weight:800;margin:12px 0 6px;">사진 <span style="font-weight:400;font-size:14px;color:#888;">(선택, 최대 ${MPHOTO_MAX}장)</span></div>
@@ -20044,7 +20044,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-31i';
+const APP_BUILD = '2026-12-31j';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
