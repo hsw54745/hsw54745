@@ -5621,6 +5621,7 @@ function renderDashboard(){
       <td class="muted" style="font-size:12px;">${dow(rt.outDate)||'-'}</td>
       <td class="muted" style="font-size:12px;">${rt.usageDays? `${rt.usageDays}일` : '-'}</td>
       <td><span class="pill ${diff<=0?'warn':'gray'}" style="cursor:pointer;" title="누르면 입고예정일 변경" onclick="openPlannedInModal('${x.g.id}')">${inDCountLabel(x.date)}</span>${rt.plannedInDate? `<div style="font-size:10.5px;color:#00796B;font-weight:700;">📞 통화</div>`:''}</td>
+      <td style="white-space:nowrap;"><button class="btn sm primary" onclick="openInModal('${x.g.id}')" style="white-space:nowrap;">입고</button></td>
     </tr>`;
   }).join('');
 
@@ -5758,7 +5759,7 @@ function renderDashboard(){
     </div>
     ${soonList.length===0? `<div class="empty">${dashboardSoonDays}일 이내 입고 예정인 발전기가 없습니다.</div>` : `
     <div class="table-scroll"><table>
-      <thead><tr><th>번호</th><th>모델</th><th>거래처/현장</th><th>주소</th><th>전압</th><th>출고일</th><th>사용일수</th><th>입고예정</th></tr></thead>
+      <thead><tr><th>번호</th><th>모델</th><th>거래처/현장</th><th>주소</th><th>전압</th><th>출고일</th><th>사용일수</th><th>입고예정</th><th></th></tr></thead>
       <tbody>${soonRows}</tbody>
     </table></div>`}
 
@@ -6533,7 +6534,7 @@ function renderOutList(){
     <div class="material-card" style="border:2px solid #B2782C;background:#FFF8EE;margin-bottom:16px;">
       <div class="section-title" style="margin-top:0;color:#B2782C;">📅 입고예정 발전기 <span class="cnt">${embeddedSoonList.length}대</span></div>
       <div class="table-scroll"><table>
-        <thead><tr><th>번호</th><th>모델</th><th>거래처/현장</th><th>주소</th><th>담당자</th><th>연락처</th><th>전압</th><th>출고일</th><th>사용일수</th><th>입고예정</th></tr></thead>
+        <thead><tr><th>번호</th><th>모델</th><th>거래처/현장</th><th>주소</th><th>담당자</th><th>연락처</th><th>전압</th><th>출고일</th><th>사용일수</th><th>입고예정</th><th></th></tr></thead>
         <tbody>${embeddedSoonList.map(x=>{
           const rt = x.g.rental;
           const diff = daysFromToday(x.date);
@@ -6548,6 +6549,7 @@ function renderOutList(){
             <td class="muted">${dow(rt.outDate)||'-'}</td>
             <td class="muted">${rt.usageDays? `${rt.usageDays}일` : '-'}</td>
             <td><span class="pill ${diff<=1?'danger':'warn'}" style="cursor:pointer;" title="누르면 입고예정일 변경" onclick="openPlannedInModal('${x.g.id}')">📅 ${inDateLabelFull(x.date)}</span>${rt.plannedInDate? `<div style="font-size:10.5px;color:#00796B;font-weight:700;">📞 통화</div>`:''}</td>
+            <td style="white-space:nowrap;"><button class="btn sm primary" onclick="openInModal('${x.g.id}')" style="white-space:nowrap;">입고</button></td>
           </tr>`;
         }).join('')}</tbody>
       </table></div>
@@ -10645,7 +10647,7 @@ function renderManualTab(){
       ['용량별 보기 (출고중)', '[출고중] 목록 위에도 자동으로 용량(kW) 버튼이 생겨서, 그 용량의 발전기만 걸러서 볼 수 있습니다. 지역 필터와 같이 켜두면 두 조건이 동시에 적용됩니다. "전체" 버튼으로 용량 필터만 해제할 수 있습니다.'],
       ['정비 임박/필요', '정비 시점이 다가오거나 지난 발전기를 최대 15대까지 보여줍니다.'],
       ['🕐 최근 입고 처리한 발전기', '최근 입고 처리한 발전기 5대를 번호·모델·처리시각·전압·처리자·거래처·지역·사용일수·하루평균 사용시간과 함께 보여줍니다. 방금 전압을 바꿨는지 기억이 안 날 때 여기서 바로 확인할 수 있고, 전압을 클릭하면 곧바로 수정할 수도 있습니다. 연료를 넣어드린 건은 "50L→25L (사용 25L)"처럼 반납시 확인한 사용량이 표시되고, "⛽ 연료사용안함"으로 처리한 건은 회색 "연료사용안함"으로, 아직 확인을 안 한 건은 "연료 미확인"으로 빨갛게 표시됩니다. "전체보기"를 누르면 [입고] 탭으로 이동합니다.'],
-      ['입고 예정', '기본 7일 이내 반납 예정인 발전기를 보여줍니다 (숫자칸에서 1~365일 사이로 직접 조절 가능). "입고 처리" 버튼으로 바로 처리할 수 있습니다. "전체보기"를 누르면 [입고] 탭으로 이동합니다.'],
+      ['입고 예정', '기본 7일 이내 반납 예정인 발전기를 보여줍니다 (숫자칸에서 1~365일 사이로 직접 조절 가능). 맨 오른쪽 "입고" 버튼으로 바로 입고 처리할 수 있습니다([출고중] 탭 위의 입고예정 목록도 같음). "전체보기"를 누르면 [입고] 탭으로 이동합니다.'],
       ['출고 대기 최근 요약', '출고 대기 중인 건을 상차대기 우선으로 최대 5건 보여줍니다. "전체보기"를 누르면 [출고 대기] 탭으로 이동합니다.'],
       ['출고중 최근 요약', '출고일이 최근인 순서로 최대 5대를 보여줍니다. "전체보기"를 누르면 [출고중] 탭으로 이동합니다.'],
       ['최근 정비 이력', '전체 발전기의 최근 정비 기록을 날짜 최신순으로 최대 10건 보여줍니다.'],
@@ -20000,7 +20002,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-31f';
+const APP_BUILD = '2026-12-31g';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
