@@ -2184,7 +2184,10 @@ function openQmMaintForm(id){
         <div style="font-size:16px;font-weight:800;margin-bottom:6px;">내용</div>
         <textarea id="qmm-etc" placeholder="점검·수리한 내용을 적어주세요" style="width:100%;min-height:80px;font-size:16px;padding:10px;border-radius:10px;border:2px solid #ccc;box-sizing:border-box;"></textarea>
         <div style="font-size:16px;font-weight:800;margin:12px 0 6px;">사진 <span style="font-weight:400;font-size:14px;color:#888;">(선택, 최대 ${MPHOTO_MAX}장)</span></div>
-        <label style="display:block;text-align:center;padding:12px;font-size:16px;font-weight:800;color:#00796B;border:2px dashed #00796B;border-radius:10px;cursor:pointer;">📷 사진 찍기 / 고르기<input type="file" id="qmm-photo" accept="image/*" multiple onchange="qmAddMaintPhotos()" style="display:none;"></label>
+        <div style="display:flex;gap:8px;">
+          <label style="flex:1;text-align:center;padding:12px 6px;font-size:16px;font-weight:800;color:#fff;background:#00796B;border:2px solid #00796B;border-radius:10px;cursor:pointer;">📷 찍기<input type="file" id="qmm-photo-cam" accept="image/*" capture="environment" onchange="qmAddMaintPhotos(this)" style="display:none;"></label>
+          <label style="flex:1;text-align:center;padding:12px 6px;font-size:16px;font-weight:800;color:#00796B;border:2px dashed #00796B;border-radius:10px;cursor:pointer;">🖼 고르기<input type="file" id="qmm-photo" accept="image/*" multiple onchange="qmAddMaintPhotos(this)" style="display:none;"></label>
+        </div>
         <div id="qmm-photo-prev" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
       </div>
       <div style="background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;margin-bottom:10px;display:flex;gap:10px;flex-wrap:wrap;">
@@ -2208,8 +2211,8 @@ function openQmMaintForm(id){
     </div>`);
   if(g.voltage && ['220V','380V','400V','440V','480V'].includes(normVoltage(g.voltage))) pickVoltage('qmm-voltage', normVoltage(g.voltage)); // 현재 전압을 미리 눌러둠
 }
-async function qmAddMaintPhotos(){
-  const input = document.getElementById('qmm-photo');
+async function qmAddMaintPhotos(el){
+  const input = el || document.getElementById('qmm-photo'); // 📷 찍기(카메라) / 🖼 고르기(갤러리 여러 장) 둘 다 여기로
   const files = input && input.files ? Array.from(input.files) : [];
   if(!files.length) return;
   const room = MPHOTO_MAX - qmMaintPhotos.length;
@@ -20041,7 +20044,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-31h';
+const APP_BUILD = '2026-12-31i';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
