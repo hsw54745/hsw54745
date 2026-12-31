@@ -1151,8 +1151,10 @@ async function submitQmVoltageEdit(id){
   }
 }
 let qmOutRegionFilter = null;
+let qmOutSearch = ''; // 🔎 퀵메뉴 출고중 검색어 (번호·거래처·담당자·전화·주소·모델)
+let qmOutGensCache = [];
 async function renderQuickModeOutList(){
-  qmOutRegionFilter = null;
+  qmOutRegionFilter = null; qmOutSearch = '';
   await renderQmOutListInner();
 }
 function clearQmOutRegionFilter(){
@@ -1171,6 +1173,7 @@ async function renderQmOutListInner(){
         <div style="font-size:24px;font-weight:800;color:#5B7FA6;">🚚 출고중 발전기</div>
         <div style="font-size:14px;color:#555;margin-top:6px;">지역을 눌러서 골라보세요</div>
       </div>
+      <input type="search" id="qm-out-search" value="${escR(qmOutSearch)}" placeholder="🔎 번호·거래처·담당자·전화·주소 검색" autocomplete="off" oninput="qmOutSearch=this.value;qmOutRenderList()" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:2px solid #ccc;box-sizing:border-box;margin-bottom:10px;">
       <div id="qm-out-regionbtns" style="margin-bottom:10px;"></div>
       <div id="qm-out-list"><div style="text-align:center;color:#999;font-size:15px;padding:20px 0;">불러오는 중...</div></div>
     </div>
@@ -1211,8 +1214,27 @@ async function renderQmOutListInner(){
         }).join('')}
       </div>`;
     }
-    const filtered = qmOutRegionFilter==null ? outGens : outGens.filter(g=>regionOf((g.rental&&(g.rental.address||g.rental.site))||'')===qmOutRegionFilter);
-    wrap.innerHTML = `<div style="font-size:15px;color:#888;margin:10px 0 8px;text-align:right;">총 ${filtered.length}대</div>` + filtered.map(g=>{
+    qmOutGensCache = outGens;
+    qmOutRenderList();
+  }catch(e){
+    if(document.getElementById('qm-out-list')) wrap.innerHTML = '<div style="text-align:center;color:#B23A34;font-size:14px;padding:20px 0;">목록을 불러오지 못했습니다.</div>';
+  }
+}
+// 출고중 목록만 다시 그림 (검색칸은 그대로 두어 폰 키패드가 닫히지 않게)
+function qmOutRenderList(){
+  const wrap = document.getElementById('qm-out-list'); if(!wrap) return;
+  {
+    const outGens = qmOutGensCache || [];
+    let filtered = qmOutRegionFilter==null ? outGens : outGens.filter(g=>regionOf((g.rental&&(g.rental.address||g.rental.site))||'')===qmOutRegionFilter);
+    const q = String(qmOutSearch||'').trim().toLowerCase().replace(/\s+/g,'');
+    if(q){
+      const qd = q.replace(/\D/g,'');
+      filtered = filtered.filter(g=>{ const rt = g.rental||{};
+        const hay = [g.id, g.model, rt.customer, rt.site, rt.manager, rt.address, rt.phone].filter(Boolean).join(' ').toLowerCase().replace(/\s+/g,'');
+        return hay.includes(q) || (qd.length>=4 && String(rt.phone||'').replace(/\D/g,'').includes(qd));
+      });
+    }
+    wrap.innerHTML = (filtered.length===0 && q? '<div style="text-align:center;color:#999;font-size:14px;padding:20px 0;">검색 결과가 없습니다.</div>' : '') + `<div style="font-size:15px;color:#888;margin:10px 0 8px;text-align:right;">총 ${filtered.length}대</div>` + filtered.map(g=>{
       const city = cityOf((g.rental&&(g.rental.address||g.rental.site))||'');
       const outDate = g.rental && g.rental.outDate;
       return `
@@ -1240,8 +1262,6 @@ async function renderQmOutListInner(){
         </div>
       </div>`;
     }).join('');
-  }catch(e){
-    if(document.getElementById('qm-out-list')) wrap.innerHTML = '<div style="text-align:center;color:#B23A34;font-size:14px;padding:20px 0;">목록을 불러오지 못했습니다.</div>';
   }
 }
 // ===== 퀵메뉴: 입고 예정(1주일 이내) =====
@@ -10623,7 +10643,7 @@ function renderManualTab(){
     ${manualSection('📱','문자 간편등록 (퀵메뉴)', false,
       '문자로 오더를 주시는 분(예: 이영숙님)이 사무실 프로그램 로그인 없이 스마트폰에서 바로 문자를 등록할 수 있는 전용 화면입니다. [설정 → 📱 문자 간편등록 QR코드]로 QR을 찍거나, 앱 주소 뒤에 <code>?quick=1</code>을 붙여서 접속하면 이 화면만 뜹니다. 처음 접속하면 사무실 프로그램처럼 사용자 선택 화면이 먼저 뜨고, 한 번 고른 이름은 그 폰에 저장되어 다음에 열 때는 바로 메뉴로 들어갑니다(왼쪽 위 이름 버튼으로 언제든 변경 가능). 여기서 등록·처리한 모든 내용에는 선택한 이름이 그대로 남습니다.', [
       ['📦 입고된 발전기 리스트 보기', '지금 입고 상태인 발전기를 용량(kW)별로 몇 대 있는지 간단히 볼 수 있고, 각 발전기의 셋팅전압을 눌러 바로 수정할 수도 있습니다. 정비주기는 사무실 프로그램 정비관리처럼 막대로 "OOOh 남음/초과"가 보이고(임박·초과시 색이 바뀝니다, 퀵메뉴 정비관리·정비등록·정비알림·지도에도 같은 막대), 누적시간을 확인할 수 없는 발전기는 빨간 "확인불가"로 표시됩니다. 옆의 빈 체크박스는 저장되지 않는 눈으로만 확인하는 용도로, 공장 현장에서 실물을 하나씩 확인할 때 체크해가며 쓰시면 됩니다.'],
-      ['🚚 출고중 발전기 리스트 보기', '지금 출고중인 발전기를 지역별로 몇 대 있는지 볼 수 있습니다. 목록에는 번호·모델·전압·지역이 나오고, "상세보기"를 누르면 업체명·담당자·연락처·주소·출고일·임대구분·연료 등 출고 내용 전체를 확인할 수 있습니다. "📥 입고처리" 버튼을 누르면 사무실 프로그램과 똑같은 방식으로 입고일·누적시간·전압·연료 확인·부자재 회수 여부를 입력해 바로 입고 처리할 수 있고, 처리 즉시 사무실 화면에도 반영됩니다.'],
+      ['🚚 출고중 발전기 리스트 보기', '지금 출고중인 발전기를 지역별로 몇 대 있는지 볼 수 있습니다. 맨 위 검색칸에 번호·거래처·담당자·전화번호·주소를 치면 바로 걸러집니다. 목록에는 번호·모델·전압·지역이 나오고, "상세보기"를 누르면 업체명·담당자·연락처·주소·출고일·임대구분·연료 등 출고 내용 전체를 확인할 수 있습니다. "📥 입고처리" 버튼을 누르면 사무실 프로그램과 똑같은 방식으로 입고일·누적시간·전압·연료 확인·부자재 회수 여부를 입력해 바로 입고 처리할 수 있고, 처리 즉시 사무실 화면에도 반영됩니다.'],
       ['⏳ 출고대기 리스트 보기', '지금 출고대기 중인 건을 출고일 순서로 보여줍니다. 발전기가 아직 안 정해졌으면 "🔧 발전기 배정"으로 지금 입고 상태인 발전기 중에서 바로 골라 배정할 수 있고, 이미 배정되어 있으면 "🚚 상차완료"로 실제 싣고 나갈 때 사무실 프로그램과 똑같이 처리할 수 있습니다(연료 넣기로 되어 있으면 확인 체크 필요). "내용보기/수정"으로 거래처·주소·전압·연료·부자재 등 등록된 내용을 언제든 고칠 수 있고, "출고취소/예약취소"로 건 자체를 지울 수 있습니다. 여기서 한 처리는 모두 사무실 화면에 실시간으로 반영됩니다.'],
       ['📝 문자 등록하기 (출고/철수)', '위에서 "📤 출고"/"🔻 철수"를 선택한 뒤, 문자 앱에서 오더 내용을 복사해 "📋 복사한 문자 붙여넣기"를 누르면 바로 채워집니다. "등록하기"를 누르면 출고는 사무실 [출고 대기] 화면 상단 "📩 문자오더 원문" 카드로, 철수는 [출고중] 화면 상단 철수요청 카드로 곧바로 올라갑니다.'],
       ['등록 후 문자로도 보내기', '등록하기 버튼 위 체크박스입니다. 체크한 채로 등록하면, 등록이 끝난 뒤 스마트폰 문자 앱이 내용이 채워진 채로 자동으로 열립니다. 받는 사람(또는 단체문자 그룹)은 문자 앱에서 직접 선택해서 보내야 하며, 자동으로 전송되지는 않습니다.'],
@@ -19931,7 +19951,7 @@ if(isQuickMode()){
 // ===== 새 버전 자동 적용 =====
 // 프로그램을 고치면 이 번호를 바꿉니다. 화면으로 돌아올 때/5분마다 서버 버전과 비교해서,
 // 퀵메뉴는 작성 중인 내용이 없으면 보던 화면 그대로 자동 새로고침, 사무실 화면은 안내 띠를 띄웁니다.
-const APP_BUILD = '2026-12-31a';
+const APP_BUILD = '2026-12-31b';
 let _appUpdChecking = false, _appUpdLastAt = 0;
 async function checkAppUpdate(force){
   if(_appUpdChecking) return;
